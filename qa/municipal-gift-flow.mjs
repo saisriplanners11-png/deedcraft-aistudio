@@ -152,9 +152,9 @@ for (const [instrumentId, variantId, deedType, draft] of [
   const output = await rt.docxToText(bytes);
   const xml = new TextDecoder().decode((await rt.readZip(bytes)).find(entry => entry.name === 'word/document.xml').data);
   for (const designation of ['Sub-Registrar', 'Tahsildar &amp; Jt. Sub-Registrar']) {
-    const runs = [...xml.matchAll(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g)].map(match => match[0]).filter(run => run.includes('>' + designation + '<'));
+    const runs = [...xml.matchAll(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g)].map(match => match[0]).filter(run => run.includes(designation));
     assert(runs.length, instrumentId + ': ' + designation);
-    assert(runs.every(run => /<w:b\s*\/>/.test(run)), instrumentId + ': bold ' + designation);
+    assert(runs.every(run => !/<w:b\s*\/>/.test(run)), instrumentId + ': regular designation ' + designation);
   }
   assert.doesNotMatch(output, /Certified enclosure for the first link only|Enclosure:/, instrumentId);
   assert.equal((output.match(/Tahsildar & Jt\. Sub-Registrar/g) || []).length, 1, instrumentId);

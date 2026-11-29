@@ -1,0 +1,20 @@
+{
+  "date": "2026-11-28",
+  "stage": 3,
+  "hashes": {
+    "AGENTS.md": "fa529e573e0507e756f247968e4d3f2082c577e4e8f982dccdedad194c84d165",
+    "MASTER_DEED_RULES.md": "751910f9919736f6d9c73e26c509b946344e8c40167b21db8f2d1572f008c67e",
+    "docx.ts": "7cb589202aadb35ef1c0c5e7b7a81ae3c3ae775a9c66b98cca3a04a31aed1678",
+    "merge.ts": "136e567dddec3932ccd2b58949c7f581e8651b352d1d25f51bff3158c7258ae6",
+    "fields.ts": "09b3de6c5596b7046b67d1c28e2a96c483d54966b3c670357dfc98c6cc2e8266",
+    "release.ts": "553ff943cf45ff07b0344b81db50231c2116bb07f1b40ad97ec683a88cc08e7f",
+    "deed-preservation.ts": "ee9046209f5404e48a98469d1e580e254762c880bc89e7e2dda06723049fb714",
+    "legal-registry.ts": "cafbfc06576e265d54f8fee8e70c2a19062ff8c53a83c66cf3883873204770bf",
+    "template.ts": "5c5fdee565b3320d3557cf80b3e7ac03c334cb197324ce6dc76f44489f20b5d6",
+    "template-library-families.ts": "987c5a2581fc786a001dc9caa9913c8f078f104e5a001672d1c82f211fbbb92f",
+    "template-version-status.ts": "7b33f32bb4dd38b151b6fdd09f29b34e342a4c7afef5f4756d6dd78828fe523f",
+    "source-draft.ts": "afb6ff3c5280f1b6efa1099f07477e3ba4cdede462a192237880aa6d4bc27108",
+    "saved-deeds.ts": "32c632aefabce38e9a1bb455e0560766cd0b747acb462cf60a23596e2f58fdac",
+    "sale-template-pilot.ts": "4311142482cb3fbf227b428d5579966e376f3439e03ebe5becafbb3ea393f15e"
+  }
+}

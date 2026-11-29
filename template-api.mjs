@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { loadTemplateRuntime } from './template-runtime-loader.mjs';
 import { createTemplateStorage } from './template-storage.mjs';
+import structuredActivation from './structured-template-activation.json' with { type: 'json' };
+import structuredCatalog from './structured-template-catalog.json' with { type: 'json' };
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const LIMIT = 20 * 1024 * 1024;
@@ -130,7 +132,8 @@ export function createTemplateApi(options = {}) {
     const current = await read();
     const families = Object.entries(runtime.TEMPLATE_FAMILIES).filter(([id]) => !['sale', 'agreement_of_sale', 'power_of_attorney'].includes(id));
     let changed = false;
-    for (const [family, { instrumentId, variantId, defaultId }] of families) {
+    for (const [family, { instrumentId, variantId, defaultId:requestedDefaultId }] of families) {
+      const defaultId=structuredCatalog.find(asset=>asset.id===requestedDefaultId)?.previousId||requestedDefaultId;
       if (!current.versions.some(item => item.id === defaultId)) {
         const asset = runtime.TEMPLATE_VERSIONS.find(item => item.id === defaultId);
         const bytes = await readFile(join(ROOT, asset.asset));
@@ -153,8 +156,41 @@ export function createTemplateApi(options = {}) {
       if (!latest || !families.every(([family]) => latest.active[family])) throw error;
     }
   }
+  async function seedStructuredRelease(){
+    if(!(options.structuredReleaseEnabled ?? (structuredActivation.enabled&&process.env.NODE_ENV==='production')))return;
+    const runtime=await loadTemplateRuntime(),current=await read();
+    let changed=false;
+    for(const asset of structuredCatalog){
+      if(current.versions.some(version=>version.id===asset.id))continue;
+      const bytes=await readFile(join(ROOT,asset.asset));
+      if(hash(bytes)!==asset.sha256)throw fail(503,'Structured release source integrity check failed: '+asset.id);
+      const prepared=await runtime.prepareStructuredRelease(asset.key,new Uint8Array(bytes));
+      if(!prepared.source.validation.valid)throw fail(503,'Structured release validation failed: '+asset.id);
+      const at=new Date().toISOString();
+      await atomic(asset.id+'.docx',bytes);
+      const family=asset.key==='municipal'?'municipal-gift':asset.instrumentId;
+      const samples=[];
+      // Person-to-person has a separate source and is exercised by the release
+      // matrix; the family sample builder deliberately models bank cases.
+      for(const [id,label] of runtime.sampleCasesFor(undefined,prepared.source.validation,family).filter(([id])=>asset.key!=='person'||id.startsWith('mortgage-'))){
+        const sampleBytes=await runtime.renderSample(id,{kind:'library',versionId:asset.id,hash:asset.sha256,name:asset.sourceDocument,bytes:new Uint8Array(bytes)},family);
+        const file=asset.id+'-'+id+'.docx';await atomic(file,sampleBytes);
+        samples.push({id,label,file,hash:hash(sampleBytes)});
+      }
+      current.versions.push({id:asset.id,instrumentId:asset.instrumentId,variantId:asset.key==='municipal'?'municipal-gift':undefined,filename:asset.sourceDocument,hash:asset.sha256,sourceHash:asset.sha256,createdAt:at,publishedAt:at,publishedBy:'structured-release-1',contractVersion:contractFor(family),validation:prepared.source.validation,preservationVersion:runtime.DEED_PRESERVATION_VERSION,samplesPreservationVersion:runtime.DEED_PRESERVATION_VERSION,samples,releaseId:structuredActivation.releaseId});
+      current.history.push({versionId:asset.id,at,action:'seed'});changed=true;
+    }
+    for(const [family,definition] of Object.entries(runtime.TEMPLATE_FAMILIES)){
+      const next=structuredCatalog.find(asset=>asset.id===definition.defaultId||asset.previousId===definition.defaultId);
+      if(next && (!current.active[family]||!wasRestored(current,family)&&current.active[family]===next.previousId)){
+        current.history.push({versionId:next.id,previousVersionId:current.active[family],at:new Date().toISOString(),action:'structured-release'});
+        current.active[family]=next.id;changed=true;
+      }
+    }
+    if(changed)await save(current);
+  }
   let initialization;
-  const ensureInitialized = () => initialization ??= serial(async () => { await seedLibrary(); await seedAgreementLibrary(); await seedGeneralPoaLibrary(); await seedAdditionalFamilies(); }).catch(error => { initialization = undefined; throw error; });
+  const ensureInitialized = () => initialization ??= serial(async () => { await seedLibrary(); await seedAgreementLibrary(); await seedGeneralPoaLibrary(); await seedAdditionalFamilies(); await seedStructuredRelease(); }).catch(error => { initialization = undefined; throw error; });
 
   async function body(req, limit = 65536) {
     if (Number(req.headers['content-length']) > limit) { req.resume(); throw fail(413, 'The upload exceeds the allowed size.'); }
@@ -291,6 +327,8 @@ export function createTemplateApi(options = {}) {
       }
       if ((route === '' || route === '/') && req.method === 'GET') {
         const data = await read();
+        if(Object.values(data.active).some(id=>structuredCatalog.some(asset=>asset.id===id))&&req.headers['x-deedcraft-renderer']!==structuredActivation.releaseId&&url.searchParams.get('metadata')!=='1')throw fail(426,'The deed template renderer was updated. Reload this page before generating a deed.');
+        data.rendererVersion=structuredActivation.releaseId;
         data.preservationVersion = (await loadTemplateRuntime()).DEED_PRESERVATION_VERSION;
         if (session(req)) data.deletedVersions = data.versions.filter(version => version.deletedAt);
         data.versions = data.versions.filter(version => !version.deletedAt);
@@ -386,13 +424,14 @@ export function createTemplateApi(options = {}) {
         // from the unchanged Word source with the currently deployed deed rules.
         const runtime = await loadTemplateRuntime();
         const bytes = await checkedBytes(version);
-        const validation = await runtime.validateDeedTemplate(bytes, version.instrumentId, version.variantId || '', version.filename, version.fieldContract);
+        const structuredKey=runtime.structuredReleaseKeyForVersion(version.id);
+        const validation = structuredKey?(await runtime.prepareStructuredRelease(structuredKey,new Uint8Array(bytes))).source.validation:await runtime.validateDeedTemplate(bytes, version.instrumentId, version.variantId || '', version.filename, version.fieldContract);
         if (!validation.valid) throw fail(409, 'This source conflicts with current deed rules: ' + validation.errors.join(' '));
         const family = runtime.libraryFamilyFor(version.instrumentId, version.variantId);
-        const cases = runtime.sampleCasesFor(version.fieldContract || runtime.EMPTY_FIELD_CONTRACT, validation, family);
+        const cases = runtime.sampleCasesFor(version.fieldContract || runtime.EMPTY_FIELD_CONTRACT, validation, family).filter(([id])=>structuredKey!=='person'||id.startsWith('mortgage-'));
         if (!sampleId) return send(200, { preservationVersion: runtime.DEED_PRESERVATION_VERSION, cases: cases.map(([id, label]) => ({ id, label })) });
         if (!cases.some(([id]) => id === sampleId)) throw fail(404, 'Current-rule sample is not available.');
-        const source = { kind: 'custom', name: version.filename, hash: version.hash, bytes, validation, fieldContract: version.fieldContract || runtime.EMPTY_FIELD_CONTRACT };
+        const source = structuredKey?{kind:'library',versionId:version.id,name:version.filename,hash:version.hash,bytes:new Uint8Array(bytes)}:{ kind: 'custom', name: version.filename, hash: version.hash, bytes, validation, fieldContract: version.fieldContract || runtime.EMPTY_FIELD_CONTRACT };
         const output = await runtime.renderSample(sampleId, source, family);
         res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
         res.setHeader('Content-Disposition', `attachment; filename="CURRENT-RULES-${sampleId}.docx"`);
@@ -419,7 +458,10 @@ export function createTemplateApi(options = {}) {
           const previousVersionId = current.active[family];
           if (input.expectedActive !== previousVersionId) throw fail(409, 'The active template changed. Refresh the library before publishing.');
           if (action === 'rollback' && !item.publishedAt) throw fail(400, 'Rollback requires a previously published version.');
-          const currentValidation = await runtime.validateDeedTemplate(await checkedBytes(item), item.instrumentId, item.variantId || '', item.filename, item.fieldContract);
+          const structuredKey=runtime.structuredReleaseKeyForVersion(item.id);
+          const currentValidation = structuredKey
+            ? (await runtime.prepareStructuredRelease(structuredKey,new Uint8Array(await checkedBytes(item)))).source.validation
+            : await runtime.validateDeedTemplate(await checkedBytes(item), item.instrumentId, item.variantId || '', item.filename, item.fieldContract);
           if (!currentValidation.valid) throw fail(400, 'This template conflicts with current deed preservation rules: ' + currentValidation.errors.join(' '));
           if (action === 'publish') {
             if (item.preservationVersion !== runtime.DEED_PRESERVATION_VERSION || item.samplesPreservationVersion !== runtime.DEED_PRESERVATION_VERSION) throw fail(400, 'Deed preservation rules changed. Validate this revision and review fresh samples before publishing.');

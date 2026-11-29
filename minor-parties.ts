@@ -1,5 +1,6 @@
+import { personalAddress } from './party-address';
 import { ageFrom } from './party-age';
-import { deedDate, deedMobile } from './deed-format';
+import { deedDate, deedAadhaar, deedMobile } from './deed-format';
 import type { AppState } from './logic';
 
 
@@ -31,11 +32,11 @@ function minorVendeeGuardianRecital(values: Record<string, string>): string {
   const age = ageFrom(v('Dob'));
   if (age) parts.push(`Aged ${age} years${v('Dob') ? ' (DOB:' + deedDate(v('Dob')) + ')' : ''}`);
   if (v('Occupation')) parts.push('occu:' + v('Occupation'));
-  const address = [v('HNo') ? 'H.No.' + v('HNo') : '', v('Locality'), v('Village') ? v('Village') + ' Village' : '', v('Mandal') ? v('Mandal') + ' Mandal' : '', v('District') ? 'Dist:' + v('District') : '', v('State') ? 'State:' + v('State') : '', v('PinCode') ? 'Pin Code:' + v('PinCode') : ''].filter(Boolean).join(', ');
+  const address = personalAddress(values, 'claimantGuardian');
   if (address) parts.push('R/o ' + address);
   const mobile = deedMobile(v('Mobile'));
   if (mobile) parts.push('Cell No:' + mobile);
-  if (v('Aadhaar')) parts.push('Aadhaar No:' + v('Aadhaar'));
+  if (v('Aadhaar')) parts.push('Aadhaar No:' + deedAadhaar(v('Aadhaar')));
   if (v('Pan')) parts.push('PAN:' + v('Pan'));
   return parts.join(', ');
 }
@@ -74,6 +75,19 @@ export function minorGuardianRecital(values: Record<string, string>, side: strin
   }
   if ((values[side + 'PartyType'] || '').startsWith('Guardian') && values[side + 'WardName']) {
     let recital = 'acting as ' + (values[side + 'GuardianRelationship'] || 'guardian') + ' and guardian of minor ' + values[side + 'WardName'] + (values[side + 'WardDob'] ? ', DOB: ' + deedDate(values[side + 'WardDob']) : '');
+    if(side==='executant'){
+      const ward=(suffix:string)=>(values[side+'Ward'+suffix]||'').trim();
+      const details=[
+        [ward('Relation'),ward('RelativeName')].filter(Boolean).join(' '),
+        ward('Gender')?'Gender: '+ward('Gender'):'',
+        ward('Occupation')?'Occupation: '+ward('Occupation'):'',
+        personalAddress(values,side+'Ward')?'R/o '+personalAddress(values,side+'Ward'):'',
+        ward('Aadhaar')?'Aadhaar No. '+deedAadhaar(ward('Aadhaar')):'',
+        ward('Pan')?'PAN: '+ward('Pan'):'',
+        deedMobile(ward('Mobile'))?'Mobile No. '+deedMobile(ward('Mobile')):'',
+      ].filter(Boolean);
+      if(details.length)recital+=', '+details.join(', ');
+    }
     if (side === 'executant' && values[side + 'CourtOrderNo']) recital += ', acting under permission of ' + (values[side + 'CourtName'] || '') + ', order ' + values[side + 'CourtOrderNo'] + ' dated ' + deedDate(values[side + 'CourtOrderDate'] || '');
     return recital;
   }
@@ -84,11 +98,13 @@ export function minorGuardianRecital(values: Record<string, string>, side: strin
   if (relation) parts.push(relation);
   const age = ageFrom(v('GuardianDob')); if (age) parts.push('aged ' + age + ' years');
   if (v('GuardianDob')) parts.push('DOB: ' + deedDate(v('GuardianDob')));
-  const address = ['HNo', 'Locality', 'Village', 'Mandal', 'District', 'State', 'PinCode'].map(key => v('Guardian' + key)).filter(Boolean).join(', ');
+  if (v('GuardianOccupation')) parts.push('Occupation: ' + v('GuardianOccupation'));
+  const address = personalAddress(values, side + 'Guardian');
   if (address) parts.push('R/o ' + address);
-  if (v('GuardianAadhaar')) parts.push('Aadhaar No. ' + v('GuardianAadhaar'));
+  if (v('GuardianAadhaar')) parts.push('Aadhaar No. ' + deedAadhaar(v('GuardianAadhaar')));
   const mobile = deedMobile(v('GuardianMobile'));
   if (mobile) parts.push('Mobile No. ' + mobile);
+  if (v('GuardianPan')) parts.push('PAN: ' + v('GuardianPan'));
   if (side === 'executant' && v('CourtOrderNo')) parts.push('acting under permission of ' + v('CourtName') + ', order ' + v('CourtOrderNo') + ' dated ' + deedDate(v('CourtOrderDate')));
   return parts.join(', ');
 }

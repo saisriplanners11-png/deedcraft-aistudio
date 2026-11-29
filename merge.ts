@@ -1,7 +1,8 @@
+import { personalAddress } from './party-address';
 import { releaseValues, releaseScheduleValues } from './release';
 import { enclosureRecordsFor } from './enclosure-records';
 import { claimantRepresentationForOutput, isMinorParty, linkedClaimantRepresentation, minorClaimantValues, minorGuardianRecital, minorPartyErrors } from './minor-parties';
-import { groupedIdentityDigits, deedMobile, executionDeedDate } from './deed-format';
+import { groupedIdentityDigits, deedAadhaar, deedMobile, executionDeedDate } from './deed-format';
 import { formatDeedAmount, stampPaperValue, stampSheetCount } from './deed-money';
 import { acreGuntasToSqYards } from './land-area';
 import { PROPERTY_DIRECTIONS } from './fields';
@@ -65,14 +66,14 @@ export function mergeValues(state: AppState, partyForm?: AppState['form']): Reco
   Object.assign(out, giftRelationshipValues(state), poaValues(state));
 
   const house = ['Residential', 'Commercial'].includes(state.category);
-  const partyLocality = (value: string) => house && value ? 'Locality: ' + value : value;
+  const partyLocality = (value: string) => value;
   // Straight field -> placeholder mappings declared in fields.ts.
   for (const field of ALL_FIELDS) {
     if (!field.ph) continue;
     const names = Array.isArray(field.ph) ? field.ph : [field.ph];
     let value = normalizePropertyPlaceName(field.id, f[field.id] ?? '', true);
     if (field.type === 'date') value = deedDate(value);
-    if (house && /Aadhaar$/.test(field.id) && /^\d{12}$/.test(value.replace(/[\s-]/g, ''))) value = groupedIdentityDigits(value.replace(/-/g, ''), 4);
+    if (/Aadhaar$/.test(field.id)) value = deedAadhaar(value);
     if (/^(executant|claimant)Locality$/.test(field.id)) value = partyLocality(value);
     if (field.type === 'tel') value = deedMobile(value);
     if (field.type === 'money') value = formatDeedAmount(value);
@@ -170,8 +171,8 @@ export function mergeValues(state: AppState, partyForm?: AppState['form']): Reco
   if (['Gift', 'Agreement of Sale', 'Agreement of Sale Cum GPA', 'Deed Of Reconvayance'].includes(state.deedType)) {
     out['Municipality/Gram Panchayat Name'] = normalizePropertyPlaceName('permissionAuthorityName', f.permissionAuthorityName || '');
     out.Date = executionDeedDate(f.executionDate || '');
-    for (const [side, label] of [['executant', 'Executant'], ['claimant', 'Claimant']] as const) out[label + ' Address'] = ['HNo', 'Locality', 'Village', 'Mandal', 'District', 'State', 'PinCode'].map(suffix => suffix === 'Locality' ? partyLocality(f[side + suffix] || '') : f[side + suffix]).filter(Boolean).join(', ');
   }
+  for (const [side, label] of [['executant', 'Executant'], ['claimant', 'Claimant']] as const) out[label + ' Address'] = personalAddress(f, side);
 
   out['Stamp of Rs/-'] = formatDeedAmount(stampPaperValue(f));
 
@@ -335,8 +336,11 @@ export function rewritesFor(state: AppState): Rewrite[] {
             const points = minors.map(minorId => claimantPoints.get(minorId));
             return recital + ', representing the minors at Points ' + points.slice(0, -1).join(', ') + ' and ' + points.at(-1);
           }).recital
-          : minorGuardianRecital(record.values, side);
-        return { 'MINOR CLAIMANT': String(minorClaimant), 'MINOR GUARDIAN RECITAL': guardianRecital, 'PARTY CAPACITY PREFIX': prefix, ...mergeValues(state, form), 'Registration Name': partyDisplayName(record.values, side), 'Registration Address': isEntity(record.values, side) ? record.values[side + 'EntityAddress'] || '' : ['HNo', 'Locality', 'Village', 'Mandal', 'District', 'State', 'PinCode'].map(suffix => identity[side + suffix]?.trim()).filter(Boolean).join(', '), [side === 'executant' ? 'Executant Share' : 'Claimant Share']: ownershipShare(state, side, partyId), ...(isEntity(record.values, side) ? { 'ENTITY RECITAL': entityRecital(record.values, side, people) } : {}), 'UNDIVIDED SHARE RECITAL': ownershipShare(state, side, partyId) ? 'Holding Undivided Share of ' + ownershipShare(state, side, partyId) : '' };
+          : minorGuardianRecital(index===0?state.form:record.values, side);
+        const presentationNames = [record.values, ...(side === 'claimant' ? claimants.records.map(r => r.values) : [])]
+          .flatMap(v => Object.entries(v).filter(([key, value]) => value?.trim() && /^(?:executant|claimant)(?:Name|RelativeName|WardName|WardRelativeName|GuardianName|GuardianRelativeName|EntityName)$/.test(key)).map(([, value]) => value));
+        presentationNames.push(...[...people.representatives, ...people.members].flatMap(p => [p.name, p.relationName]).filter(Boolean));
+        return { ...Object.fromEntries(presentationNames.map((value, index) => ['Presentation Name ' + index, value])), 'MINOR CLAIMANT': String(minorClaimant), 'PARTY CAPACITY PREFIX': prefix, ...mergeValues(state, form), 'MINOR GUARDIAN RECITAL': guardianRecital, 'Registration Name': partyDisplayName(record.values, side), 'Registration Address': isEntity(record.values, side) ? record.values[side + 'EntityAddress'] || '' : personalAddress(identity, side), [side === 'executant' ? 'Executant Share' : 'Claimant Share']: ownershipShare(state, side, partyId), ...(isEntity(record.values, side) ? { 'ENTITY RECITAL': entityRecital(record.values, side, people) } : {}), 'UNDIVIDED SHARE RECITAL': ownershipShare(state, side, partyId) ? 'Holding Undivided Share of ' + ownershipShare(state, side, partyId) : '' };
       }),
     });
   }

@@ -61,10 +61,10 @@ describe('General GPA relationships', () => {
     for (const variantId of GENERAL_POA_VARIANTS) {
       const deed = { draft: { ...familyDraft(), variantId }, templateMode: 'built-in', generationManifest: { templateVersionId: 'old' } } as SavedDeed;
       const updated = updateSavedDeedTemplate(deed, {});
-      expect(updated.libraryTemplate?.versionId).toBe('general-poa-v4');
+      expect(updated.libraryTemplate?.versionId).toBe('general-poa-v5');
       expect(updated.draft).toBe(deed.draft);
       expect(updated.generationManifest).toBeNull();
-      expect(savedTemplateStatus(updated).label).toContain('General Power of Attorney v4');
+      expect(savedTemplateStatus(updated).label).toContain('General Power of Attorney v5');
       const custom = { ...deed, templateMode: 'custom' as const };
       const kept = updateSavedDeedTemplate(custom, {});
       expect(kept.draft).toBe(custom.draft);

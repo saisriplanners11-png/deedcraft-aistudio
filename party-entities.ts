@@ -1,6 +1,8 @@
+import { personalAddress } from './party-address';
 import { ageFrom } from './party-age';
-import { deedDate, deedMobile } from './deed-format';
+import { deedDate, deedAadhaar, deedMobile } from './deed-format';
 import { partyEntityFields, type PartyRepresentative, type PartyPeople, type PartyType } from './fields';
+import { entityExtensionClauses } from './template-identity-extensions';
 
 export type PartySide = 'executant' | 'claimant';
 
@@ -38,7 +40,7 @@ export function entityRecital(values: Record<string, string>, side: PartySide, p
   const v = (suffix: string) => (values[side + suffix] || '').trim();
   const type = v('PartyType');
   const company = type === 'Company'; const firm = type === 'Firm / LLP'; const society = type === 'Society / Association' || type === 'Society / Trust';
-  const parts = [partyDisplayName(values, side) || '____'];
+  const parts = [v('EntityName') || partyDisplayName(values, side) || '____'];
   const add = (label: string, value: string) => { if (value) parts.push(label + value); };
   add('(CIN No. ', (company ? v('CompanyCin') : firm ? v('FirmCin') : '') ? (company ? v('CompanyCin') : v('FirmCin')) + ')' : '');
   add('DIN No. ', company ? v('CompanyDin') : firm ? v('FirmDin') : '');
@@ -47,7 +49,14 @@ export function entityRecital(values: Record<string, string>, side: PartySide, p
   add('registered on ', date(society ? v('SocietyRegistrationDate') : v('EntityIncorporationDate')));
   add('with ', society ? v('SocietyRegistrarOffice') : firm ? v('FirmRegistrarOffice') : '');
   add('PAN No. ', v('EntityPan'));
-  add('having its registered / principal office at ', v('EntityAddress') || ['EntityHNo', 'EntityLocality', 'EntityVillage', 'EntityMandal', 'EntityDistrict', 'EntityState', 'EntityPinCode'].map(v).filter(Boolean).join(', '));
+  const office=v('EntityAddress').replace(/^(?:having (?:its |the )?)?(?:registered\s*(?:\/\s*principal)?\s*office)(?:\s*address)?\s*(?:at|:)?\s*/i,'');
+  const structuredOffice=personalAddress(values,side+'Entity');
+  add('having its registered / principal office at ', office || structuredOffice);
+  if(office && structuredOffice){
+    const normalize=(text:string)=>text.replace(/[\s,.:;-]+/g,'').toLocaleLowerCase('en-IN');
+    const remainder=Object.fromEntries(['HNo','Locality','Village','Mandal','District','State','PinCode'].map(suffix=>[side+'Entity'+suffix,normalize(office).includes(normalize(v('Entity'+suffix)))?'':v('Entity'+suffix)]));
+    add('office address particulars: ',personalAddress(remainder,side+'Entity'));
+  }
   if (v('EntityCommunicationSame') !== 'Yes' && v('EntityCommunicationAddress') !== v('EntityAddress')) add('communication address: ', v('EntityCommunicationAddress'));
   add('having a branch office at ', v('EntityBranchOffice'));
   add('nature of business / society: ', v('EntityNature'));
@@ -55,6 +64,7 @@ export function entityRecital(values: Record<string, string>, side: PartySide, p
   add('partnership deed dated ', firm ? date(v('FirmDeedDate')) : '');
   add('GSTIN ', firm ? v('FirmGstin') : '');
   add('acting under authorization ', company ? v('CompanyBoardResolution') : firm ? v('FirmAuthority') : society ? v('SocietyResolutionNo') : v('OtherAuthority'));
+  parts.push(...entityExtensionClauses(values, side));
   const reps = people.representatives.map(representativeRecital);
   if (type !== 'Bank' || reps.length) parts.push('represented by\n' + (reps.join('\n') || '____'));
   return parts.join(', ');
@@ -62,14 +72,14 @@ export function entityRecital(values: Record<string, string>, side: PartySide, p
 
 export function representativeRecital(p: PartyRepresentative): string {
   const designation = p.designation.trim().replace(/[:\s]+$/, '');
-  const text = [(designation ? designation + ': ' : '') + (p.name.toLocaleUpperCase('en-IN') || '____')];
+  const text = [(designation ? designation + ': ' : '') + (p.name || '____')];
   if (p.relationName) text.push([p.relation, p.relationName].filter(Boolean).join(' '));
   const age = p.dob ? ageFrom(p.dob) : p.age;
   if (age) text.push('aged ' + age + ' years');
   if (p.dob) text.push('(DOB: ' + date(p.dob) + ')');
-  const address = [p.hNo, p.locality, p.village, p.mandal, p.district, p.state, p.pinCode].filter(Boolean).join(', ');
+  const address = personalAddress({ HNo:p.hNo, Locality:p.locality, Village:p.village, Mandal:p.mandal, District:p.district, State:p.state, PinCode:p.pinCode });
   if (address) text.push('R/o ' + address);
-  if (p.aadhaar) text.push('Aadhaar No. ' + p.aadhaar);
+  if (p.aadhaar) text.push('Aadhaar No. ' + deedAadhaar(p.aadhaar));
   if (p.pan) text.push('PAN No. ' + p.pan);
   const mobile = deedMobile(p.mobile);
   if (mobile) text.push('Mobile No. ' + mobile);

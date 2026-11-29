@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import {
-  formatDeedOpening, appendRegistrationPlans, ensureStampPaperSpace, docxToText, fillSaleDeed, scheduleText, replaceRunText, readZip, writeZip, omitBlankScheduleFields, removeSourceTypingStamp,
+  formatDeedTemplateEmphasis, formatDeedSignatureCaptions, formatDeedOpening, appendRegistrationPlans, ensureStampPaperSpace, docxToText, fillSaleDeed, scheduleText, replaceRunText, readZip, writeZip, omitBlankScheduleFields, removeSourceTypingStamp,
   validateSaleDeedTemplate, MAX_CUSTOM_TEMPLATE_BYTES, type DeedTemplateSource,
 } from './docx';
 import { ALL_FIELDS, newStructureDetail } from './fields';
@@ -148,8 +148,8 @@ describe('sale deed template merge', () => {
     const result = await fillSaleDeed(mergeValues(initialState), 'IF OPEN PLOT', rewritesFor(initialState));
     const bytes = new Uint8Array(await result.blob.arrayBuffer());
     const text = await docxToText(bytes);
-    expect(text.slice(0, text.search(/SIGNATURES? OF VENDORS?/))).not.toMatch(/2026|Kailash|<[^>]+>|__________|undefined|NaN/);
-    expect(text.slice(text.search(/SIGNATURES? OF VENDORS?/))).toContain('________________');
+    expect(text.slice(0, text.search(/SIGNATURES? OF THE VENDORS?/))).not.toMatch(/2026|Kailash|<[^>]+>|__________|undefined|NaN/);
+    expect(text.slice(text.search(/SIGNATURES? OF THE VENDORS?/))).toContain('________________');
     expect(text).toContain('THIS SALE DEED is made');
     expect(text).toContain('in the presence of the following witnesses.');
     expect(text).toContain('1. THE Vendor');
@@ -487,7 +487,7 @@ describe('sale deed template merge', () => {
     additionalClaimants: [{ id: 'second', docNames: [], values: { claimantName: 'Second Buyer', claimantPartyType: capacity } }] };
     const result = await fillSaleDeed(mergeValues(state), 'IF OPEN PLOT', rewritesFor(state));
     const text = await docxToText(new Uint8Array(await result.blob.arrayBuffer()));
-    for (const name of ['First Seller', 'Second Seller', 'First Buyer', 'Second Buyer']) expect(text).toContain(capacity + ': ' + name);
+    for (const name of ['First Seller', 'Second Seller', 'First Buyer', 'Second Buyer']) expect(text).toContain(capacity + ': ' + name.toUpperCase());
     expect(text.split(capacity + ': ')).toHaveLength(5);
   });
 
@@ -496,8 +496,8 @@ describe('sale deed template merge', () => {
     const result=await fillSaleDeed(mergeValues(state),'IF OPEN PLOT',rewritesFor(state));
     const text=await docxToText(new Uint8Array(await result.blob.arrayBuffer()));
     expect(text.match(/98765 43210/g)).toHaveLength(1);
-    expect(text).toMatch(/Second,[\s\S]*\(Hereinafter called the "VENDORS?"\)/);
-    expect(text).not.toMatch(/Second,[\s\S]*Cell No:/);
+    expect(text).toMatch(/SECOND,[\s\S]*\(Hereinafter called the "VENDORS?"\)/);
+    expect(text).not.toMatch(/SECOND,[\s\S]*Cell No:/);
   });
 
   it('removes empty claimant mobile, PAN and locality recitals without disturbing nearby details', async () => {
@@ -509,12 +509,27 @@ describe('sale deed template merge', () => {
     } };
     const result = await fillSaleDeed(mergeValues(state), 'IF OPEN PLOT', rewritesFor(state));
     const text = await docxToText(new Uint8Array(await result.blob.arrayBuffer()));
-    const recital = text.match(/Purchaser,[\s\S]*?OTHER PART\./)?.[0] || '';
+    const recital = text.match(/PURCHASER,[\s\S]*?OTHER PART\./)?.[0] || '';
     expect(recital).toContain('R/o H.No.1-2-3, Sircilla Village');
     expect(recital).toContain('Aadhaar No: 1234 5678 9012,');
     expect(recital).not.toContain('Cell No:');
     expect(recital).not.toContain('PAN:');
     expect(recital).not.toMatch(/,\s*,|\s{2,}|\s+[,.]|:\s*[,.]/);
+  });
+
+  it('omits missing personal address suffixes and labels from the downloaded deed', async () => {
+    const state = { ...initialState, form: { ...initialState.form, claimantName: 'Purchaser', claimantHNo: '5', claimantLocality: '', claimantVillage: '', claimantMandal: '', claimantDistrict: '', claimantState: '', claimantPinCode: '' } };
+    const result = await fillSaleDeed(mergeValues(state), 'IF OPEN PLOT', rewritesFor(state));
+    const text = await docxToText(new Uint8Array(await result.blob.arrayBuffer()));
+    const recital = text.match(/PURCHASER,[\s\S]*?OTHER PART\./)?.[0] || '';
+    expect(recital).toContain('R/o H.No.5');
+    expect(recital).not.toMatch(/Village|Mandal|District:|State:|Pin Code:|,\s*,/);
+  });
+
+  it('retains R/o when only the locality is entered', async () => {
+    const state = { ...initialState, form: { ...initialState.form, claimantName: 'Purchaser', claimantHNo: '', claimantLocality: 'Green Park', claimantVillage: '', claimantMandal: '', claimantDistrict: '', claimantState: '', claimantPinCode: '' } };
+    const result = await fillSaleDeed(mergeValues(state), 'IF OPEN PLOT', rewritesFor(state));
+    expect(await docxToText(new Uint8Array(await result.blob.arrayBuffer()))).toContain('R/o Green Park');
   });
 
   it('keeps populated party mobile, PAN and locality recitals', async () => {
@@ -629,9 +644,9 @@ describe('sale deed template merge', () => {
     expect(result.blob.size).toBeGreaterThan(0);
     const text = await docxToText(new Uint8Array(await result.blob.arrayBuffer()));
     expect(text).toContain('DECLARATION');
-    expect(text).toMatch(/SIGNATURES? OF VENDORS?/);
+    expect(text).toMatch(/SIGNATURES? OF THE VENDORS?/);
     expect(text).toContain('WITNESSES:');
-    const signatures = text.slice(text.search(/SIGNATURES? OF VENDORS?/));
+    const signatures = text.slice(text.search(/SIGNATURES? OF THE VENDORS?/));
     expect(signatures).toContain('________________\n________________');
     expect(signatures).not.toContain('VENDOR NAME');
     expect(signatures).not.toContain('PURCHASER NAME');
@@ -722,7 +737,7 @@ describe('sale deed template merge', () => {
     const result = await fillSaleDeed(mergeValues(state), variantFor(state.category), rewritesFor(state), scheduleMergesFor(state));
     const printed = await docxToText(new Uint8Array(await result.blob.arrayBuffer()));
     expect(printed).toMatch(/^PREMSAGAR G,/m);
-    expect(printed).toContain('S/O M. Rama Rao');
+    expect(printed).toContain('S/O M. RAMA RAO');
     expect(printed).toContain('Occupation: Civil Engineer');
     expect(printed).toMatch(/^1\. ANIL,/m);
     expect(printed).toMatch(/^2\. SAMPATH,/m);
@@ -740,7 +755,7 @@ describe('sale deed template merge', () => {
     }, payments: [{ ...newPayment('through-bank'), amount: '100', payer: 'RAVI KUMAR', payee: 'SITA DEVI' }] };
     const result = await fillSaleDeed(mergeValues(state), variantFor(state.category), rewritesFor(state), scheduleMergesFor(state));
     const printed = await docxToText(new Uint8Array(await result.blob.arrayBuffer()));
-    for (const value of ['Locality: green park', '1234 5678 9012', '98765 43210', '25 FT Road / Plot 19', 'SOUTH side  lane', 'East lot', 'west road', 'Ravi Kumar', 'Sita Devi']) {
+    for (const value of ['green park', '1234 5678 9012', '98765 43210', '25 FT Road / Plot 19', 'SOUTH side  lane', 'East lot', 'west road', 'Ravi Kumar', 'Sita Devi']) {
       expect(printed).toContain(value);
     }
   });
@@ -771,6 +786,8 @@ describe('sale deed template merge', () => {
     const xml = new TextDecoder().decode((await readZip(bytes)).find(entry => entry.name === 'word/document.xml')!.data);
     const opening = xml.match(/<w:p(?=[\s>])(?:(?!<\/w:p>)[\s\S])*?Opening Office(?:(?!<\/w:p>)[\s\S])*?<\/w:p>/)?.[0];
     expect(opening).toMatch(/<w:b w:val="0"\/>[^<]*(?:<[^>]+>[^<]*)*?Opening Office/);
+    const officeRun = [...(opening || '').matchAll(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g)].find(([run]) => run.includes('Opening Office'))?.[0] || '';
+    expect(officeRun).not.toContain('<w:b/>');
     expect(xml).not.toMatch(/[\uE210-\uE213]/);
   });
 
@@ -812,7 +829,7 @@ describe('sale deed template merge', () => {
     expect(text).not.toContain('dated __________');
   });
 
-  it('keeps one regular-weight housing-loan recital and uses the loan branch', async () => {
+  it('emphasises housing-loan values and heading while retaining regular body text and the loan branch', async () => {
     const payment = {
       ...newPayment('housing-loan'), amount: '1000000', refNo: '1250110',
       bank: 'IFIL', branch: 'Karimnagar', date: '2026-02-22',
@@ -828,9 +845,11 @@ describe('sale deed template merge', () => {
 
     const entries = await readZip(bytes);
     const document = new TextDecoder().decode(entries.find(entry => entry.name === 'word/document.xml')!.data);
-    const paragraph = document.match(/<w:p(?:\s[^>]*)?>[\s\S]*?Housing Loan:[\s\S]*?<\/w:p>/)?.[0] || '';
-    expect(paragraph).toContain('<w:b w:val="0"/>');
-    expect(paragraph).not.toContain('<w:b/>');
+    const paragraph = [...document.matchAll(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)].find(([p]) => p.includes('Housing Loan:'))?.[0] || '';
+    const bold = [...paragraph.matchAll(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g)].filter(([r]) => /<w:b\s*\/>/.test(r)).map(([r]) => r.replace(/<[^>]+>/g, '')).join('');
+    expect(bold).toContain('Housing Loan:');
+    expect(bold).toContain('10,00,000');
+    expect(bold).not.toMatch(/paid through|IFIL|Karimnagar|dated/);
   });
 
   it('keeps RTGS reference and bank fields in the updated draft', async () => {
@@ -868,11 +887,11 @@ describe('sale deed template merge', () => {
 
     expect(text).toContain('Document No. 100/2020');
     expect(text).toContain('Document No. 200/2021');
-    expect(text).toContain('Vendor One');
-    expect(text).toContain('Vendor Two');
+    expect(text).toContain('VENDOR ONE');
+    expect(text).toContain('VENDOR TWO');
     expect(text).toContain('1111 1111 1111');
     expect(text).toContain('3333 3333 3333');
-    expect(text).toContain('Purchaser Two');
+    expect(text).toContain('PURCHASER TWO');
     expect(text).toContain('SCHEDULE OF PROPERTY - 1');
     expect(text).toContain('SCHEDULE OF PROPERTY - 2');
     expect(text.match(/DECLARATION/g)).toHaveLength(1);
@@ -894,14 +913,14 @@ describe('sale deed template merge', () => {
     const result = await fillSaleDeed(mergeValues(state), variantFor(state.category), rewritesFor(state), scheduleMergesFor(state));
     const text = await docxToText(new Uint8Array(await result.blob.arrayBuffer()));
     const opening = text.slice(0, text.indexOf('FLOW OF TITLE'));
-    expect(opening).toContain('1. Vendor One');
-    expect(opening).toContain('2. Vendor Two');
-    expect(opening).toContain('1. Purchaser One');
-    expect(opening).toContain('2. Purchaser Two');
+    expect(opening).toContain('1. VENDOR ONE');
+    expect(opening).toContain('2. VENDOR TWO');
+    expect(opening).toContain('1. PURCHASER ONE');
+    expect(opening).toContain('2. PURCHASER TWO');
     const partyLines = opening.split('\n');
     for (const [first, last, closing] of [
-      ['1. Vendor One', '2. Vendor Two', '(Hereinafter called the "VENDORS") of the ONE PART.'],
-      ['1. Purchaser One', '2. Purchaser Two', '(Hereinafter called the "VENDEES") of the OTHER PART.'],
+      ['1. VENDOR ONE', '2. VENDOR TWO', '(Hereinafter called the "VENDORS") of the ONE PART.'],
+      ['1. PURCHASER ONE', '2. PURCHASER TWO', '(Hereinafter called the "VENDEES") of the OTHER PART.'],
     ]) {
       const firstLine = partyLines.find(line => line.startsWith(first))!;
       const lastLine = partyLines.find(line => line.startsWith(last))!;
@@ -920,7 +939,7 @@ describe('sale deed template merge', () => {
     expect(operative).toContain('(1) Purchaser One — 25% (0.25 Sq. Yards); (2) Purchaser Two — 75% (0.75 Sq. Yards)');
     expect(operative).toContain('(1) Vendor One — 25% (0.25 Sq. Yards); (2) Vendor Two — 75% (0.75 Sq. Yards)');
     expect(text.slice(text.indexOf('SCHEDULE OF PROPERTY - 1'))).not.toContain('following undivided shares');
-    const signatures = text.slice(text.search(/SIGNATURES? OF VENDORS?/));
+    const signatures = text.slice(text.search(/SIGNATURES? OF THE VENDORS?/));
     expect(signatures.slice(0, signatures.indexOf('WITNESSES:')).match(/________________/g)).toHaveLength(4);
     expect(signatures).not.toMatch(/\d+\. ________________/);
     expect(signatures).not.toContain('Vendor One');
@@ -941,18 +960,18 @@ describe('sale deed template merge', () => {
     const result = await fillSaleDeed(mergeValues(state), 'IF OPEN PLOT', rewritesFor(state), scheduleMergesFor(state));
     const text = await docxToText(new Uint8Array(await result.blob.arrayBuffer()));
     const opening = text.slice(0, text.indexOf('FLOW OF TITLE'));
-    expect(opening).toContain('Only Vendor');
-    expect(opening).not.toContain('1. Only Vendor');
+    expect(opening).toContain('ONLY VENDOR');
+    expect(opening).not.toContain('1. ONLY VENDOR');
     expect(opening).toContain('(Hereinafter called the "VENDOR") of the ONE PART.');
-    expect(opening).toContain('1. First Buyer');
-    expect(opening).toContain('2. Second Buyer');
+    expect(opening).toContain('1. FIRST BUYER');
+    expect(opening).toContain('2. SECOND BUYER');
     expect(opening.split('(Hereinafter called the "VENDEES") of the OTHER PART.')).toHaveLength(2);
-    expect(opening.split('\n').find(line => line.startsWith('1. First Buyer'))).not.toContain('Hereinafter called');
-    expect(opening.split('\n').find(line => line.startsWith('2. Second Buyer'))).toContain('(Hereinafter called the "VENDEES") of the OTHER PART.');
+    expect(opening.split('\n').find(line => line.startsWith('1. FIRST BUYER'))).not.toContain('Hereinafter called');
+    expect(opening.split('\n').find(line => line.startsWith('2. SECOND BUYER'))).toContain('(Hereinafter called the "VENDEES") of the OTHER PART.');
     expect(text).toContain('(1) First Buyer — 70%');
     expect(text).not.toContain('(2) Second Buyer —');
     expect(text).not.toContain('____%');
-    const signatures = text.slice(text.search(/SIGNATURES? OF VENDORS?/));
+    const signatures = text.slice(text.search(/SIGNATURES? OF THE VENDORS?/));
     expect(signatures).toContain('________________');
     expect(signatures.slice(0, signatures.indexOf('WITNESSES:')).match(/________________/g)).toHaveLength(3);
     expect(signatures).not.toMatch(/\d+\. ________________/);
@@ -997,7 +1016,7 @@ describe('sale deed template merge', () => {
     const opening = text.slice(0, text.indexOf('FLOW OF TITLE'));
     expect(opening).toContain('(Hereinafter called the "VENDOR") of the ONE PART.');
     expect(opening).toContain('(Hereinafter called the "VENDEE") of the OTHER PART.');
-    expect(opening).not.toContain('1. Only Vendor');
+    expect(opening).not.toContain('1. ONLY VENDOR');
     expect(opening).not.toContain('1. ONLY BUYER');
   });
 
@@ -1246,7 +1265,7 @@ describe('Mandatory stamp-paper space', () => {
     expect(sections[1]).toBe(section);
     expect(output).toContain(title + parties);
     expect(output).toContain(recital);
-    expect(output.indexOf(sections[0])).toBeLessThan(output.indexOf(recital));
+    expect(output.indexOf(recital)).toBeLessThan(output.indexOf(sections[0]));
     expect(ensureStampPaperSpace(output)).toBe(output);
   });
   it('normalizes an existing first section and preserves continuation sections and footer references', () => {
@@ -1267,7 +1286,7 @@ describe('Mandatory stamp-paper space', () => {
 
 
 describe('opening identity casing', () => {
-  it.each(['FLOW OF TITLE & LINK DEED DETAILS:', 'Registered Deed:', 'NOW THIS DEED WITNESSETH'])('preserves entered names across pagination until %s', boundary => {
+  it.each(['FLOW OF TITLE & LINK DEED DETAILS:', 'Registered Deed:', 'NOW THIS DEED WITNESSETH'])('uppercases opening names across pagination and uses spaced title case after %s', boundary => {
     const paragraph = (text: string, properties = '') => `<w:p>${properties}<w:r><w:t>${text}</w:t></w:r></w:p>`;
     const identity = '2. SECOND PARTY, S/O RELATIVE NAME, Aged 40, R/o Example';
     const xml = '<w:document><w:body>' + paragraph('FIRST PARTY, Aged 50') +
@@ -1279,7 +1298,78 @@ describe('opening identity casing', () => {
     ]}]);
     const [opening, later] = result.split(boundary);
     expect(opening).toContain(identity);
-    expect(opening).toContain('Mixed Name, W/O Mixed Relative');
+    expect(opening).toContain('MIXED NAME, W/O MIXED RELATIVE');
     expect(later).toContain('Second Party, S/O Relative Name');
+  });
+});
+
+ it('reads casing from structured template metadata and preserves other entered text', () => {
+ const p=(t:string)=>`<w:p><w:r><w:t>${t}</w:t></w:r></w:p>`;
+ const source='<!--deed-name-case:opening=upper;later=title;other=preserve--><w:document><w:body>'+p('Sale Deed')+p('Mixed Name, S/O Mixed Relative, Aged 30, R/o green PARK, PAN ABCDE1234F')+p('NOW THIS DEED WITNESSETH')+p('Mixed Name paid.')+'</w:body></w:document>';
+ const rules=[{find:/<EXECUTANT NAME>/i,replace:'',partyRole:'executant' as const,records:[{'Registration Name':'Mixed Name'}]}];
+ const output=formatDeedOpening(source,rules);
+ expect(output).toContain('MIXED NAME, S/O MIXED RELATIVE');
+ expect(output).toContain('R/o green PARK, PAN ABCDE1234F');
+ expect(output).toContain('Mixed Name paid.');
+ expect(output).toContain('SALE DEED');
+ });
+
+it.each(['InFavour of','In Favour Of','and'])('uppercases party heading %s and groups only labelled contacts across split runs', heading => {
+ const xml='<w:document><w:body><w:p><w:r><w:t>'+heading+'</w:t></w:r></w:p><w:p><w:r><w:t>Aadhaar No: 1234</w:t></w:r><w:r><w:t>56789012, Cell No: 9876543210, PAN ABCDE1234F, Receipt 123456789012</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Aadhaar No. 1234-5678-9012; Mobile Number: 98765 43210</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>';
+ const output=formatDeedOpening(xml,[]);
+ expect(output).toContain(heading.toUpperCase());
+ expect(output).toContain('98765 43210');
+ expect(output).toContain('1234 5678 9012');
+ expect(output).toContain('Receipt 123456789012');
+ expect(output).toContain('PAN ABCDE1234F');
+ expect(formatDeedOpening(output,[])).toBe(output);
+});
+
+describe('role-based signature captions', () => {
+ it.each([[1,1],[3,1],[1,3],[3,3]])('resolves %s executants and %s claimants without adding names', (a,b) => {
+  const xml='<w:document><w:body><w:p><w:r><w:t>SIGN/S OF THE RELEASOR/S. SIGN/S OF THE RELEASEE/S.</w:t></w:r></w:p><w:p><w:r><w:t>Witnesses/S:</w:t></w:r></w:p><w:p><w:r><w:t>1.</w:t></w:r></w:p><w:p><w:r><w:t>2.</w:t></w:r></w:p></w:body></w:document>';
+  const output=formatDeedSignatureCaptions(xml,a,b);
+  expect(output).toContain(a>1?'SIGNATURES OF THE RELEASORS':'SIGNATURE OF THE RELEASOR');
+  expect(output).toContain(b>1?'SIGNATURES OF THE RELEASEES':'SIGNATURE OF THE RELEASEE');
+  expect(output).toContain('WITNESSES:');expect(output).not.toContain('SIGN/S');
+  expect(output).toContain('1.');expect(output).toContain('2.');
+  expect(formatDeedSignatureCaptions(output,a,b)).toBe(output);
+ });
+ it('expands the main GPA caption while preserving its Section 32A role label',()=>{
+  const p=(t:string)=>`<w:p><w:r><w:t>${t}</w:t></w:r></w:p>`;
+  const xml=p('EXECUTANT/S/PRINCIPAL/S')+p('PHOTOGRAPHS AND FINGERPRINTS')+p('EXECUTANT / PRINCIPAL');
+  const output=formatDeedSignatureCaptions(xml,2,1);
+  expect(output).toContain('SIGNATURES OF THE EXECUTANTS/PRINCIPALS');
+  expect(output).toContain('EXECUTANT / PRINCIPAL');
+ });
+});
+
+
+describe('template value emphasis', () => {
+  const paragraph = (text: string) => '<w:p><w:r><w:rPr><w:rStyle w:val="Strong"/><w:b/><w:bCs/></w:rPr><w:t>' + text + '</w:t></w:r></w:p>';
+  const boldText = (xml: string) => [...xml.matchAll(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g)].filter(([run]) => /<w:b\s*\/>/.test(run)).map(([run]) => run.replace(/<[^>]+>/g, '')).join('');
+  it('keeps document labels regular and only the split-run number bold', () => {
+    const source = paragraph('Document Number: &lt;Document Num').replace('</w:t></w:r></w:p>', '</w:t></w:r><w:r><w:t>ber&gt;, dated:&lt;Date&gt;.</w:t></w:r></w:p>');
+    const output = formatDeedTemplateEmphasis(source);
+    expect(boldText(output)).toBe('&lt;Document Number&gt;');
+    expect(output).toContain('w:rStyle w:val="Strong"');
+    expect(output).toContain('<w:b w:val="0"/>');
+    expect(output).not.toMatch(/[\uE210-\uE213]/);
+  });
+  it('keeps genuine headings but removes full-paragraph payment and tax bold', () => {
+    const payment = formatDeedTemplateEmphasis(paragraph('Cheque: Amount of Rs.&lt;Amount&gt;/- paid through Cheque No.&lt;Cheque No.&gt;, dated:&lt;Date&gt;.'));
+    expect(boldText(payment)).toBe('Cheque:&lt;Amount&gt;&lt;Cheque No.&gt;');
+    const assessment = formatDeedTemplateEmphasis(paragraph('Tax/Assessment &amp; Identification Particulars: Assessment No.&lt;P.T.I.No.&gt; bearing H.No.&lt;Subject House No.&gt;.'));
+    expect(boldText(assessment)).toBe('Tax/Assessment &amp; Identification Particulars:&lt;P.T.I.No.&gt;&lt;Subject House No.&gt;');
+  });
+  it('preserves titles and signature styling and regularizes property labels and units', () => {
+    expect(boldText(formatDeedTemplateEmphasis(paragraph('Dated:&lt;Date&gt;.')))).toBe('');
+    const title = paragraph('SALE DEED');
+    expect(formatDeedTemplateEmphasis(title)).toBe(title);
+    expect(formatDeedTemplateEmphasis(paragraph('SIGNATURE OF THE VENDOR'))).toBe(paragraph('SIGNATURE OF THE VENDOR'));
+    const output = formatDeedTemplateEmphasis(paragraph('Survey No.&lt;Survey No.&gt;, extent &lt;Extent in Sq.yards&gt; Sq.yards, &lt;Village&gt; Village.'));
+    expect(boldText(output)).toBe('&lt;Survey No.&gt;&lt;Extent in Sq.yards&gt;&lt;Village&gt;');
+    expect(output.replace(/<[^>]+>/g, '')).toBe('Survey No.&lt;Survey No.&gt;, extent &lt;Extent in Sq.yards&gt; Sq.yards, &lt;Village&gt; Village.');
+    expect(formatDeedTemplateEmphasis(output)).toBe(output);
   });
 });

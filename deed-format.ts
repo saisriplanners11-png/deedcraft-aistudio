@@ -44,3 +44,9 @@ export function groupedIdentityDigits(value: string, groupSize: number): string 
 export function deedMobile(value: string): string {
   return isMobileNumber(value) ? groupedIdentityDigits(value, 5) : '';
 }
+
+/** Aadhaar presentation only: preserve malformed/partial values for review. */
+export function deedAadhaar(value: string): string {
+  const digits = value.replace(/[\s-]/g, '');
+  return /^\d{12}$/.test(digits) ? groupedIdentityDigits(digits, 4) : value;
+}

@@ -1,0 +1,636 @@
+{
+  "releaseId": "category-1-structured-release-1",
+  "outputDirectory": "tmp/structured-release/run-1795916247885",
+  "cases": [
+    {
+      "id": "sale-basic",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "release-basic",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "gift-basic",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "municipal-basic",
+      "key": "municipal",
+      "passed": true
+    },
+    {
+      "id": "agreement-basic",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "gpa-basic",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "bank-basic",
+      "key": "bank",
+      "passed": true
+    },
+    {
+      "id": "person-basic",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "sale-entity-Company",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "sale-entity-Firm---LLP",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "sale-entity-Society---Association",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "sale-entity-Others---HUF",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "release-entity-Company",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "release-entity-Firm---LLP",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "release-entity-Society---Association",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "release-entity-Others---HUF",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "gift-entity-Company",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "gift-entity-Firm---LLP",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "gift-entity-Society---Association",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "gift-entity-Others---HUF",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "municipal-entity-Company",
+      "key": "municipal",
+      "passed": true
+    },
+    {
+      "id": "municipal-entity-Firm---LLP",
+      "key": "municipal",
+      "passed": true
+    },
+    {
+      "id": "municipal-entity-Society---Association",
+      "key": "municipal",
+      "passed": true
+    },
+    {
+      "id": "municipal-entity-Others---HUF",
+      "key": "municipal",
+      "passed": true
+    },
+    {
+      "id": "agreement-entity-Company",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "agreement-entity-Firm---LLP",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "agreement-entity-Society---Association",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "agreement-entity-Others---HUF",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "gpa-entity-Company",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "gpa-entity-Firm---LLP",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "gpa-entity-Society---Association",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "gpa-entity-Others---HUF",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "person-entity-Company",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "person-entity-Firm---LLP",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "person-entity-Society---Association",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "person-entity-Others---HUF",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "gpa-flat-finished-agreement-records",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "gpa-flat-semi-agreement-records",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "agreement-flat-finished-agreement-records",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "agreement-flat-semi-agreement-records",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "sale-open",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "sale-part",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "sale-dismantled",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "sale-house-finished",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "sale-house-semi",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "sale-flat-finished",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "sale-flat-semi",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "sale-compiler-route",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "release-open",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "release-part",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "release-dismantled",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "release-house-finished",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "release-house-semi",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "release-flat-finished",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "release-flat-semi",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "release-compiler-route",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "gift-open",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "gift-part",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "gift-dismantled",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "gift-house-finished",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "gift-house-semi",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "gift-flat-finished",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "gift-flat-semi",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "gift-compiler-route",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "municipal-open",
+      "key": "municipal",
+      "passed": true
+    },
+    {
+      "id": "municipal-part",
+      "key": "municipal",
+      "passed": true
+    },
+    {
+      "id": "municipal-dismantled",
+      "key": "municipal",
+      "passed": true
+    },
+    {
+      "id": "municipal-compiler-route",
+      "key": "municipal",
+      "passed": true
+    },
+    {
+      "id": "agreement-open",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "agreement-part",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "agreement-dismantled",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "agreement-house-finished",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "agreement-house-semi",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "agreement-flat-finished",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "agreement-flat-semi",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "agreement-compiler-route",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "gpa-open",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "gpa-part",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "gpa-dismantled",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "gpa-house-finished",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "gpa-house-semi",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "gpa-flat-finished",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "gpa-flat-semi",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "gpa-compiler-route",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "bank-open",
+      "key": "bank",
+      "passed": true
+    },
+    {
+      "id": "bank-part",
+      "key": "bank",
+      "passed": true
+    },
+    {
+      "id": "bank-dismantled",
+      "key": "bank",
+      "passed": true
+    },
+    {
+      "id": "bank-house-finished",
+      "key": "bank",
+      "passed": true
+    },
+    {
+      "id": "bank-house-semi",
+      "key": "bank",
+      "passed": true
+    },
+    {
+      "id": "bank-flat-finished",
+      "key": "bank",
+      "passed": true
+    },
+    {
+      "id": "bank-flat-semi",
+      "key": "bank",
+      "passed": true
+    },
+    {
+      "id": "bank-compiler-route",
+      "key": "bank",
+      "passed": true
+    },
+    {
+      "id": "person-open",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "person-part",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "person-dismantled",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "person-house-finished",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "person-house-semi",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "person-flat-finished",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "person-flat-semi",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "person-compiler-route",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "sale-mixed-company-case",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "release-mixed-company-case",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "gift-mixed-company-case",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "municipal-mixed-company-case",
+      "key": "municipal",
+      "passed": true
+    },
+    {
+      "id": "agreement-mixed-company-case",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "gpa-mixed-company-case",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "sale-minor-guardian-extras",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "release-minor-guardian-extras",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "gift-minor-guardian-extras",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "municipal-minor-guardian-extras",
+      "key": "municipal",
+      "passed": true
+    },
+    {
+      "id": "agreement-minor-guardian-extras",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "gpa-minor-guardian-extras",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "person-minor-guardian-extras",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "sale-legacy-guardian-ward-extras",
+      "key": "sale",
+      "passed": true
+    },
+    {
+      "id": "release-legacy-guardian-ward-extras",
+      "key": "release",
+      "passed": true
+    },
+    {
+      "id": "gift-legacy-guardian-ward-extras",
+      "key": "gift",
+      "passed": true
+    },
+    {
+      "id": "municipal-legacy-guardian-ward-extras",
+      "key": "municipal",
+      "passed": true
+    },
+    {
+      "id": "agreement-legacy-guardian-ward-extras",
+      "key": "agreement",
+      "passed": true
+    },
+    {
+      "id": "gpa-legacy-guardian-ward-extras",
+      "key": "gpa",
+      "passed": true
+    },
+    {
+      "id": "person-legacy-guardian-ward-extras",
+      "key": "person",
+      "passed": true
+    },
+    {
+      "id": "bank-combined-and-component-office",
+      "key": "bank",
+      "passed": true
+    },
+    {
+      "id": "multiple-bank-companies",
+      "key": "bank",
+      "passed": true
+    }
+  ],
+  "negativeChecks": [
+    "sale-missing-scoped-state",
+    "sale-tampered-pin",
+    "release-missing-scoped-state",
+    "release-tampered-pin",
+    "gift-missing-scoped-state",
+    "gift-tampered-pin",
+    "municipal-missing-scoped-state",
+    "municipal-tampered-pin",
+    "agreement-missing-scoped-state",
+    "agreement-tampered-pin",
+    "gpa-missing-scoped-state",
+    "gpa-tampered-pin",
+    "bank-missing-scoped-state",
+    "bank-tampered-pin",
+    "person-missing-scoped-state",
+    "person-tampered-pin",
+    "sale-duplicate-primary-executant",
+    "sale-duplicate-primary-claimant"
+  ]
+}

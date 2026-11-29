@@ -1,6 +1,7 @@
+import { personalAddress } from './party-address';
 import { ageFrom, deedDate, partyRecords, scheduleRecords, vendeeShareCents, type AppState } from './logic';
 import { flatStage } from './flat-options';
-import { deedMobile, isMobileNumber, MOBILE_NUMBER_ERROR } from './deed-format';
+import { deedAadhaar, deedMobile, isMobileNumber, MOBILE_NUMBER_ERROR } from './deed-format';
 
 export const SALE_DOCUMENT_OPTIONS = [
   { id: 'ordinary', label: 'Ordinary Sale' },
@@ -37,8 +38,9 @@ export function authorityPartyValues(values: Record<string, string>, prefix: 'Pr
   const suffixes: Record<string, string> = { Name: 'NAME', Age: 'Age', Dob: 'Dob', Occupation: 'Occupation', HNo: 'H.No.', Locality: 'Locality', Village: 'Village', Mandal: 'Mandal', District: 'District', State: 'State', PinCode: 'Pin Code', Aadhaar: 'Adhar Number', Mobile: 'Cell.No.', Pan: 'PAN' };
   for (const [field, tag] of Object.entries(suffixes)) {
     const value = values[field] || '';
-    result[`${prefix} ${tag}`] = field === 'Dob' ? deedDate(value) : field === 'Mobile' ? deedMobile(value) : value;
+    result[`${prefix} ${tag}`] = field === 'Dob' ? deedDate(value) : field === 'Mobile' ? deedMobile(value) : field === 'Aadhaar' ? deedAadhaar(value) : value;
   }
+  result[`${prefix} Address`] = personalAddress(values);
   result[`${prefix} Age`] = values.Dob ? ageFrom(values.Dob) : values.Age || '';
   result[`${prefix.toUpperCase()} RELATION NAME`] = [values.Relation, values.RelativeName].filter(Boolean).join(' ');
   return result;

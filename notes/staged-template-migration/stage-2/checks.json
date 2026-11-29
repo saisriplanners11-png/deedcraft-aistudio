@@ -1,0 +1,38 @@
+{
+  "date": "2026-11-28",
+  "status": "Sale compatibility pilot implemented; visual acceptance pending",
+  "stageFullyAccepted": false,
+  "candidateVersion": "sale-structured-pilot-1",
+  "candidateCasesPassed": 33,
+  "saleModePropertyCombinations": 24,
+  "regressionTestsPassed": 406,
+  "regressionTestFilesPassed": 28,
+  "typecheck": "passed",
+  "productionBuildAndRegressionMatrix": "passed",
+  "diffWhitespaceCheck": "passed",
+  "defaultRegistryAndSavedDraftSourceHashes": "unchanged against Stage 0",
+  "legacyDocxAndMergeSourceHashes": "unchanged against Stage 0",
+  "defaultsActivated": false,
+  "published": false,
+  "savedDraftsModified": false,
+  "frozenSourceTemplatesModified": false,
+  "newDashboardField": "property-scoped optional supplementalDocDate",
+  "fullyDeclarativeSaleExecutor": false,
+  "remainingArchitecture": "The candidate bridges to existing scoped Sale executors for dynamic identities, allocations, floors, calculations, formatting and pagination. It does not replace all application prose with a declarative contract.",
+  "visualAcceptance": {
+    "status": "pending",
+    "acceptedPages": 0,
+    "packagedRenderer": "failed: LibreOffice soffice.exe not installed",
+    "wordExport": "stalled for candidate and existing-default QA documents",
+    "userDocumentsEditedOrClosed": false,
+    "deliverableDocxVisuallyVerified": false
+  },
+  "logs": [
+    "stage2-typecheck.log",
+    "stage2-build.log",
+    "stage2-pilot-final.log",
+    "stage2-render-attempt.log",
+    "stage2-one-export.log",
+    "stage2-baseline-export.log"
+  ]
+}

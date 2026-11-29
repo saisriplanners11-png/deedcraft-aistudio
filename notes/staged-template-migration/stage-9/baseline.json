@@ -1,0 +1,15 @@
+{
+  "date": "2026-11-29",
+  "stage": 9,
+  "hashes": {
+    "party-entities.ts": "49e1c4a41a1337aed45a10dd6fae7d572640b8977acbc5538c3bd113b932efdb",
+    "minor-parties.ts": "f058c6ffb1c5aea76ef10d9048d2ff71a57b839854c12f7b5f3cc0172fde956b",
+    "deed-compiler.ts": "5f523592811aa7e1a1832893767fcf39a90fb9046f2e8a79128b18285fdf5b90",
+    "wizard-app.tsx": "bad1e106485dd3ccea2643d22935217f82b2a62283b6ab57b5719c6207d43c3e",
+    "legal-registry.ts": "cafbfc06576e265d54f8fee8e70c2a19062ff8c53a83c66cf3883873204770bf",
+    "template.ts": "5c5fdee565b3320d3557cf80b3e7ac03c334cb197324ce6dc76f44489f20b5d6",
+    "template-api.mjs": "f0bd95f6e30ae40e15a4050e4951e956a3432676a9b44a18dced235e2eb15fa1",
+    "template-version-status.ts": "7b33f32bb4dd38b151b6fdd09f29b34e342a4c7afef5f4756d6dd78828fe523f",
+    "template-library-families.ts": "987c5a2581fc786a001dc9caa9913c8f078f104e5a001672d1c82f211fbbb92f"
+  }
+}

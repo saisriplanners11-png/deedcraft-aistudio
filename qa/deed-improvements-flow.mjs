@@ -57,9 +57,9 @@ for (const [instrumentId, candidateVariant, deedType, draft] of instruments) for
   const stampTop = ({ '100': '8352', '50': '8640', '20': '8640', None: '1080' })[margin];
   assert.deepEqual(tops.slice(0, stampCount), Array(stampCount).fill(stampTop), label);
   if (fiveSheetGift) {
-    const secondSheet = xml.split('</w:sectPr>')[1];
-    assert.match(secondSheet, /WHEREAS the Donees are the daughters of the Donor/);
-    assert.match(secondSheet, /the title, right, interest, and possession of the/);
+    const stampSheets = xml.split(/<w:sectPr\b[^>]*>[\s\S]*?<\/w:sectPr>/g).slice(0, stampCount);
+    for (const sheet of stampSheets) assert.match(sheet, /<w:t[^>]*>[^<]*[A-Za-z]/, 'stamp sheets carry deed text below the reserved top area');
+    assert.match(xml, /WHEREAS the Donees are the daughters of the Donor/);
   }
   assert(tops.length > stampCount && !tops.slice(stampCount).some(top => top === '8352' || top === '8640'), label + ': continuation margins');
   assert.doesNotMatch(text.slice(text.indexOf('SCHEDULE OF PROPERTY')), /NALA converted extent:/i, label);

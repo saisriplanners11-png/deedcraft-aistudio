@@ -1,4 +1,5 @@
 import type { InstrumentId } from './instruments';
+import { structuredDefaultVersion } from './structured-template-routing';
 
 type TemplateFamily = { label: string; instrumentId: InstrumentId; variantId: string; defaultId: string };
 
@@ -13,6 +14,9 @@ export const TEMPLATE_FAMILIES = {
 } as const satisfies Record<string, TemplateFamily>;
 
 export type TemplateFamilyId = keyof typeof TEMPLATE_FAMILIES;
+
+// Only the acceptance-gated release switch changes bundled family defaults.
+for(const family of Object.values(TEMPLATE_FAMILIES)) (family as TemplateFamily).defaultId=structuredDefaultVersion(family.defaultId);
 
 export function libraryFamilyFor(instrumentId: string, variantId?: string): string {
   return instrumentId === 'gift' && variantId === 'municipal-gift' ? 'municipal-gift' : instrumentId;

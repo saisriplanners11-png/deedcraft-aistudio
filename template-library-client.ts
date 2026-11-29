@@ -4,9 +4,12 @@ import type { LibraryListing, LibraryRevision, TemplatePin } from './template-li
 import { canonicalContract } from './template-fields';
 import { libraryFamilyFor, TEMPLATE_FAMILIES } from './template-library-families';
 import { DEED_PRESERVATION_VERSION } from './deed-preservation';
+import structuredActivation from './structured-template-activation.json';
 
 export async function templateRequest<T>(path = '', init?: RequestInit): Promise<T> {
-  const response = await fetch('/api/templates' + path, { ...init, credentials: 'same-origin', cache: 'no-store', signal: init?.signal || AbortSignal.timeout(20000) });
+  const headers=new Headers(init?.headers);
+  headers.set('X-Deedcraft-Renderer',structuredActivation.releaseId);
+  const response = await fetch('/api/templates' + path, { ...init, headers, credentials: 'same-origin', cache: 'no-store', signal: init?.signal || AbortSignal.timeout(20000) });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'Template request failed.');
   return data;
@@ -19,7 +22,7 @@ export function requireCurrentDeedRules(listing: Pick<LibraryListing, 'preservat
 }
 export function bundledTemplatePin(versionId: string = TEMPLATE_FAMILIES.sale.defaultId): TemplatePin {
   const version = TEMPLATE_VERSIONS.find(item => item.id === versionId) || TEMPLATE_VERSIONS.find(item => item.id === TEMPLATE_FAMILIES.sale.defaultId)!;
-  return { versionId: version.id, hash: version.sha256!, name: version.id.startsWith('general-poa-') ? `General Power of Attorney v${version.version.split('.')[0]}` : version.instrumentId === 'agreement_of_sale' ? `Agreement of Sale Cum GPA v${version.version.split('.')[0]}` : version.id.startsWith('gift-municipal-') ? `Municipal Gift v${version.version.split('.')[0]}` : `Built-in ${version.instrumentId === 'release' ? 'Release' : version.instrumentId === 'reconveyance' ? 'Reconveyance' : version.instrumentId === 'gift' ? 'Gift' : 'Sale'} v${version.version.split('.')[0]}`, saleOpenings: ['sale-deed-v7', 'sale-deed-v9', 'sale-deed-v10', 'sale-deed-v11', 'sale-deed-v12'].includes(version.id) };
+  return { versionId: version.id, hash: version.sha256!, name: version.id.startsWith('general-poa-') ? `General Power of Attorney v${version.version.split('.')[0]}` : version.instrumentId === 'agreement_of_sale' ? `Agreement of Sale Cum GPA v${version.version.split('.')[0]}` : version.id.startsWith('gift-municipal-') ? `Municipal Gift v${version.version.split('.')[0]}` : `Built-in ${version.instrumentId === 'release' ? 'Release' : version.instrumentId === 'reconveyance' ? 'Reconveyance' : version.instrumentId === 'gift' ? 'Gift' : 'Sale'} v${version.version.split('.')[0]}`, saleOpenings: ['sale-deed-v7', 'sale-deed-v9', 'sale-deed-v10', 'sale-deed-v11', 'sale-deed-v12', 'sale-deed-v13'].includes(version.id) };
 }
 export const pinFor = (version: LibraryRevision): TemplatePin => ({ saleOpenings: version.saleOpenings ?? version.validation?.saleOpenings, versionId: version.id, hash: version.hash, name: version.filename, family: libraryFamilyFor(version.instrumentId, version.variantId), fieldContract: version.fieldContract, schemaHash: version.schemaHash, packageHash: version.packageHash, contractVersion: version.contractVersion });
 

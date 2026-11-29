@@ -1,0 +1,82 @@
+[
+  {
+    "key": "sale",
+    "id": "sale-deed-v13",
+    "instrumentId": "sale",
+    "previousId": "sale-deed-v12",
+    "asset": "structured-templates/sale-deed-v13.docx",
+    "sha256": "ad5c7152db5e8bc0445fba71071f94b327caf1d3cea00cf3497671ce93a7cc55",
+    "sourceDocument": "Sale Deed - Structured Template - New Additions Highlighted.docx",
+    "category1Sha256": "6f481e73d6a3bfc0cad1ded363b2a4d4a352de09c9f22af0d83bb2365f27d3f8"
+  },
+  {
+    "key": "release",
+    "id": "release-deed-v3",
+    "instrumentId": "release",
+    "previousId": "release-deed-v2",
+    "asset": "structured-templates/release-deed-v3.docx",
+    "sha256": "5c11ad6ecc3a14255ec25fb87c1d0937b37ca811bfe7a0fde928c51cd4cb2789",
+    "sourceDocument": "Release Deed - Structured Template - New Additions Highlighted.docx",
+    "category1Sha256": "c6b98de0ce718ddd565b0e2db7772d2fd8537aa267da615afd7d9a2dacfe2561"
+  },
+  {
+    "key": "gift",
+    "id": "gift-deed-v8",
+    "instrumentId": "gift",
+    "previousId": "gift-deed-v7",
+    "asset": "structured-templates/gift-deed-v8.docx",
+    "sha256": "2a7ac546ac6d1259230f287d9ee873f7e694d1467174e5af0d623c472d665cd8",
+    "sourceDocument": "Gift Settlement - Structured Template - New Additions Highlighted.docx",
+    "category1Sha256": "0b8d3f146e9163eca8fb6474de70e1fc939135ea3fb1b70eeacc01d88e69d2f7"
+  },
+  {
+    "key": "municipal",
+    "id": "gift-municipal-v5",
+    "instrumentId": "gift",
+    "previousId": "gift-municipal-v4",
+    "asset": "structured-templates/gift-municipal-v5.docx",
+    "sha256": "50c0f3e5deed8309e4e177b832e8634f8e81dcbe156a722e08db358264e76a82",
+    "sourceDocument": "Municipal Gift Deed - Structured Template - New Additions Highlighted.docx",
+    "category1Sha256": "c410e71cb4565af8bad83df08edc4b2b895e424252d5f4997f3caebe45bc7684"
+  },
+  {
+    "key": "agreement",
+    "id": "agreement-sale-gpa-v6",
+    "instrumentId": "agreement_of_sale",
+    "previousId": "agreement-sale-gpa-v5",
+    "asset": "structured-templates/agreement-sale-gpa-v6.docx",
+    "sha256": "6908e867f60398af93d78caaedbdf9b0d4877f56d288c24ec2a0fb497cf6a22f",
+    "sourceDocument": "Agreement of Sale cum GPA - Structured Template - New Additions Highlighted.docx",
+    "category1Sha256": "6dd8f771cf76864f832e99118e61dd289742766f608898fe146e2cab8ca713cf"
+  },
+  {
+    "key": "gpa",
+    "id": "general-poa-v5",
+    "instrumentId": "power_of_attorney",
+    "previousId": "general-poa-v4",
+    "asset": "structured-templates/general-poa-v5.docx",
+    "sha256": "02ef7a8e78027fbca3b41e5da494953709eaf20dae8f126c75771cd73e7306bc",
+    "sourceDocument": "GPA for Consideration - Structured Template - New Additions Highlighted.docx",
+    "category1Sha256": "aee8566b9f4afe56da54f9e6cff6e9f7f22038af3894d3063cf6e39407704327"
+  },
+  {
+    "key": "bank",
+    "id": "reconveyance-deed-v3",
+    "instrumentId": "reconveyance",
+    "previousId": "reconveyance-deed-v2",
+    "asset": "structured-templates/reconveyance-deed-v3.docx",
+    "sha256": "bd2968c18adc06865b46739934ced28881c370d9ab42e979c5002042ce2ce7f2",
+    "sourceDocument": "Reconveyance - Bank - Structured Template - New Additions Highlighted.docx",
+    "category1Sha256": "02d290bc3a60a51aaecea2cc67349eec792999853ee32819f02a4590a88381cd"
+  },
+  {
+    "key": "person",
+    "id": "reconveyance-person-v2",
+    "instrumentId": "reconveyance",
+    "previousId": "reconveyance-deed-v1",
+    "asset": "structured-templates/reconveyance-person-v2.docx",
+    "sha256": "55d3221818cff2ed4567a4589b62b8b4f494a42cc1b4d87832e8cdf138eab91a",
+    "sourceDocument": "Reconveyance - Person to Person - Structured Template - New Additions Highlighted.docx",
+    "category1Sha256": "6b32c029b346035ff88f3a370e85b49d71031f89662fd10a5eb9a91a255d6ecf"
+  }
+]

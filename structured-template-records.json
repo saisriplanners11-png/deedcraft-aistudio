@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "flat": [
+    {
+      "field": "developmentDocNo",
+      "label": "Development agreement-cum-GPA document number: ",
+      "format": "text"
+    },
+    {
+      "field": "developmentDocDate",
+      "label": "Development agreement date: ",
+      "format": "date"
+    },
+    {
+      "field": "developmentSro",
+      "label": "Development agreement SRO: ",
+      "format": "place"
+    },
+    {
+      "field": "developmentSroCode",
+      "label": "Development agreement SRO code: ",
+      "format": "text"
+    },
+    {
+      "field": "supplementalDocNo",
+      "label": "Supplemental / allotment agreement document number: ",
+      "format": "text"
+    },
+    {
+      "field": "supplementalDocDate",
+      "label": "Supplemental / allotment agreement date: ",
+      "format": "date"
+    },
+    {
+      "field": "supplementalSro",
+      "label": "Supplemental / allotment agreement SRO: ",
+      "format": "place"
+    },
+    {
+      "field": "supplementalSroCode",
+      "label": "Supplemental / allotment agreement SRO code: ",
+      "format": "text"
+    },
+    {
+      "field": "stiltFloors",
+      "label": "Stilt floors: ",
+      "format": "text"
+    },
+    {
+      "field": "upperFloors",
+      "label": "Upper floors: ",
+      "format": "text"
+    }
+  ],
+  "entity": {
+    "EntityMobile": [
+      "Mobile No. ",
+      "mobile"
+    ],
+    "EntityEmail": [
+      "Email: ",
+      "text"
+    ],
+    "EntityAadhaar": [
+      "Aadhaar No. ",
+      "aadhaar"
+    ],
+    "EntityTin": [
+      "TIN: ",
+      "text"
+    ],
+    "EntityTan": [
+      "TAN: ",
+      "text"
+    ],
+    "EntityIdProof": [
+      "ID proof: ",
+      "text"
+    ],
+    "EntityIdProofNo": [
+      "ID proof number: ",
+      "text"
+    ],
+    "EntityForm9798": [
+      "Form 97/98: ",
+      "text"
+    ],
+    "EntityLandmark": [
+      "Office landmark: ",
+      "text"
+    ],
+    "FirmSubtype": [
+      "Firm type: ",
+      "text"
+    ],
+    "CompanyClassification": [
+      "Company classification: ",
+      "text"
+    ],
+    "SocietyClassification": [
+      "Society classification: ",
+      "text"
+    ],
+    "SocietyTenureFrom": [
+      "Society tenure from: ",
+      "date"
+    ],
+    "SocietyTenureTo": [
+      "Society tenure to: ",
+      "date"
+    ],
+    "SocietyRegistrationYear": [
+      "Registration year: ",
+      "text"
+    ],
+    "SocietyNoc": [
+      "NOC: ",
+      "text"
+    ],
+    "OtherEntityKind": [
+      "Entity type: ",
+      "text"
+    ]
+  }
+}

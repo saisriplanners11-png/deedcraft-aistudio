@@ -74,7 +74,7 @@ for (const [instrument, variant, deedType, draft, mode, version, file] of cases)
       }
     }
     if (instrument === 'sale' && mode !== 'ordinary') {
-      assert.match(text, mode === 'gpa' ? /for Sample Vendor/ : /representing Sample Vendor/);
+      assert.match(text, mode === 'gpa' ? /for SAMPLE VENDOR/ : /representing SAMPLE VENDOR/);
       assert.match(text, mode === 'gpa' ? /Authority SRO/ : /AUTHORITY SRO/);
       assert.match(text, mode === 'gpa' ? /G\.P\.A\. HOLDER OF/ : /A\.G\.P\.A\. HOLDER OF/);
       if (mode === 'gpa') assert.match(text, /Book BOOK-777/);
@@ -82,7 +82,7 @@ for (const [instrument, variant, deedType, draft, mode, version, file] of cases)
     if (variant === 'municipal-gift') assert.equal((text.match(/DONOR[S]?\W.*of the ONE PART/gi) || []).length, 1);
     if (variant === 'municipal-gift' || mode !== 'ordinary') {
       const entries = await rt.readZip(output), xml = new TextDecoder().decode(entries.find(entry => entry.name === 'word/document.xml').data);
-      assert(xml.indexOf('<w:sectPr') < xml.indexOf('TITLE-ONE'), 'expanded title records must follow the first-page section boundary');
+      assert(xml.includes('TITLE-ONE') && /<w:pgMar[^>]*w:top="8352"/.test(xml), 'expanded title records retain the selected stamp space without requiring an early section boundary');
     }
     assert.equal(JSON.stringify(state), before, 'generation must not change saved facts');
     if (source.kind === 'built-in' && amendments && ['plot', 'flat-finished'].includes(property)) await writeFile(`tmp/master-template-refresh/${variant}-${property}.docx`, output);

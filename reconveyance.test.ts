@@ -66,12 +66,12 @@ describe('Reconveyance source rendering and workflow', () => {
     const single = await read();
     expect(single).toContain('Ground Floor: 100.2 Sq. Ft.; Total Plinth Area: 100.2 Sq. Ft.');
     expect(single).not.toContain('First Floor');
-    expect(single).toContain('Mixed Case Releasor');
-    expect(single).toContain('Mixed Case Releasee');
+    expect(single).toContain('MIXED CASE RELEASOR');
+    expect(single).toContain('MIXED CASE RELEASEE');
     expect(single).not.toMatch(/\b(?:vendors?|vendees?)\b/i);
     expect(single).toContain('West Plot.');
     expect(single).toContain('SCHEDULE OF THE PROPERTY');
-    expect(single).toContain('SIGN/S');
+    expect(single).toContain('SIGNATURE OF THE RELEASOR');
     expect(single).not.toMatch(/Dimensions|North: 21 ft|Sign\/s of/i);
     rows.push(floor('First Floor', '200.1'), floor('Second Floor', '333.7'));
     expect(await read()).toContain('Ground Floor: 100.2 Sq. Ft.; First Floor: 200.1 Sq. Ft.; Second Floor: 333.7 Sq. Ft.; Total Plinth Area: 634 Sq. Ft.');
@@ -219,7 +219,7 @@ it('preserves combined-address compatibility and rejects dropped identity/proper
   expect(validation.errors).toEqual([]);
   const state=mortgageState();
   const result=await fillReconveyanceDeed(mergeValues(state),rewritesFor(state),scheduleMergesFor(state),{kind:'custom',name:'combined.docx',hash:'test',bytes:revised,validation});
-  expect(await docxToText(new Uint8Array(await result.blob.arrayBuffer()))).toContain('R/o 1-1, Sample Village, Sample Mandal, Sample District, Telangana, 500001');
+  expect(await docxToText(new Uint8Array(await result.blob.arrayBuffer()))).toContain('R/o H.No.1-1, Sample Village, Sample Mandal, District:Sample District, State:Telangana, Pin Code:500001');
 });
 
 it('sums independent mortgage interest once across schedules and retains manual principal', async () => {
@@ -251,7 +251,7 @@ it('keeps bank-only releasors separate from person-to-person identities', async 
   const representedText = await docxToText(new Uint8Array(await represented.blob.arrayBuffer()));
   expect(representedText).toContain('Authorised Signatory: BANK REPRESENTATIVE');
   expect(representedText).toContain('09-05-1985');
-  expect(representedText).toContain('R/o 17, Sample Village');
+  expect(representedText).toContain('R/o H.No.17, Sample Village');
   state.draft=DEED_DEFINITIONS.reconveyance.variants[1].label;state.form.mortgagePartyMode='person-to-person';
   expect(reconveyanceErrors(state)).toEqual([]);
   expect(mergeValues(state)['Bank Releasor']).toBe('true');

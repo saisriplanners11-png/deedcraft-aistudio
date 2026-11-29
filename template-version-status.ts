@@ -7,6 +7,7 @@ import { bundledTemplatePin } from './template-library-client';
 import { DEED_PRESERVATION_VERSION } from './deed-preservation';
 import { libraryFamilyFor, TEMPLATE_FAMILIES, type TemplateFamilyId } from './template-library-families';
 import { releaseGate, TEMPLATE_VERSIONS } from './legal-registry';
+import { structuredDefaultVersion } from './structured-template-routing';
 
 export function templateIsEarlier(pin: TemplatePin, latest?: TemplatePin | null): boolean {
   return !!latest && (pin.versionId !== latest.versionId || pin.hash !== latest.hash || (pin.packageHash || '') !== (latest.packageHash || ''));
@@ -14,7 +15,7 @@ export function templateIsEarlier(pin: TemplatePin, latest?: TemplatePin | null)
 
 export function defaultTemplateForDraft(draft: Pick<Draft, 'instrumentId' | 'variantId'>, defaults: Record<string, TemplatePin>, cached?: TemplatePin | null, bankReconveyance = false): TemplatePin | undefined {
   const instrument = draft.instrumentId || 'sale';
-  if (instrument === 'reconveyance' && !bankReconveyance) return bundledTemplatePin(reconveyanceTemplateVersion(false));
+  if (instrument === 'reconveyance' && !bankReconveyance) return bundledTemplatePin(structuredDefaultVersion(reconveyanceTemplateVersion(false)));
   if (instrument === 'power_of_attorney' && !isGeneralPoa(instrument, draft.variantId)) return undefined;
   const family = libraryFamilyFor(instrument, draft.variantId);
   if (!Object.hasOwn(TEMPLATE_FAMILIES, family)) return undefined;

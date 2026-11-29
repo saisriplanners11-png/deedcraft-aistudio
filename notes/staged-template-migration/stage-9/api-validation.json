@@ -1,0 +1,12 @@
+{
+  "stage": 9,
+  "storageDirectory": "tmp/structured-release-api-5AOmSk",
+  "registeredSources": 8,
+  "activeFamilies": 7,
+  "currentSamples": 125,
+  "explicitPublishedDefaultRetained": true,
+  "explicitRollbackRetained": true,
+  "immutableDownloadBytesVerified": true,
+  "currentRuleSampleEndpointsVerified": 8,
+  "staleRendererBlocked": true
+}

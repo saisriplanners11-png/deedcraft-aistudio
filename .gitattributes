@@ -1,0 +1,3 @@
+*.docx -text
+*.zip -text
+notes/staged-template-migration/stage-0/frozen/** -text

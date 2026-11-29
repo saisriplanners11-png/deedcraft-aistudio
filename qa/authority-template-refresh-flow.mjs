@@ -26,8 +26,8 @@ for (const [instrumentId, variantId, draft, files] of groups) for (const file of
   const first = texts.find(text => text.toUpperCase().includes('CLAIMANT ONE') && /Aged/.test(text));
   const second = texts.find(text => text.toUpperCase().includes('CLAIMANT TWO') && /Aged/.test(text));
   assert(first && second, file + ': every repeated claimant has one complete identity recital');
-  for (const value of ['FIRST STATE', '500111', 'FIRST1234A', '111122223333']) { assert(first.includes(value), file + ': first claimant ' + value); assert(!second.includes(value), file + ': first claimant detail leaked'); }
-  for (const value of ['SECOND STATE', '500222', 'SECOND1234B', '444455556666']) { assert(second.includes(value), file + ': second claimant ' + value); assert(!first.includes(value), file + ': second claimant detail leaked'); }
+  for (const value of ['FIRST STATE', '500111', 'FIRST1234A', '1111 2222 3333']) { assert(first.includes(value), file + ': first claimant ' + value); assert(!second.includes(value), file + ': first claimant detail leaked'); }
+  for (const value of ['SECOND STATE', '500222', 'SECOND1234B', '4444 5555 6666']) { assert(second.includes(value), file + ': second claimant ' + value); assert(!first.includes(value), file + ': second claimant detail leaked'); }
   assert.doesNotMatch(first, /Hereinafter|hereinafter/);
   assert.match(second, /[Hh]ereinafter/);
   assert.equal(JSON.stringify(state), before);

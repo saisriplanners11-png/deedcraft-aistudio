@@ -1,0 +1,311 @@
+{
+  "candidateVersion": "municipal-gift-structured-pilot-1",
+  "sourceHash": "50c0f3e5deed8309e4e177b832e8634f8e81dcbe156a722e08db358264e76a82",
+  "outputDirectory": "tmp/municipal-gift-template-pilot/run-1795910554232",
+  "defaultsActivated": false,
+  "sourceAudit": {
+    "sourceHash": "50c0f3e5deed8309e4e177b832e8634f8e81dcbe156a722e08db358264e76a82",
+    "adaptedHash": "5c56393c28bd847f8fb86b9571e9157afb24eb97307bbcdfa8fff2d3d55fef2b",
+    "retainedBindings": [
+      "Applicable Donor Definition",
+      "Applicable Donor or Donee Definition",
+      "Applicable Entity Registration Particulars",
+      "Board Resolution",
+      "COMPANY",
+      "Company CIN",
+      "Company DIN",
+      "Court Name",
+      "Court Order Date",
+      "Court Order Number",
+      "Date",
+      "Designation",
+      "District",
+      "District Registrar",
+      "ENTITY REGISTRATION ALTERNATIVES — INCLUDE ONLY THE APPLICABLE ENTERED PARTICULARS",
+      "EXECUTANT NAME",
+      "EXECUTANT RELATION NAME",
+      "East Boundary",
+      "Entity Address",
+      "Entity Authorization",
+      "Entity Branch Office",
+      "Entity Communication Address",
+      "Entity Incorporation Date",
+      "Entity Name",
+      "Entity Nature",
+      "Entity PAN",
+      "Executant Adhar Number",
+      "Executant Age",
+      "Executant Cell.No.",
+      "Executant District",
+      "Executant Dob",
+      "Executant H.No.",
+      "Executant Locality",
+      "Executant Mandal",
+      "Executant Occupation",
+      "Executant PAN",
+      "Executant Pin Code",
+      "Executant State",
+      "Executant Village",
+      "Extent in Sq.Meters",
+      "Extent in Sq.yards",
+      "FIRM / LLP",
+      "Firm Authority",
+      "Firm CIN",
+      "Firm DIN",
+      "Firm GSTIN",
+      "Firm Registrar Office",
+      "Firm Registration Number",
+      "Guardian Aadhaar",
+      "Guardian Age",
+      "Guardian DOB",
+      "Guardian District",
+      "Guardian H.No.",
+      "Guardian Locality",
+      "Guardian Mandal",
+      "Guardian Mobile",
+      "Guardian Name",
+      "Guardian Occupation",
+      "Guardian PAN",
+      "Guardian Pin Code",
+      "Guardian Relation",
+      "Guardian Relationship",
+      "Guardian Relative Name",
+      "Guardian State",
+      "Guardian Village",
+      "IF DEMOLISHED HOUSE",
+      "IF OPEN PLACE",
+      "IF OPEN PLOT",
+      "IF PART OPEN PLACE",
+      "Link Doc Type",
+      "Link Doct.Date",
+      "Link Doct.No.",
+      "Locality",
+      "MINOR DONEE — NON-COUNCIL RECIPIENT ONLY — REPEAT EACH MINOR; INCLUDE ASSIGNED GUARDIAN DETAILS AT THEIR APPLICABLE LAST MINOR",
+      "MINOR DONOR — GUARDIAN AND COURT PERMISSION",
+      "Mandal",
+      "Minor Aadhaar",
+      "Minor Age",
+      "Minor DOB",
+      "Minor District",
+      "Minor H.No.",
+      "Minor Locality",
+      "Minor Mandal",
+      "Minor Mobile",
+      "Minor Name",
+      "Minor Occupation",
+      "Minor PAN",
+      "Minor Pin Code",
+      "Minor Relation",
+      "Minor Relative Name",
+      "Minor State",
+      "Minor Village",
+      "Near H.No.",
+      "North Boundary",
+      "ORGANISATION — COMPANY, FIRM / LLP, SOCIETY / ASSOCIATION / TRUST, OTHERS / HUF",
+      "OTHERS / HUF",
+      "Other Authority",
+      "Other Registration Number",
+      "Partnership Deed Date",
+      "Partnership Deed Number",
+      "Pin Code",
+      "Plot No.",
+      "REPEAT REPRESENTATIVES / MEMBERS",
+      "Rectification Deed Date",
+      "Rectification Deed No.",
+      "Rectification Deed SRO",
+      "Rectification Deed SRO Code",
+      "Rectification Deed Type",
+      "Registered Act",
+      "Representative Aadhaar",
+      "Representative Age",
+      "Representative DOB",
+      "Representative District",
+      "Representative H.No.",
+      "Representative Locality",
+      "Representative Mandal",
+      "Representative Mobile",
+      "Representative Name",
+      "Representative PAN",
+      "Representative Pin Code",
+      "Representative Relation",
+      "Representative Relative Name",
+      "Representative State",
+      "Representative Village",
+      "SOCIETY / ASSOCIATION / TRUST",
+      "Society Registrar Office",
+      "Society Registration Date",
+      "Society Registration Number",
+      "Society Resolution Number",
+      "South Boundary",
+      "State",
+      "Sub Registrar",
+      "Sub Registrar Code",
+      "Sub-Registrar",
+      "Supplemental Deed Date",
+      "Supplemental Deed No.",
+      "Supplemental Deed SRO",
+      "Supplemental Deed SRO Code",
+      "Supplemental Deed Type",
+      "Survey No.",
+      "TYPED BY NAME",
+      "Typed By Mobile",
+      "Typed By Place",
+      "ULB",
+      "Village",
+      "West Boundary"
+    ],
+    "removedRegions": [
+      "review appendix",
+      "capacity catalogue",
+      "recipient alternatives executed by municipal renderer",
+      "property review labels",
+      "plan and typing catalogue"
+    ]
+  },
+  "cases": [
+    {
+      "id": "plot-false-false",
+      "passed": true,
+      "sha256": "5b402e3b42089da9c9665137fa65402448d13a2931ad12a0f13e646c35591497"
+    },
+    {
+      "id": "plot-false-true",
+      "passed": true,
+      "sha256": "1aed4b419a045dbc8505f5c54580da16f6b8f8cb8aee11b2937a797472723daa"
+    },
+    {
+      "id": "plot-true-false",
+      "passed": true,
+      "sha256": "e9fe63f32c63f02df85378153f4416a6c39fb1dd99e0eae0651453d4496c1308"
+    },
+    {
+      "id": "plot-true-true",
+      "passed": true,
+      "sha256": "7a325e7f7877c3fe3990f26f172c2a77e332d9dc5d48150ed82cc837ee129291"
+    },
+    {
+      "id": "open-false-false",
+      "passed": true,
+      "sha256": "e865fb0f6e114bb5ee610b24fd3b79da181f327ad6d3b8f260b2321cf8d5f3fd"
+    },
+    {
+      "id": "open-false-true",
+      "passed": true,
+      "sha256": "0e8473da3e6b608dffa8d5e5287c4111a7bc5382bb72912f25299d4319ea3a19"
+    },
+    {
+      "id": "open-true-false",
+      "passed": true,
+      "sha256": "adb773cd598ec9c48497511dd468fde6dc303ad942719547ce6758123b845c9e"
+    },
+    {
+      "id": "open-true-true",
+      "passed": true,
+      "sha256": "677b71965f73a2dd5e4ef4663fe5eb6dd080db20219f6dc07ddea2333814be45"
+    },
+    {
+      "id": "part-false-false",
+      "passed": true,
+      "sha256": "85ea428f11b24a4c56cc74c92b481a79648fac906278b8a4c332b09b6c551d8a"
+    },
+    {
+      "id": "part-false-true",
+      "passed": true,
+      "sha256": "01039e932b82ee11fdddbc45ef8c69d21ff1fef9db8d5b7c08c9bedc588eea68"
+    },
+    {
+      "id": "part-true-false",
+      "passed": true,
+      "sha256": "f4c2d60ec3d9877e50ac4e83a358f7b71aa260d793ae53a9e325cff4e08075cf"
+    },
+    {
+      "id": "part-true-true",
+      "passed": true,
+      "sha256": "dfc33c217d24357296dcb2e483f43c1ff670b5bf073c81529438dfd5595dfb09"
+    },
+    {
+      "id": "dismantled-false-false",
+      "passed": true,
+      "sha256": "02b37f7f419501986adccd2df319ea0217694652aea8d70e9f75d7d2aaca1094"
+    },
+    {
+      "id": "dismantled-false-true",
+      "passed": true,
+      "sha256": "cc82ff127fa1b882a47cdc466a4f4b4125d1b7c424a17b6b2f86884ee7793ccf"
+    },
+    {
+      "id": "dismantled-true-false",
+      "passed": true,
+      "sha256": "e795643b667ec55eeaaf3f6857da843cce930bfc97dd70f4936af25cefafe514"
+    },
+    {
+      "id": "dismantled-true-true",
+      "passed": true,
+      "sha256": "8187fe9a8e10921790f8188641895549a0f9517928bc997ecf16adfc2fcda43f"
+    },
+    {
+      "id": "multiple-properties",
+      "passed": true,
+      "sha256": "605ad9cb0f3852bd20f541b39600a407d15ae019800458e1c2a4f9c8eb9a0191"
+    },
+    {
+      "id": "casing-contacts-boundary",
+      "passed": true,
+      "sha256": "4a60fab6ffee9681ec9c97875b5e15c0452c4c9fbd0efda6ac34c0c5605e6c52"
+    },
+    {
+      "id": "entity",
+      "passed": true,
+      "sha256": "49c2659b912fc9e0ffd910f136b8f311f70548714d9d635b12ee0cd43b5b3ed7"
+    },
+    {
+      "id": "sparse-address",
+      "passed": true,
+      "sha256": "ac05d026630fe9a55a9371bcf73e991195a4963c989d58f30bfbd9779df79a58"
+    },
+    {
+      "id": "stamp-100-1",
+      "passed": true,
+      "sha256": "4eaf03a3c49d392993c2e92797f46536a53d02bef2ea561dfc6f2af977970f6f"
+    },
+    {
+      "id": "stamp-100-3",
+      "passed": true,
+      "sha256": "145ee1df2f435da31cc4d1ad664f44aa3bf9ec6d9c85de9dd41bd8da944c3f3b"
+    },
+    {
+      "id": "stamp-50-2",
+      "passed": true,
+      "sha256": "6c15cb2266c827c0f89a11557a503c3e57c4fb9b938b9ec2d011c06a02bff53e"
+    },
+    {
+      "id": "stamp-None-3",
+      "passed": true,
+      "sha256": "4aed9ea8be44385b210ae4c6b883f8dcb3afe322108765f019581d2695029c57"
+    },
+    {
+      "id": "typing",
+      "passed": true,
+      "sha256": "7ab4b8df1b04005de998f96ab4b196f6e04f145ea9f4274ea38655ba4adce5c9"
+    },
+    {
+      "id": "guardian",
+      "passed": true,
+      "sha256": "d43f9908630f2a33baa261cc873766f573a02512d6a3f2ca69e81e4801a9d9d8"
+    },
+    {
+      "id": "repeated-amendments",
+      "passed": true,
+      "sha256": "2c918b82c520cec6a1f4f0b864dc8667a13ce1059d180f28a0607c90a2ef5cd9"
+    }
+  ],
+  "negativeChecks": [
+    "tampered-source",
+    "regular-gift-rejected",
+    "flat-rejected",
+    "missing-jurisdiction",
+    "duplicate-id",
+    "unsupported-active-field",
+    "invalid-typing-mobile"
+  ]
+}

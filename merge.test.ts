@@ -122,7 +122,7 @@ it('binds House locality, Aadhaar and mobile separately from boundary text', () 
     executantMobile: '9876543210', boundaryNorth: '25 FT Road / Plot 19',
   } });
   expect(values).toMatchObject({
-    'Executant Locality': 'Locality: green park', 'Executant Adhar Number': '1234 5678 9012',
+    'Executant Locality': 'green park', 'Executant Adhar Number': '1234 5678 9012',
     'Executant Cell.No.': '98765 43210', 'North Boundary': '25 FT Road / Plot 19',
   });
 });

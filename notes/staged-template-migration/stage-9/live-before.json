@@ -1,0 +1,23 @@
+{
+  "origin": "https://deedcraft-aistudio.onrender.com",
+  "capturedOn": "2026-11-29",
+  "preservationVersion": "2026-11-21.4",
+  "active": {
+    "gift": "gift-deed-v7",
+    "sale": "sale-deed-v12",
+    "release": "release-deed-v2",
+    "reconveyance": "reconveyance-deed-v2",
+    "municipal-gift": "gift-municipal-v4",
+    "agreement_of_sale": "agreement-sale-gpa-v5",
+    "power_of_attorney": "general-poa-v4"
+  },
+  "versionHashes": {
+    "sale-deed-v12": "ffe0f008562de264a6a11bfb6b0c6ef6d8e71324d0f5f348a93a26d78963e00a",
+    "agreement-sale-gpa-v5": "2043619ddc02cd288e94f5aaf51f4f08bb228193b104dcf3b1c3206c60b39dc6",
+    "general-poa-v4": "02b4e80d7fcf18c5e8581a6eeaa616821b79a0794e9548073302c1c71b52ea2e",
+    "gift-deed-v7": "ea0bd124cda0ff3841e1815da1d61cf47e30932377f111e247ea7eb949170c33",
+    "gift-municipal-v4": "af2913154ec5cca419dc911b3d043e3efb5371896c7a20ea262d8fe45350b857",
+    "release-deed-v2": "3d1379cfcb3e85534c2f3ae4035b3c568cea5454233e8bcae7c4439adc2bb5bc",
+    "reconveyance-deed-v2": "6ba6a89371e3fae7ee2150acc11dc68e3186f41dd9d52383b7f7c8b6c16aef0c"
+  }
+}

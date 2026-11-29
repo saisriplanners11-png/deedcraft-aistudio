@@ -1,0 +1,29 @@
+# Stage 8 — General and Family GPA candidate pilot
+
+Status: candidate implementation, TypeScript and full production regression passed. Visual acceptance and complete source-field coverage remain pending. This is an opt-in compatibility bridge, not an activated default or complete declarative migration.
+
+## Source and execution
+
+The Category 1-based frozen source is `GPA for Consideration - Structured Template - New Additions Highlighted.docx`, SHA-256 `02ef7a8e78027fbca3b41e5da494953709eaf20dae8f126c75771cd73e7306bc`. The Stage 0 ZIP, Category 1 originals, frozen DOCXs and General/Family GPA v4 default remain unchanged.
+
+`prepareGeneralPoaTemplatePilot` pins the source and prepares a custom generation copy. The structured engine handles explicitly declared catalogue conditions; source fields pass through explicit literal aliases to the dedicated General GPA executor for record repetition. Bounded review/capacity/typing catalogues, property review labels and standalone floor/wall instructions are removed from that copy. The old uppercase-opening metadata is updated to the current entered-case policy. Equivalent execution date, state, tax/assessment, floor and appointment placeholders bind existing saved or derived values. An optional derived-field contract introduces no new dashboard input. All package parts outside word/document.xml remain byte-identical during preparation.
+
+The unchanged strict General GPA validator checks principal/attorney identity fields, appointment bindings, title/enclosure recitals, powers, property schedules and the Section 32A form. Source-defined heading choice resolves to FOR SALE OF IMMOVABLE PROPERTY or IN FAVOUR OF FAMILY MEMBER with source run formatting retained. No alternate deed renderer or weakened shared validator is used.
+
+`renderGeneralPoaTemplatePilot` accepts only GPA/Power of Attorney with the existing General or Family draft labels. General appoints each attorney as friend; Family requires each attorney's independently saved relationship, including custom Other wording. Principal and attorney counts drive appointment grammar. Recorded payment receipts are omitted while saved payments, declared value, stamp value and the power to receive proceeds are retained. Rendering does not mutate entered state.
+
+The adapter checks stable record IDs, principal relations, property and guardian data, active unsupported fields and optional typing-stamp mobile numbers. Jurisdiction markers bind each property's own local authority and village, with collision/count guards. Entity and representative names retain entered casing in opening identities; later Section 32A names use spaced Title Case. A transient registration-name token allows the existing executor to locate a protected entity principal for section placement; it is restored separately in the opening identity and later form. Stamp pagination runs after complete entity identities are restored. Optional plans and typing use the existing attachment pipeline.
+
+## Coverage and limits
+
+Candidate checks cover both variants across eight source property prototypes, all seven saved payment modes being omitted, stamp selections and counts, optional typing, eleven ordered parties across continued Section 32A tables, independent family relationships and custom wording, contacts and entered name casing, verbatim boundaries, mixed house roofs and floor areas, multiple properties and repeated enclosure/amendment records, company principals and attorneys, representatives, guardian/ward identities, sparse addresses, month-only execution dates and optional shares. Every form table is checked for its own body witness/signature area, numbers 1 and 2, 18-point gap and unsplit rows.
+
+Rejection checks cover changed source bytes, other instruments or unsupported variants, duplicate IDs, missing principal relation, missing primary/additional/custom Family relationship, reserved identity markers, invalid typing mobile, unsupported active entity fields and unbound flat agreements in both flat stages. Focused tests verify source/package preservation and rejection of lost appointment, identity and sell/receive power bindings.
+
+The frozen source has no flat development/allotment recital prototypes. Entered development/allotment numbers, dates, offices/codes or stilt/upper-floor inputs therefore block candidate generation with a property-specific message; they are never silently discarded or replaced with invented clauses. Basic flat fixtures leave those unbound fields empty. Reviewed source bindings are required before those entered details can use this candidate. Known unsupported active entity contact/classification/proof fields and extra minor-principal/guardian fields likewise reject pending reviewed bindings. Complete dashboard-field coverage and full declarative execution remain outstanding; this pilot does not claim all historical 96/98 rules have moved into templates.
+
+Visual acceptance remains pending. Earlier stages found no LibreOffice and Word export stalled for both candidates and current-default baselines. This stage does not close or restart user Word documents. XML/content assertions and package parsing do not establish physical pagination or final rendered layout.
+
+No default registration, UI routing, publication, deployment or saved-draft migration occurs in Stage 8. Stage 9 remains the activation gate and must account for the earlier pilots' pending visual and field-coverage work, capture live published/default pins and preserve explicit custom selections and saved facts.
+
+Final verification on 29-11-2026: 41 positive candidate cases and 13 rejection checks passed. The full production build passed, including 419 tests across 34 files. All 714 XML/relationship parts parsed in 42 packages; 41 candidate closing witness/signature groups retained the required grouping. TypeScript, frozen/baseline hashes and whitespace checks passed. Defaults and saved data remain unchanged.

@@ -74,10 +74,10 @@ describe('Release source, parties and preservation',()=>{
     const state=make(a,b), {text,output,manifest}=await generate(state);
     expect(text).toContain('RELEASE DEED BETWEEN CO-OWNERS');
     expect(text).toContain('Alice HAS RELEASED HER UNDIVIDED 1/3');
-    const closing = text.slice(text.indexOf('SIGN/S OF THE RELEASOR'));
-    expect(closing).toMatch(/SIGN\/S OF THE RELEASORS?\..*SIGN\/S OF THE RELEASEES?\./);
+    const closing = text.slice(text.search(/SIGNATURES? OF THE RELEASOR/));
+    expect(closing).toMatch(/SIGNATURES? OF THE RELEASORS?\..*SIGNATURES? OF THE RELEASEES?\./);
     expect(closing).toMatch(/WITNESSES[^\n]*\n1\.\n2\./);
-    expect(closing).not.toMatch(/Alice|Bob|Seller \d|Buyer \d|SIGNATURE OF THE RELEASE/i);
+    expect(closing).not.toMatch(/Alice|Bob|Seller \d|Buyer \d/i);
     expect(text.match(/Hereinafter called the "RELEASORS?"/g)?.length).toBe(1);
     expect(text.match(/Hereinafter called the "RELEASEES?"/g)?.length).toBe(1);
     expect(text).toContain(b===1?'in his name':'in their names');
@@ -150,7 +150,7 @@ describe('Release saved data',()=>{
   });
   it('refreshes default metadata and leaves explicit custom sources selected',()=>{
     const deed={draft:{...newDraft(),instrumentId:'release',variantId:'co-owner-release'},templateMode:'built-in',updatedAt:'unchanged',generationManifest:{templateVersionId:'old'}} as SavedDeed;
-    const migrated=updateSavedDeedTemplate(deed,{});expect(migrated.libraryTemplate?.versionId).toBe('release-deed-v2');expect(migrated.generationManifest).toBeNull();expect(migrated.updatedAt).toBe('unchanged');expect(migrated.draft).toBe(deed.draft);
+    const migrated=updateSavedDeedTemplate(deed,{});expect(migrated.libraryTemplate?.versionId).toBe('release-deed-v3');expect(migrated.generationManifest).toBeNull();expect(migrated.updatedAt).toBe('unchanged');expect(migrated.draft).toBe(deed.draft);
     const custom=updateSavedDeedTemplate({...deed,templateMode:'custom',customTemplate:source as SavedDeed['customTemplate']},{});expect(custom.customTemplate).toBe(source);expect(custom.templateMode).toBe('custom');
   });
 });

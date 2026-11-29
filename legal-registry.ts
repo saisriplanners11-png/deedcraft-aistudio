@@ -1,3 +1,4 @@
+import structuredCatalog from './structured-template-catalog.json';
 import type { DeedDefinition, InstrumentId, LegalReferenceStatus } from './instruments';
 import { DEED_DEFINITIONS } from './instruments';
 
@@ -190,3 +191,6 @@ export function validateRegistry(definitions: Record<string, DeedDefinition> = D
   }
   return errors;
 }
+
+// Immutable Category 1-based sources. Registration alone never activates them.
+TEMPLATE_VERSIONS.push(...structuredCatalog.map(item=>({id:item.id,referenceId:TEMPLATE_VERSIONS.find(previous=>previous.id===item.previousId)!.referenceId,instrumentId:item.instrumentId as InstrumentId,version:item.id.match(/v(\d+)$/)![1]+".0.0",asset:item.asset,sha256:item.sha256,immutable:true as const})));

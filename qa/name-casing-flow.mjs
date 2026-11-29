@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {loadTemplateRuntime} from '../template-runtime-loader.mjs';
+const rt=await loadTemplateRuntime();
+await mkdir('tmp/name-casing',{recursive:true});
+const cases=[['sale','outright-absolute-sale-deed','Sale','Outright Absolute Sale Deed'],['sale','sale-deed-by-gpa-holder','Sale','Sale Deed by GPA Holder'],['sale','sale-through-existing-agpa','Sale','Sale through Existing AGPA'],['gift','family-gift','Gift','Gift Settlement Family'],['gift','municipal-gift','Gift','Municipal Gift'],['power_of_attorney','general-power-of-attorney','GPA/Power of Attorney','General Power of Attorney'],['power_of_attorney','general-power-of-attorney-family','GPA/Power of Attorney','General Power of Attorney Family'],['agreement_of_sale','with-possession','Agreement of Sale Cum GPA','With Possession'],['agreement_of_sale','without-possession','Agreement of Sale Cum GPA','Without Possession'],['release','co-owner-release','Release','Co-owner Release'],['reconveyance','mortgage-deed-person-to-person-and-bank-to-person','Deed Of Reconvayance','MORTGAGE DEED (PERSON TO PERSON and bank to person)']];
+cases.push(['reconveyance','title-deed','Deed Of Reconvayance','TITLE DEED']);
+for(const [instrumentId,variantId,deedType,draft] of cases){
+ const s=rt.sampleState(variantId==='sale-deed-by-gpa-holder'?'gpa-plot':variantId==='sale-through-existing-agpa'?'agpa-plot':'ordinary-plot');Object.assign(s,{deedType,draft});Object.assign(s.form,{executantName:'miXeD Seller',executantRelativeName:'mixed Parent',claimantName:'miXeD Buyer',claimantHNo:'9-2',claimantLocality:'',claimantVillage:'',claimantMandal:'',claimantDistrict:'',claimantState:'',claimantPinCode:'',claimantRelativeName:'second Parent',claimantAadhaar:'123456789012',claimantMobile:'9876543210',claimantRelation:'S/O',executantRelation:'S/O',giftRelationship:'daughter',poaRelationship:'son',mortgagePartyMode:'person-to-person',interestAmount:'0',totalPropertyValue:'1500000',stampPaperMargin:'None'});
+ if(variantId==='title-deed') Object.assign(s.form,{mortgagePartyMode:'bank-to-person',bankName:'miXeD Bank',bankBranch:'Central',officialDesignation:'Manager'});
+ s.releaseData={releasedBySchedule:{primary:{primary:'1/2'}}};
+ if(instrumentId==='reconveyance') s.linkRecordsBySchedule={primary:[{id:'mortgage',docNames:[],values:{linkOption:'linkDoc',linkDocNo:'M-1',linkDocDate:'2025-01-02',linkSro:'Sample SRO',linkSroCode:'1001',mortgageAmount:'100000',mortgageInterestAmount:'0'}}]};
+ const before=JSON.stringify(s);const result=await rt.renderArtifact(rt.compileDeed({instrumentId,variantId,values:rt.mergeValues(s),schedules:rt.scheduleMergesFor(s),rewrites:rt.rewritesFor(s),snapshotHash:'casing',unresolvedWarnings:[]}), 'docx');
+ const bytes=new Uint8Array(await result.result.blob.arrayBuffer());const text=await rt.docxToText(bytes);
+ const buyerOpening=text.slice(text.indexOf('MIXED BUYER'),text.indexOf('MIXED BUYER')+450);
+ assert(buyerOpening.includes('R/o H.No.9-2'),variantId+': house-only personal address');
+ assert(!/\b(?:Village|Mandal)\b|District:|State:|Pin Code:|,\s*,/.test(buyerOpening.split(/Whereas|WHEREAS|hereinafter|herein after/)[0]),variantId+': no empty address wording');
+ assert(text.includes('MIXED BUYER'),variantId+': uppercase opening buyer');assert(text.includes('SECOND PARENT'),variantId+': uppercase opening relative');
+ if(variantId==='title-deed') assert(text.includes('MIXED BANK'),'bank party casing');
+ assert(text.includes('1234 5678 9012'),variantId+': grouped Aadhaar');
+ assert(text.includes('98765 43210'),variantId+': grouped mobile');
+ assert(!/\b(?:Infavour of|In Favour of|In Favour Of)\b/.test(text),variantId+': uppercase party separator');
+ assert(text.includes('WITNESSES:'),variantId+': uppercase witness heading');
+ assert(!/SIGN\/S|SIGNATURE\/S/.test(text),variantId+': no unresolved signature slash choice');
+ if(instrumentId==='release') assert(text.includes('SIGNATURE OF THE RELEASOR') && text.includes('SIGNATURE OF THE RELEASEE'));
+ if(instrumentId==='reconveyance') assert(text.includes('SIGNATURE OF THE RELEASOR'));
+ if(instrumentId==='power_of_attorney') assert(text.includes('SIGNATURE OF THE EXECUTANT/PRINCIPAL'));
+ assert.equal(JSON.stringify(s),before,'saved values unchanged');
+ await writeFile('tmp/name-casing/'+variantId+'.docx',bytes);
+}
+console.log('PASS: uppercase opening names/relatives and saved value preservation across '+cases.length+' variants.');

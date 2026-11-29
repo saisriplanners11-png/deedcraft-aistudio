@@ -1,0 +1,430 @@
+{
+  "candidateVersion": "gift-structured-pilot-1",
+  "sourceHash": "2a7ac546ac6d1259230f287d9ee873f7e694d1467174e5af0d623c472d665cd8",
+  "outputDirectory": "tmp/gift-template-pilot/run-1795910534507",
+  "defaultsActivated": false,
+  "sourceAudit": {
+    "sourceHash": "2a7ac546ac6d1259230f287d9ee873f7e694d1467174e5af0d623c472d665cd8",
+    "adaptedHash": "56b5650a37c33002c4f1a5948c16b9ce441d939f91457200374279bde4465ce4",
+    "retainedBindings": [
+      " Annual Rental Value",
+      " CLAIMANT RELATION NAME",
+      " Claimant Adhar Number",
+      " Claimant Pin Code",
+      " Claimant Village",
+      " Market Value Per Sq.Yard",
+      " Plinth Area",
+      " Stage ",
+      " Taxes Per Annum",
+      " UDS ",
+      "Age of Flat",
+      "Age of House",
+      "Apartment Complex Name",
+      "Applicable Donor Definition",
+      "Applicable Donor or Donee Definition",
+      "Applicable Entity Registration Particulars",
+      "Application Date",
+      "Bearing H.No.",
+      "Board Resolution",
+      "Built-up Area",
+      "CLAIMANT NAME",
+      "COMPANY",
+      "Car Parking Area",
+      "Claimant Age",
+      "Claimant Cell.No.",
+      "Claimant District",
+      "Claimant Dob",
+      "Claimant H.No.",
+      "Claimant Locality",
+      "Claimant Mandal",
+      "Claimant Occupation",
+      "Claimant PAN",
+      "Claimant State",
+      "Company CIN",
+      "Company DIN",
+      "Court Name",
+      "Court Order Date",
+      "Court Order Number",
+      "Date",
+      "Designation",
+      "District",
+      "District Registrar",
+      "ENTITY REGISTRATION ALTERNATIVES — INCLUDE ONLY THE APPLICABLE ENTERED PARTICULARS",
+      "EXECUTANT NAME",
+      "EXECUTANT RELATION NAME",
+      "East Boundary",
+      "East Boundary of Apartment",
+      "East Boundary of Flat",
+      "Entity Address",
+      "Entity Authorization",
+      "Entity Branch Office",
+      "Entity Communication Address",
+      "Entity Incorporation Date",
+      "Entity Name",
+      "Entity Nature",
+      "Entity PAN",
+      "Executant Adhar Number",
+      "Executant Age",
+      "Executant Cell.No.",
+      "Executant District",
+      "Executant Dob",
+      "Executant H.No.",
+      "Executant Locality",
+      "Executant Mandal",
+      "Executant Occupation",
+      "Executant PAN",
+      "Executant Pin Code",
+      "Executant State",
+      "Executant Village",
+      "Extent in Sq.Meters",
+      "Extent in Sq.yards",
+      "FAMILY MEMBER/OTHER THAN FAMILY MEMBER",
+      "FIRM / LLP",
+      "Firm Authority",
+      "Firm CIN",
+      "Firm DIN",
+      "Firm GSTIN",
+      "Firm Registrar Office",
+      "Firm Registration Number",
+      "Flat No.",
+      "Floor No.",
+      "Guardian Aadhaar",
+      "Guardian Age",
+      "Guardian DOB",
+      "Guardian District",
+      "Guardian H.No.",
+      "Guardian Locality",
+      "Guardian Mandal",
+      "Guardian Mobile",
+      "Guardian Name",
+      "Guardian Occupation",
+      "Guardian PAN",
+      "Guardian Pin Code",
+      "Guardian Relation",
+      "Guardian Relationship",
+      "Guardian Relative Name",
+      "Guardian State",
+      "Guardian Village",
+      "House Permission No.",
+      "House Tax Receipt",
+      "IF DEMOLISHE HOUSE",
+      "IF FINISHED FLAT",
+      "IF HOUSE FINISHED",
+      "IF HOUSE SEMI FINISHED",
+      "IF OPEN PLACE",
+      "IF OPEN PLOT",
+      "IF PART OPEN PLACE",
+      "IF SEMI FINISHED FLAT",
+      "LRS Application No.",
+      "LRS Proceeding No.",
+      "Layout File No.",
+      "Link Doc Type",
+      "Link Doct.Date",
+      "Link Doct.No.",
+      "Locality",
+      "MINOR DONEE — REPEAT EACH MINOR; INCLUDE ASSIGNED GUARDIAN DETAILS AT THEIR APPLICABLE LAST MINOR",
+      "MINOR DONOR — GUARDIAN AND COURT PERMISSION",
+      "Mandal",
+      "Market of Value Rs./-",
+      "Meters No/s",
+      "Minor Aadhaar",
+      "Minor Age",
+      "Minor DOB",
+      "Minor District",
+      "Minor H.No.",
+      "Minor Locality",
+      "Minor Mandal",
+      "Minor Mobile",
+      "Minor Name",
+      "Minor Occupation",
+      "Minor PAN",
+      "Minor Pin Code",
+      "Minor Relation",
+      "Minor Relative Name",
+      "Minor State",
+      "Minor Village",
+      "Municipal House Nos.",
+      "Municipality/Gram Panchayat Name",
+      "Nala Order No.",
+      "Nature Of House",
+      "Nature of House",
+      "Near H.No.",
+      "North Boundary",
+      "North Boundary of Apartment",
+      "North Boundary of Flat",
+      "ORGANISATION — COMPANY, FIRM / LLP, SOCIETY / ASSOCIATION / TRUST, OTHERS / HUF",
+      "OTHERS / HUF",
+      "Other Authority",
+      "Other Registration Number",
+      "P.T.I.No.",
+      "Partnership Deed Date",
+      "Partnership Deed Number",
+      "Pass Book Khata No.",
+      "Pattadar Pass Book No.",
+      "Permission Date",
+      "Pin Code",
+      "Plinth Area",
+      "Plot No.",
+      "Plot Nos.",
+      "Proceeding Date",
+      "RELATIONSHIP",
+      "REPEAT REPRESENTATIVES / MEMBERS",
+      "Rectification Deed Date",
+      "Rectification Deed No.",
+      "Rectification Deed SRO",
+      "Rectification Deed SRO Code",
+      "Rectification Deed Type",
+      "Registered Act",
+      "Representative Aadhaar",
+      "Representative Age",
+      "Representative DOB",
+      "Representative District",
+      "Representative H.No.",
+      "Representative Locality",
+      "Representative Mandal",
+      "Representative Mobile",
+      "Representative Name",
+      "Representative PAN",
+      "Representative Pin Code",
+      "Representative Relation",
+      "Representative Relative Name",
+      "Representative State",
+      "Representative Village",
+      "SOCIETY / ASSOCIATION / TRUST",
+      "Society Registrar Office",
+      "Society Registration Date",
+      "Society Registration Number",
+      "Society Resolution Number",
+      "South Boundary",
+      "South Boundary of Apartment",
+      "South Boundary of Flat",
+      "Stage",
+      "Stamp of Rs/-",
+      "State",
+      "Sub Registrar",
+      "Sub Registrar Code",
+      "Sub-Registrar",
+      "Supplemental Deed Date",
+      "Supplemental Deed No.",
+      "Supplemental Deed SRO",
+      "Supplemental Deed SRO Code",
+      "Supplemental Deed Type",
+      "Survey No.",
+      "TYPED BY NAME",
+      "Tap Connection No.",
+      "Total Land Extent",
+      "Type of structure",
+      "Typed By Mobile",
+      "Typed By Place",
+      "UDS",
+      "UDS ",
+      "V.L.T.No.",
+      "Village",
+      "West Boundary",
+      "West Boundary of Apartment",
+      "West Boundary of Flat"
+    ],
+    "removedRegions": [
+      "review appendix",
+      "capacity catalogue",
+      "floor and wall instructions",
+      "property review labels",
+      "plan and typing catalogue"
+    ]
+  },
+  "cases": [
+    {
+      "id": "Family-Gift-plot",
+      "passed": true,
+      "sha256": "7340f748df75aae2a156bd03d05f18db7bc1b5d299c08a8064f21a9665c9e31a"
+    },
+    {
+      "id": "Family-Gift-open",
+      "passed": true,
+      "sha256": "e14ca081cb0000d54ad238a505893c5b2384334d4ce55c76590cf046a294edb5"
+    },
+    {
+      "id": "Family-Gift-part",
+      "passed": true,
+      "sha256": "b191d306a17adef1fa1f5dca2471bef82e359dcc10a10995d786907902c8904b"
+    },
+    {
+      "id": "Family-Gift-dismantled",
+      "passed": true,
+      "sha256": "b18bb0cbf78e2b589f6a7de117556015a67ce4ccb18c6f962a9a46b195e7cc5b"
+    },
+    {
+      "id": "Family-Gift-house-finished",
+      "passed": true,
+      "sha256": "3131019f177b4b11ffe62e93e4994ce35dc5c0dd832ea5f845d9caf530a74279"
+    },
+    {
+      "id": "Family-Gift-house-semi",
+      "passed": true,
+      "sha256": "f24580286d879798c8190b33f6213d3b8f8d924904d3dff4d146ecbfc6e85c95"
+    },
+    {
+      "id": "Family-Gift-flat-finished",
+      "passed": true,
+      "sha256": "de522fb6ff4ebbe4da4c8476d4ae60a8728623d0487a9f781260d1a1ee0baedd"
+    },
+    {
+      "id": "Family-Gift-flat-semi",
+      "passed": true,
+      "sha256": "ce5fe861fed2d70fd3d2258b2e89a160a2f4bb4bb7877774573f209560de0f8b"
+    },
+    {
+      "id": "Non-family-Gift-plot",
+      "passed": true,
+      "sha256": "2c71fc4b82e72071cbc9621ba178a2a4e4707a83bdad589060bf96373ab9dc94"
+    },
+    {
+      "id": "Non-family-Gift-open",
+      "passed": true,
+      "sha256": "418281f525b5e10f6010a9f1ef4e04a59d25bed16ff6a11203c999781c39c2c5"
+    },
+    {
+      "id": "Non-family-Gift-part",
+      "passed": true,
+      "sha256": "eb4d8be2e38306055e35172a05c709c9a72a1b96c0bcead8bd3f2c99612841db"
+    },
+    {
+      "id": "Non-family-Gift-dismantled",
+      "passed": true,
+      "sha256": "71cf6a7dcdeb71a72ed00ebf546ebb88cd249e4c3c1f16071b3aa054b27e7279"
+    },
+    {
+      "id": "Non-family-Gift-house-finished",
+      "passed": true,
+      "sha256": "7fe131146d2ebe5d108f8f53b306a1c399fddba59d7aa83e1c1cdf493e86b800"
+    },
+    {
+      "id": "Non-family-Gift-house-semi",
+      "passed": true,
+      "sha256": "832fd6bceced69d89738e95c5d039d2b1dfb61ecbafea9d35aa045d9414f67d3"
+    },
+    {
+      "id": "Non-family-Gift-flat-finished",
+      "passed": true,
+      "sha256": "eb518e20392a7ea9b2b3077657ccd66702dfa4b7fd446b25b5170799f294332e"
+    },
+    {
+      "id": "Non-family-Gift-flat-semi",
+      "passed": true,
+      "sha256": "237c1ebe8037663b9a5189b25f9bd03104bdfcc4320d53bc9db567732f9853ce"
+    },
+    {
+      "id": "Gift-to-Trust-or-Charity-plot",
+      "passed": true,
+      "sha256": "45b23c38a63c961824cd5a3e668b3d33c4b95b26157e1df64cd8be5d351d56d9"
+    },
+    {
+      "id": "Gift-to-Trust-or-Charity-open",
+      "passed": true,
+      "sha256": "daff7feab09f6422a3472c4f5dfc1d740930a9a380272aa9391f47adadbffbd8"
+    },
+    {
+      "id": "Gift-to-Trust-or-Charity-part",
+      "passed": true,
+      "sha256": "72c57fd0dd72f2106a1db89f4f3bfa4da904fdfd6730c052dd1e40def14efbb9"
+    },
+    {
+      "id": "Gift-to-Trust-or-Charity-dismantled",
+      "passed": true,
+      "sha256": "f0314a9b990ed9b1519d6c4ec12288812731966fc1479426cc0c4472834eb738"
+    },
+    {
+      "id": "Gift-to-Trust-or-Charity-house-finished",
+      "passed": true,
+      "sha256": "0ad557f0deb385e05176595ff6939c2008edb624a5187eea1998b96039f9ce74"
+    },
+    {
+      "id": "Gift-to-Trust-or-Charity-house-semi",
+      "passed": true,
+      "sha256": "76a07c8b99e79b05c95f0411cf686e00b71b7eac7a7287495411d79c504731b1"
+    },
+    {
+      "id": "Gift-to-Trust-or-Charity-flat-finished",
+      "passed": true,
+      "sha256": "8b8ee1a82d9669c926f55f326e1cc972d0005e1d1e41af8f99b21ea0ef7f61bf"
+    },
+    {
+      "id": "Gift-to-Trust-or-Charity-flat-semi",
+      "passed": true,
+      "sha256": "23b1f73b3fab5f8d174da726cd17afacf2ba9df129cde6781962d97612c90c15"
+    },
+    {
+      "id": "mixed-roofs",
+      "passed": true,
+      "sha256": "fb9daf0b605b46f818da7972d60f0b86af3548f3dc529f78b41ec60dd0f3f51d"
+    },
+    {
+      "id": "multiple-records",
+      "passed": true,
+      "sha256": "6b5d44d4c4488a4a63556c34695467ef18c0eaec0f50069eb3db3e4fb759f09b"
+    },
+    {
+      "id": "entered-case-shares-boundary",
+      "passed": true,
+      "sha256": "ce1b3de6a7b611a95cedce660b500e3ac1556bda3ce1bf56e5d2e01853dee0dd"
+    },
+    {
+      "id": "sparse",
+      "passed": true,
+      "sha256": "c7a0909bdad8244fd182a37d54b6579cae02b9a35b1a3ae22fd353e18915ac93"
+    },
+    {
+      "id": "jurisdiction",
+      "passed": true,
+      "sha256": "69dc29889b0d0e7983798c64c412249291e6910b4090e7cf5750d3b76f771aeb"
+    },
+    {
+      "id": "entity",
+      "passed": true,
+      "sha256": "07f96118faf652f7ecb37d55d199924d8e2bb4ba32d05b24bb6d5e5167fd557f"
+    },
+    {
+      "id": "guardian",
+      "passed": true,
+      "sha256": "5e0a417da2623e4fd9642d7955de7dfa104e1d4e2923cb601835a321b0edfd4a"
+    },
+    {
+      "id": "tax-pairs",
+      "passed": true,
+      "sha256": "eb0e9ac0901b4677d56b1ea0e91c4d8c6354c8b1a7f3fdbe3314aaaf663d4c11"
+    },
+    {
+      "id": "stamp-100-1",
+      "passed": true,
+      "sha256": "e60c06dbc3ed448c0b92d97f8dc31dab52d80fa0c510ce12fab47903f862d3b0"
+    },
+    {
+      "id": "stamp-100-3",
+      "passed": true,
+      "sha256": "37a0f29b566c990aa4da145bf33d4230e29dab8251084ab1cfd9b60249793ac7"
+    },
+    {
+      "id": "stamp-50-2",
+      "passed": true,
+      "sha256": "981afa52faac93e65483de9b1192f65d2e1acf574e0019509b6c121437d624ca"
+    },
+    {
+      "id": "stamp-None-3",
+      "passed": true,
+      "sha256": "b45912c7ea6dac1e5d6ee0225460801038ee5fd3795e273e7cabb3d200a3c659"
+    },
+    {
+      "id": "typing",
+      "passed": true,
+      "sha256": "15059c4d62a9ca6dc97fe2e636b4183b05af9b326b92bd693d0aea9567580ef5"
+    }
+  ],
+  "negativeChecks": [
+    "tampered-source",
+    "municipal-rejected",
+    "relationship-required",
+    "duplicate-primary-id",
+    "unsupported-entity-contact",
+    "invalid-typing-mobile"
+  ]
+}

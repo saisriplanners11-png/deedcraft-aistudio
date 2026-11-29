@@ -1370,6 +1370,7 @@ export default function WizardApp() {
         const deedValues = mergeValues(state);
         const inputSnapshotHash = await sha256(new TextEncoder().encode(JSON.stringify({ deedValues, typingStamp, saleAuthority: snapshot.saleAuthority, scheduleMerges, selectedPlanSvgs, templateFieldData: templateFieldResolution.data })));
         const render = async (source: DeedTemplateSource) => renderArtifact(compileDeed({
+          state,
           instrumentId: snapshot.instrumentId, variantId: snapshot.variantId, snapshotHash: inputSnapshotHash, values: deedValues,
           schedules: scheduleMerges, rewrites: rewritesFor(state),
           unresolvedWarnings: [...reasons, ...templateFieldResolution.instances.filter(instance => !instance.value).map(instance => `${instance.field.label}: write-in blank`)],

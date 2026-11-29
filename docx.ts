@@ -119,7 +119,15 @@ export async function validateDeedTemplate(bytes: Uint8Array, instrument: Instru
 }
 
 export async function templateBytes(source: DeedTemplateSource = BUILT_IN_TEMPLATE_SOURCE): Promise<Uint8Array> {
-  if (source.kind === 'library') return loadLibraryBytes(source);
+  if (source.kind === 'library') {
+    const bytes=await loadLibraryBytes(source);
+    const {structuredReleaseKeyForVersion,prepareStructuredRelease}=await import('./structured-template-release');
+    const key=structuredReleaseKeyForVersion(source.versionId);
+    if (!key) return bytes;
+    const prepared = (await prepareStructuredRelease(key, bytes)).source;
+    if (prepared.kind !== 'custom') throw new Error('Structured template preparation did not produce a custom source.');
+    return prepared.bytes;
+  }
   if (source.kind === 'custom') {
     if (!source.validation.valid) throw new Error(`Custom template is not compatible: ${source.validation.errors.join(' ')}`);
     return source.bytes;
@@ -757,6 +765,10 @@ function removeEmptyFields(p: string, values: Map<string, string>, missing: Set<
     // (`< Claimant Village>`), so match the logical field name rather than
     // requiring an exact tag spelling.
     const tag = `<\\s*${escapeRegExp(name)}\\s*>`;
+    if (/^(?:Executant|Claimant|Principal|Attorney|Guardian|Minor|Representative)\s+(?:Village|Mandal)$/i.test(name)) {
+      const suffix = /Mandal$/i.test(name) ? 'Mandal' : 'Village';
+      p = replaceRunText(p, new RegExp(`${tag}\\s+${suffix}\\b`, 'gi'), () => { changed = true; return `<${name}>`; });
+    }
     // A short conventional label owns the label and its closing punctuation.
     // Limiting the label to words (no commas) prevents removal from reaching a
     // preceding populated field in the same recital.
@@ -768,7 +780,7 @@ function removeEmptyFields(p: string, values: Map<string, string>, missing: Set<
 
     // Common non-colon labels in deed templates: H.No.<value>, Document
     // No.<value>, Rs.<value>/-. They are removed together with the empty tag.
-    p = replaceRunText(p, new RegExp(`(?:R\\/o\\s+)?H\\.?\\s*No\\.?\\s*${tag}`, 'gi'), () => { changed = true; return ''; });
+    p = replaceRunText(p, new RegExp(`H\\.?\\s*No\\.?\\s*${tag}`, 'gi'), () => { changed = true; return ''; });
     p = replaceRunText(p, new RegExp(`(?:Document\\s+)?No\\.?\\s*${tag}`, 'gi'), () => { changed = true; return ''; });
     p = replaceRunText(p, new RegExp(`Rs\\.\\s*${tag}\\s*\\/-`, 'gi'), () => { changed = true; return ''; });
 
@@ -791,6 +803,7 @@ function removeEmptyFields(p: string, values: Map<string, string>, missing: Set<
     p = replaceRunText(p, /\s+([,.;:])/g, match => match[1]);
     p = replaceRunText(p, /[:,]\s*([,.])/g, match => match[1]);
     p = replaceRunText(p, /,\s*,+/g, () => ',');
+    p = replaceRunText(p, /R\/o\s*,\s*/gi, () => 'R/o ');
     p = replaceRunText(p, /\(\s*\)/g, () => '');
     p = replaceRunText(p, / {2,}/g, () => ' ');
     if (plainText(p) === before) break;
@@ -802,7 +815,44 @@ function boldDeedText(text: string): string {
   return '\uE210' + text + '\uE211';
 }
 
+/** Template-owned emphasis: keep headings, bold identifying values, regular body labels. */
+const EMPHASISED_DEED_FIELD = /^(?:(?:Link |(?:A\.)?G\.P\.A\.)Doct\.No\.|(?:Rectification Deed|Supplemental(?: Deed| Agreement)?|Development) (?:Doc(?:ument)? )?No\.?|(?:Sub[- ]Registrar(?: Office)?|(?:Authority|Development|Supplemental|Rectification Deed|Supplemental Deed) SRO)(?: Code)?|Document (?:Issuing Authority|Number|No\.?)|(?:Principal|Intrest|Interest|Mortgage|Total)?\s*Amount|MORTGAGE AMOUNT|(?:Market of Value|Total Value of Property|Share Value of Property) Rs\.\/-|(?:Total |Declared |Sale )?(?:Consideration|Market Value)|Extent(?: in Sq\.(?:yards|Meters))?|Area|Total Land Extent|UDS|(?:Shared )?(?:Built-up|Plinth|Car Parking|Ground Floor|First Floor) Area|(?:Shared )?(?:Sq\.yards|Sq\.Meters)|Village|Survey No\.|Plot Nos?\.?|Flat No\.?|Municipal House Nos\.?|Bearing H\.No\.(?: \(Part\))?|Subject House No\.|(?:V\.L\.T\.?No\.?|P\.T\.I\. ?No\.?|Pattadar Pass Book No\.?|Pass Book Khata No\.?|Nala Order No\.?|House Permission No\.|Layout File No\.|House Tax Receipt|PTIN Number|Assessment Number|UTR No\.|Cheque No\.|DD No\.|Transaction ID|Reference No\.|LRS Application No\.|LRS Proceeding No\.))$/i;
+const DEED_RECITAL_HEADING = /^\s*(?:[•●]\s*)?(?:Registered Deed|Rectification Deed|Supplemental Deed|Vacant Land Tax\/Assessment|Approved Layout|Title Deed|Nala Order|Property Tax|Tax\/Assessment & Identification Particulars|House Permission|L\.R\.S\.-2020 Application|L\.R\.S\. Proceeding|RTGS\/?NEFT|Cheque|Demand Draft|UPI\/Online|Cash|Housing Loan|Through Bank)\s*:?/i;
+
+export function formatDeedTemplateEmphasis(paragraph: string): string {
+  const fields = angleTags(paragraph);
+  const openingOffice = /(?:made|executed)\b/i.test(plainText(paragraph)) && /(?:S\.\s*R\.\s*O\.|\bSRO|Sub[- ]Registrar)\s*:?\s*</i.test(plainText(paragraph));
+  // Titles, section headings, signature captions and ordinary identities retain
+  // the selected source styling. Data-bearing body paragraphs are normalized.
+  if (!fields.some(field => EMPHASISED_DEED_FIELD.test(field.trim()) || /(?:^Date$|\bDate$|Doct\.Date$)/i.test(field.trim()))) return paragraph;
+  paragraph = paragraph.replace(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g, run => {
+    const off = '<w:b w:val="0"/><w:bCs w:val="0"/>';
+    run = run.replace(/<w:(?:b|bCs)\b[^>]*\/>|<w:(?:b|bCs)\b[^>]*>[\s\S]*?<\/w:(?:b|bCs)>/g, '');
+    if (/<w:rPr\b/.test(run)) return run.replace(/<w:rPr(?:\s[^>]*)?>(?:\s*<w:(?:rStyle|rFonts)\b[^>]*\/>){0,2}/, tag => tag + off);
+    return run.replace(/(<w:r(?:\s[^>]*)?>)/, '$1<w:rPr>' + off + '</w:rPr>');
+  });
+  if (DEED_RECITAL_HEADING.test(plainText(paragraph))) paragraph = replaceRunText(paragraph, DEED_RECITAL_HEADING, match => boldDeedText(match[0]));
+  paragraph = replaceRunText(paragraph, /<([^<>]{2,60}?)>/g,
+    match => EMPHASISED_DEED_FIELD.test(match[1].trim()) && !(openingOffice && /^(?:Sub[- ]Registrar(?: Office)?|SRO)(?: Code)?$/i.test(match[1].trim())) ? boldDeedText(match[0]) : match[0]);
+  return boldMarkedRunText(paragraph).replace(/<w:r(?:\s[^>]*)?>(?:<w:rPr(?:\s[^>]*)?>(?:(?!<\/w:rPr>)[\s\S])*<\/w:rPr>)?<w:t(?:\s[^>]*)?><\/w:t><\/w:r>/g, '');
+}
+
 function fillParagraph(p: string, values: Map<string, string>, missing: Set<string>, rewrites: Rewrite[]): string {
+  // Normalize personal address slots before omission/substitution, leaving
+  // property schedules and organisation office recitals untouched.
+  p = replaceRunText(p, /R\/o\s+(?:H\.No\.)?\s*<(Executant|Claimant|Principal|Attorney|Guardian|Minor|Representative)\s+(?:H\.No\.|Address)>[\s\S]*?(?=,?\s*(?:Aadhaa?r|Cell No|PAN|Mobile)|$)/gi, match => {
+    const source = match[0];
+    const role = match[1];
+    if (!['H.No.', 'Locality', 'Village', 'Mandal', 'District', 'State', 'Pin Code'].some(field => values.get(norm(`${role} ${field}`))) && !values.get(norm(`${role} Address`))) return source.replace(/^R\/o\s+/i, '');
+    if (!/<[^>]+Pin Code>/i.test(source)) return source;
+    return source.replace(/(?:H\.No\.)?\s*<([^>]+H\.No\.)>/i, 'H.No.<$1>')
+      .replace(/<([^>]+Village)>(?:\s+Village)?/i, '<$1> Village')
+      .replace(/(?:Mandal:\s*)?<([^>]+Mandal)>(?:\s+Mandal)?/i, '<$1> Mandal')
+      .replace(/(?:Dist(?:rict)?:\s*)?<([^>]+District)>/i, 'District:<$1>')
+      .replace(/(?:State:\s*)?<([^>]+State)>/i, 'State:<$1>')
+      .replace(/(?:Pin Code:\s*)?<([^>]+Pin Code)>/i, 'Pin Code:<$1>');
+  });
+
   const landmark = values.get(norm('Near / Adjacent'))?.toLowerCase();
   if (landmark === 'near' || landmark === 'adjacent') {
     p = replaceRunText(p, /<[^<>]*>|\b(?:near\s*\/\s*a?djacent|near|adjacent)\s+(?:house\s+no\.?|h\.?\s*no\.?)\s*/gi,
@@ -868,11 +918,12 @@ function fillParagraph(p: string, values: Map<string, string>, missing: Set<stri
         : /,?\s*\(Hereinafter called the "VENDEE\/S"\) of the OTHER PART\./i;
       paragraph = replaceRunText(paragraph, closing, () => '.');
     }
+    if (repeat.regularWeight) paragraph = regularWeight(paragraph);
     const filled = fillParagraph(paragraph, new Map([...values, ...Object.entries(record).map(([key, value]) => [norm(key), value] as [string, string])]), missing, rewrites.filter(rw => rw !== repeat));
     const completed = repeat.partyRole && index < repeat.records!.length - 1
       ? replaceRunText(filled, /[.,;]{2,}$/, () => '.')
       : filled;
-    const formatted = repeat.regularWeight ? regularWeight(completed) : completed;
+    const formatted = completed;
     const paymentOrder = record['Payment Order'];
     const enclosureOrder = record['Enclosure Order'];
     const marker = paymentOrder != null ? 'payment:' + paymentOrder : enclosureOrder ? 'enclosure:' + enclosureOrder : '';
@@ -924,24 +975,17 @@ function fillParagraph(p: string, values: Map<string, string>, missing: Set<stri
   if (linkNumber && values.get(norm('Link Authority')) === LINK_ISSUING_AUTHORITIES[1]) {
     p = replaceRunText(p, /office of the Sub[- ]Registrar,/i, () => 'office of the Tahsildar & Jt. Sub-Registrar,');
   }
+  p = formatDeedTemplateEmphasis(p);
   const openingSro = /(?:made|executed)\b/i.test(plainText(p)) &&
     /\b(?:S\.\s*R\.\s*O\.|SRO|Sub[- ]Registrar)\s*:?\s*<[^<>]+>/i.test(plainText(p));
   if (openingSro) p = replaceRunText(p, /\b(?:S\.\s*R\.\s*O\.|SRO|Sub[- ]Registrar)\s*:?\s*(?=<[^<>]+>)/i,
     match => '\uE212' + match[0] + '\uE213');
   p = removeEmptyFields(p, values, missing);
-  const isReconveyance = values.has(norm('Reconveyance Draft'));
-  if (!openingSro) p = replaceRunText(p, /<[^<>]+>|\b(?:Document Issuing Authority|(?:Tahsildar & Jt\. )?Sub[- ]Registrar(?: Office(?:\s*\(SRO\))?)?|Document (?:Number|No\.?)|SRO)\b\.?/gi,
-    match => match[0].startsWith('<') ? match[0] : boldDeedText(match[0]));
-  if (isReconveyance) {
-    p = replaceRunText(p, /<[^<>]+>|\b(?:loan amount(?: with interest)?|principal sum|interest(?= of Rs\.))\b/gi,
-      match => match[0].startsWith('<') ? match[0] : boldDeedText(match[0]));
-  }
   p = replaceRunText(p, /<([^<>]{2,60}?)>/g, match => {
     const name = match[1].trim();
     const value = values.get(norm(name)) || '';
     if (!value) return '';
     if (openingSro && /\uE213\s*$/.test(match.input.slice(0, match.index))) return '\uE212' + value + '\uE213';
-    if (/^(?:(?:Link |(?:A\.)?G\.P\.A\.)Doct\.No\.|(?:Rectification Deed|Supplemental(?: Deed| Agreement)?|Development) (?:Doc(?:ument)? )?No\.?|(?:Sub[- ]Registrar(?: Office)?|(?:Authority|Development|Supplemental|Rectification Deed|Supplemental Deed) SRO)(?: Code)?|Document (?:Issuing Authority|Number|No\.?)|(?:Principal|Intrest|Interest|Mortgage) Amount)$/i.test(name)) return boldDeedText(value);
     return value;
   });
   const filled = replaceRunText(p, /\uE000/g, () => '    ');
@@ -961,14 +1005,59 @@ function orderRecitalParagraphs(xml: string): string {
   return xml.replace(pattern, (_, group: string) => groups.get(group)!.shift()![0].replace(/<!--deed-order:[^>]+-->/, ''));
 }
 
-/** Preserve opening identity casing until title recitals, independently of pagination. */
-export function formatDeedOpening(xml: string, rewrites: Rewrite[]): string {
+/** Resolve the captions supplied by structured templates and legacy sources. */
+export function formatDeedSignatureCaptions(xml: string, executants = 1, claimants = 1): string {
+  let form = false;
+  return xml.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph => {
+    const text = plainText(paragraph).trim();
+    if (/^PHOTOGRAPHS AND FINGERPRINTS/i.test(text)) form = true;
+    paragraph = replaceRunText(paragraph, /\bWITNESSES(?:\/S)?\s*:/gi, () => 'WITNESSES:');
+    if (form) return paragraph;
+    if (/^EXECUTANTS?(?:\/S)?\s*\/\s*PRINCIPALS?(?:\/S)?[.]?$/i.test(text)) {
+      return replaceRunText(paragraph, /[\s\S]+/, () => executants > 1 ? 'SIGNATURES OF THE EXECUTANTS/PRINCIPALS' : 'SIGNATURE OF THE EXECUTANT/PRINCIPAL');
+    }
+    if (!/^(?:SIGN|FIRST PARTY|FIRST PARTIES|SECOND PARTY|SECOND PARTIES)/i.test(text)) return paragraph;
+    paragraph = replaceRunText(paragraph, /\bSIGN(?:ATURE)?(?:\/S|S)?\s+OF\s+(?:THE\s+)?(VENDORS?|VENDEES?|DONORS?|DONEES?|RELEASORS?|RELEASEES?|EXECUTANTS?|PRINCIPALS?)(?:\/S)?/gi, match => {
+      const role = match[1].toUpperCase().replace(/S$/, '');
+      const count = /^(?:VENDEE|DONEE|RELEASEE)$/.test(role) ? claimants : executants;
+      return (count > 1 ? 'SIGNATURES' : 'SIGNATURE') + ' OF THE ' + role + (count > 1 ? 'S' : '');
+    });
+    const pair = plainText(paragraph).trim().match(/^(SIGNATURES? OF THE (?:VENDORS?|DONORS?|RELEASORS?)[.]?)\s*(SIGNATURES? OF THE (?:VENDEES?|DONEES?|RELEASEES?)[.]?)$/);
+    if (pair) {
+      paragraph = paragraph.replace(/<w:tab\s*\/>/g, '');
+      paragraph = replaceRunText(paragraph, /[\s\S]+/, () => pair[1] + '__SIGNATURE_COLUMN__' + pair[2])
+        .replace('__SIGNATURE_COLUMN__', '</w:t><w:tab/><w:t xml:space="preserve">');
+      const size = xml.match(/<w:pgSz\b[^>]*w:w="(\d+)"/)?.[1];
+      const margin = xml.match(/<w:pgMar\b[^>]*\/>/)?.[0] || '';
+      const side = (key: string) => Number(margin.match(new RegExp('w:' + key + '="(\\d+)"'))?.[1] || 1080);
+      const width = Number(size || 11920) - side('left') - side('right');
+      const properties = `<w:tabs><w:tab w:val="right" w:pos="${width}"/></w:tabs><w:jc w:val="left"/>`;
+      paragraph = paragraph.replace(/<w:tabs\b[^>]*>[\s\S]*?<\/w:tabs>|<w:jc\b[^>]*\/>/g, '');
+      paragraph = paragraph.includes('<w:pPr>') ? paragraph.replace('<w:pPr>', '<w:pPr>' + properties) : paragraph.replace(/(<w:p(?:\s[^>]*)?>)/, '$1<w:pPr>' + properties + '</w:pPr>');
+    }
+    if (pair || /SIGNATURE OF THE AUTHORISED SIGNATORY/.test(plainText(paragraph))) {
+      paragraph = paragraph.replace(/<w:sz w:val="(\d+)"\/>/g, (tag, size) => Number(size) > 24 ? '<w:sz w:val="24"/>' : tag);
+    }
+    return pair ? paragraph.replace(/<w:t(?:\s[^>]*)?><\/w:t>/g, '') : paragraph;
+  });
+}
+
+/** Apply template presentation to names without changing saved party values. */
+export function formatDeedOpening(xml: string, rewrites: Rewrite[], signatureExecutants?: number): string {
+  // Structured templates carry this presentation contract; older compatible
+  // sources use the same application-wide default until refreshed.
+  const contract = xml.match(/<!--deed-name-case:opening=(upper|entered);later=(title|entered);other=preserve-->/);
+  const uppercaseOpening = !contract || contract[1] === 'upper';
+  const titleLater = !contract || contract[2] === 'title';
+  const nameCase = (name: string, opening: boolean) => opening
+    ? uppercaseOpening ? name.toLocaleUpperCase('en-IN') : name
+    : titleLater ? formatDeedPartyName(name) : name;
   const names = new Set<string>();
   for (const rule of rewrites) {
     if (!rule.partyRole && !/<(?:PRINCIPAL|ATTORNEY) NAME>/i.test(rule.find.source)) continue;
     for (const record of rule.records || []) {
       for (const [key, value] of Object.entries(record)) {
-        if (value.trim() && /^(?:Registration|Executant|Claimant|Principal|Attorney) Name$/i.test(key)) names.add(value.trim());
+        if (value.trim() && /^(?:Presentation Name \d+|Registration Name|Bank Name|(?:Executant|Claimant|Principal|Attorney|Guardian|Representative|Minor)(?: Relation| Relative)? Name)$/i.test(key)) names.add(value.trim());
       }
     }
   }
@@ -979,6 +1068,7 @@ export function formatDeedOpening(xml: string, rewrites: Rewrite[]): string {
   if (start < '<w:body>'.length || end < start) return xml;
   const body = xml.slice(start, end);
   let continuation = false;
+  let operative = false;
   let inTitle = false;
   let titleComplete = false;
   let offset = 0;
@@ -989,6 +1079,10 @@ export function formatDeedOpening(xml: string, rewrites: Rewrite[]): string {
     const paragraph = /^<w:p\b/.test(block);
     const wording = paragraph ? plainText(block).trim() : '';
     if (/^(?:\d+\.\s*)?(?:FLOW OF TITLE\s*&?\s*LINK DEED DETAILS|Registered Deed\s*:|NOW THIS\b|SCHEDULE OF (?:THE )?PROPERTY\b)/i.test(wording)) continuation = true;
+    if (/^(?:NOW THIS|NOW THIS GENERAL|SCHEDULE OF|IN WITNESS|DECLARATION)/i.test(wording)) operative = true;
+    if (!operative && /^(?:IN\s*FAVOUR OF|AND)$/.test(wording)) continuation = false;
+    const partyHeading = !operative && /^(?:IN\s*FAVOU?R\s*OF|AND)$/i.test(wording);
+    const openingIdentity = !operative && !continuation && /\b(?:Aged|R\/o|represented(?:\s+herein)?\s+by|Hereinafter called)\b/i.test(wording);
     const startsTitle = /^(?:Sale Deed|(?:Deed of )?Gift(?: Settlement| Deed)|General Power of Attorney|Agreement of Sale|Deed of Reconveyance|Release Deed)\b/i.test(wording);
     const titleLine = !titleComplete && (startsTitle || inTitle && /^(?:Deposit(?:e)? of Title Deeds?|Mortgage Deed|(?:Other Than )?Family Member|For Sale of Immovable Property|In Favour of Family Member|With(?:out)? Possession)\b/i.test(wording));
     if (titleLine) inTitle = true;
@@ -997,16 +1091,30 @@ export function formatDeedOpening(xml: string, rewrites: Rewrite[]): string {
       ? block.replace(/(<w:t(?:\s[^>]*)?>)([\s\S]*?)(<\/w:t>)/g, (_, open, text: string, close) =>
         open + text.replace(/\uE100[^\uE101]*\uE101|&(?:#\d+|#x[\da-f]+|[a-z]+);|[^&\uE100]+|./gi, part =>
           /^[&\uE100]/.test(part) ? part : part.toUpperCase()) + close)
-      : names.size && paragraph && /\b(?:Aged|R\/o|represented by|Hereinafter called)\b/i.test(wording)
-      ? replaceRunText(block, identityName, match => match[1] + (continuation ? formatDeedPartyName(match[2]) : match[2]))
+      : names.size && paragraph && /\b(?:Aged|R\/o|represented(?:\s+herein)?\s+by|Hereinafter called)\b/i.test(wording)
+      ? replaceRunText(block, identityName, match => match[1] + (nameCase(match[2], openingIdentity)))
       : block;
-    if (continuation && paragraph && /\b(?:Aged|R\/o|Hereinafter called)\b/i.test(wording)) {
+    if (paragraph && /\b(?:Aged|R\/o|Hereinafter called)\b/i.test(wording)) {
       result = replaceRunText(result, /\b([SDWC]\s*\/\s*O)\s+([^,;()]+?)(?=\s*(?:[,;()]|\bAged\b))/gi, match =>
-        match[1].toUpperCase() + ' ' + (continuation ? formatDeedPartyName(match[2]) : match[2]));
+        match[1].toUpperCase() + ' ' + (nameCase(match[2], openingIdentity)));
     }
+    if (!titleLine && names.size) {
+      const knownName = new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives})(?![\\p{L}\\p{N}])`, 'giu');
+      result = result.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, p =>
+        replaceRunText(p, knownName, match => nameCase(match[0], openingIdentity)));
+    }
+    if (partyHeading) result = replaceRunText(result, /[\s\S]+/, match => match[0].toUpperCase());
     return between + result;
   });
-  return xml.slice(0, start) + formatted.join('') + body.slice(offset) + xml.slice(end);
+  const output = formatDeedSignatureCaptions(xml.slice(0, start) + formatted.join('') + body.slice(offset) + xml.slice(end),
+    signatureExecutants || rewrites.find(r => r.partyRole === 'executant')?.records?.length || 1,
+    rewrites.find(r => r.partyRole === 'claimant')?.records?.length || 1);
+  return output.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph =>
+    replaceRunText(paragraph, /\b(Aadhaa?r(?:\s*(?:Card|Number|No\.?))?\s*:?\s*)(\d(?:[\s-]*\d){11})(?![\s-]*\d)|\b((?:Cell(?:\s*No\.?)?|Mobile(?:\s*(?:Number|No\.?))?)\s*:?\s*)(\d(?:[\s-]*\d){9})(?![\s-]*\d)/gi, match => {
+      const label = match[1] || match[3];
+      const digits = (match[2] || match[4]).replace(/[\s-]/g, '');
+      return label + (digits.match(new RegExp('.{1,' + (match[2] ? 4 : 5) + '}', 'g')) || []).join(' ');
+    }));
 }
 
 function regularWeight(paragraph: string): string {
@@ -1970,15 +2078,17 @@ export function ensureStampPaperSpace(xml: string, selection = 'Legacy', count =
   const nextPageSection = (section: string) => section.replace(/<w:type\b[^>]*\/>/g, '')
     .replace(/<w:(?:pgSz|pgMar)\b/, tag => '<w:type w:val="nextPage"/>' + tag);
   const reserveAdditionalPages = (document: string) => {
-    if (pageCount === 1) return document;
+    if (selection === 'None') return document;
     const bodyStart = document.indexOf('<w:body>') + 8;
     const bodyEnd = document.lastIndexOf('</w:body>');
-    const body = document.slice(bodyStart, bodyEnd);
+    const sourceBody = document.slice(bodyStart, bodyEnd);
+    const section = sourceBody.match(/<w:sectPr\b[^>]*>[\s\S]*?<\/w:sectPr>/)?.[0];
+    if (!section || !plainText(sourceBody).trim()) return document;
+    // Replace the source opening boundary with our measured stamp boundary.
+    const body = sourceBody.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph =>
+      paragraph.includes(section) && !plainText(paragraph).trim() ? '' : paragraph.replace(section, ''));
     const children = topLevelChildren(body);
-    const openingIndex = children.findIndex(child => /<w:sectPr\b/.test(body.slice(child.start, child.end)));
-    const continuation = body.slice(children[openingIndex].end);
-    const continuationSection = continuation.match(/<w:sectPr\b[^>]*>[\s\S]*?<\/w:sectPr>/)?.[0];
-    if (!continuationSection) return document;
+    const continuationSection = normalContinuationSection(section);
     const stamp = nextPageSection(stampSection(continuationSection))
       .replace(/<w:titlePg\b[^>]*\/>/g, '')
       .replace(/(<w:pgNumType\b[^>]*?)\s+w:start="[^"]*"/g, '$1');
@@ -1986,41 +2096,40 @@ export function ensureStampPaperSpace(xml: string, selection = 'Legacy', count =
     const geometry = (key: string, fallback: number) => Number(stamp.match(new RegExp(`\\bw:${key}="(\\d+)"`))?.[1] ?? fallback);
     const textWidth = geometry('w', 11920) - geometry('left', 1080) - geometry('right', 1080) - geometry('gutter', 0);
     const availableHeight = geometry('h', 16840) - Number(top) - geometry('bottom', 1080) - 240;
-    const blocks = children.slice(openingIndex + 1);
-    let blockIndex = 0;
-    let offset = children[openingIndex].end;
-    const pages = [];
-    for (let page = 1; page < pageCount; page++) {
-      const start = offset;
+    let index = 0;
+    const pages: string[] = [];
+    // Repack from the first page: source identity/paragraph page boundaries
+    // must not force an early normal-margin continuation or empty stamp sheet.
+    for (let page = 0; page < pageCount; page++) {
       let height = 0;
-      let groupHeight = 0;
-      let lastFit = blockIndex;
-      // Commit complete paragraph groups and compact boundary tables. Leave
-      // other tables and source page boundaries in their original continuation.
-      while (blockIndex < blocks.length) {
-        const block = blocks[blockIndex];
-        const paragraph = body.slice(block.start, block.end);
-        if (/<w:(?:sectPr|pageBreakBefore|drawing)\b|<w:br\b[^>]*w:type="page"/.test(paragraph)) break;
-        const boundaryTable = /^<w:tbl\b/.test(paragraph) && /^(?:North|East|West|South)\s*:/i.test(plainText(paragraph).trim());
-        if (!boundaryTable && !/^<w:p(?:\s|\/?>)/.test(paragraph)) break;
-        groupHeight += boundaryTable
-          ? Array.from(paragraph.matchAll(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g), ([cellParagraph]) => stampParagraphHeight(cellParagraph, textWidth * 0.65) + 80).reduce((a, b) => a + b, 0)
-          : stampParagraphHeight(paragraph, textWidth);
-        if (height + groupHeight > availableHeight) break;
-        blockIndex++;
-        const wording = plainText(paragraph).trim();
-        if (!boundaryTable && (!wording || /<w:keepNext(?:\s*\/|\s+w:val="(?:true|1)")|<w:pStyle\b[^>]*w:val="Heading\d+"/.test(paragraph)
-          || /^(?:IN\s*FAVOUR OF|(?:\d+\.\s*)?FLOW OF TITLE & LINK DEED DETAILS:)$/i.test(wording))) continue;
-        lastFit = blockIndex;
-        offset = block.end;
-        height += groupHeight;
-        groupHeight = 0;
+      const content: string[] = [];
+      while (index < children.length) {
+        const child = children[index];
+        const source = body.slice(child.start, child.end);
+        if (/^<w:sectPr\b/.test(source)) break;
+        const wording = plainText(source).trim();
+        // Dedicated forms and attached plans retain their own pagination.
+        if (/PHOTOGRAPHS AND FINGERPRINTS|FINGER PRINT|<w:drawing\b/.test(wording + source)) break;
+        const boundaryTable = /^<w:tbl\b/.test(source) && /^(?:North|East|West|South)\s*:/i.test(wording);
+        if (!boundaryTable && !/^<w:p(?:\s|\/?>)/.test(source)) break;
+        const paragraph = source.replace(/<w:sectPr\b[^>]*>[\s\S]*?<\/w:sectPr>/g, '')
+          .replace(/<w:pageBreakBefore\b[^>]*\/>/g, '')
+          .replace(/<w:br\b[^>]*w:type="page"[^>]*\/>/g, '')
+          .replace(/<w:lastRenderedPageBreak\b[^>]*\/>/g, '');
+        const estimated = boundaryTable
+          ? Array.from(paragraph.matchAll(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g), ([cell]) => stampParagraphHeight(cell, textWidth * 0.65) + 80).reduce((a, b) => a + b, 0)
+          : wording ? stampParagraphHeight(paragraph, textWidth) : 0;
+        if (height + estimated > availableHeight) break;
+        content.push(paragraph);
+        height += estimated;
+        index++;
       }
-      blockIndex = lastFit;
-      pages.push(body.slice(start, offset) + sectionBreak);
+      pages.push(content.join('') + sectionBreak);
     }
-    const remaining = body.slice(offset).replace(continuationSection, nextPageSection(continuationSection));
-    return document.slice(0, bodyStart) + body.slice(0, children[openingIndex].end) + pages.join('') + remaining + document.slice(bodyEnd);
+    let remaining = children.slice(index).map(child => body.slice(child.start, child.end)).join('');
+    remaining = remaining.replace(/<w:sectPr\b[^>]*>[\s\S]*?<\/w:sectPr>/g, section => normalContinuationSection(section));
+    if (!/<w:sectPr\b/.test(remaining)) remaining += continuationSection;
+    return document.slice(0, bodyStart) + pages.join('') + remaining + document.slice(bodyEnd);
   };
   if (sections.length >= 2) {
     let index = 0;
@@ -2390,7 +2499,6 @@ async function fillPropertyAuthorityDeed(values: Record<string, string>, rewrite
   return { blob: new Blob([await writeZip(entries) as any], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), missing: [...missing].sort(), unmapped: unmapped.sort() };
 }
 
-const GPA_SCHEDULE_EMPHASIS = /^(?:Extent in Sq\.yards|Extent in Sq\.Meters|Extent|Area|Total Land Extent|UDS|Built-up Area|Plinth Area|Ground Floor Area|First Floor Area|Car Parking Area|Village|Survey No\.)$/i;
 
 function omitSaleGpaNalaText(paragraph: string): string {
   return replaceRunText(paragraph, /\s*\(?NALA Converted(?: extent\s*:\s*(?:<NALA Converted Extent>|[\d,.]+)\s*(?:Sq\.?\s*Yards?|square yards?)\.?)?\)?|<NALA Converted Extent>/gi, () => '');
@@ -2402,8 +2510,8 @@ function boldMarkedRunText(paragraph: string): string {
   return paragraph.replace(/(<w:r(?:\s[^>]*)?>)(<w:rPr(?:\s[^>]*)?>(?:(?!<\/w:rPr>)[\s\S])*<\/w:rPr>)?(<w:t(?:\s[^>]*)?>)([^<]*[\uE210-\uE213][^<]*)(<\/w:t><\/w:r>)/g,
     (_, run, properties = '', _textTag, text, end) => {
       const bold = properties
-        ? properties.replace(/<w:b(?:\s[^>]*)?\/>/g, '').replace(/<w:rPr(?:\s[^>]*)?>(?:\s*<w:(?:rStyle|rFonts)\b[^>]*\/>){0,2}/, (tag: string) => tag + '<w:b/>')
-        : '<w:rPr><w:b/></w:rPr>';
+        ? properties.replace(/<w:(?:b|bCs)(?:\s[^>]*)?\/>/g, '').replace(/<w:rPr(?:\s[^>]*)?>(?:\s*<w:(?:rStyle|rFonts)\b[^>]*\/>){0,2}/, (tag: string) => tag + '<w:b/><w:bCs/>')
+        : '<w:rPr><w:b/><w:bCs/></w:rPr>';
       const regular = properties ? properties.replace(/<w:(?:b|bCs)(?:\s[^>]*)?\s*\/>|<w:rStyle w:val="Strong"\s*\/>/g, '').replace(/<w:rPr(?:\s[^>]*)?>(?:\s*<w:(?:rStyle|rFonts)\b[^>]*\/>){0,2}/, tag => tag + '<w:b w:val="0"/><w:bCs w:val="0"/>')
         : '<w:rPr><w:b w:val="0"/><w:bCs w:val="0"/></w:rPr>';
       return text.split(/([\uE210\uE212][^\uE211\uE213]*[\uE211\uE213])/g).map((part: string, index: number) =>
@@ -2539,9 +2647,6 @@ export async function fillSaleDeed(
         : prepareNonHouseIdentifiers(block, schedule.variant, schedule.values);
       block = prepareLandmarkBlock(block, schedule.values, schedule.variant, false);
       const gpa = values['Sale Document Mode'] === 'gpa';
-      if (gpa) for (const [key, value] of scheduleValues) {
-        if (value && GPA_SCHEDULE_EMPHASIS.test(key)) scheduleValues.set(key, '\uE210' + value + '\uE211');
-      }
       block = block.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph => {
           const p = gpa ? omitSaleGpaNalaText(paragraph) : paragraph;
           const filled = fillParagraph(
@@ -2651,7 +2756,7 @@ export async function fillSaleDeed(
     }
   }
   xml = ensureStampPaperSpace(xml.slice(0, bodyStart) + body + xml.slice(bodyEnd), values['Stamp Paper Margin'], values['Stamp Paper Count']);
-  doc.data = new TextEncoder().encode(formatDeedOpening(orderRecitalParagraphs(xml), rewrites));
+  doc.data = new TextEncoder().encode(formatDeedOpening(orderRecitalParagraphs(xml), rewrites, Number(values['Authority Attorney Count']) || undefined));
   for (const part of entries.filter(entry => /^word\/(?:header|footer)\d+\.xml$/.test(entry.name))) {
     const filled = new TextDecoder().decode(part.data).replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, p => fillParagraph(p, values_, missing, []));
     part.data = new TextEncoder().encode(filled);
@@ -3271,8 +3376,13 @@ export async function fillReconveyanceDeed(values: Record<string, string>, rewri
     return fill(prepareReconveyanceSchedule(block, { ...schedule, values: propertyValues }), propertyValues);
   }).join('');
   let closing = fill(parts.chunks.slice(parts.closing).join(''), merged);
-  closing = closing.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph =>
-    replaceRunText(paragraph, /^(\s*)(?:Sign|Sing)(?:ature)?s?(?:\/s)?\b[\s\S]*$/i, match => match[1] + 'SIGN/S'));
+  closing = closing.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph => {
+    if (!/^\s*(?:Sign|Sing)(?:ature)?s?(?:\/s)?\b/i.test(plainText(paragraph))) return paragraph;
+    const caption = (rewrites.find(r => r.partyRole === 'executant')?.records?.length || 1) > 1 ? 'SIGNATURES OF THE RELEASORS' : 'SIGNATURE OF THE RELEASOR';
+    paragraph = replaceRunText(paragraph, /^[\s\S]+/, () => caption).replace(/<w:tab\s*\/>/g, '');
+    if (/<w:jc\b/.test(paragraph)) return paragraph.replace(/<w:jc\b[^>]*\/>/, '<w:jc w:val="right"/>');
+    return paragraph.includes('<w:pPr>') ? paragraph.replace('<w:pPr>', '<w:pPr><w:jc w:val="right"/>') : paragraph.replace(/(<w:p(?:\s[^>]*)?>)/, '$1<w:pPr><w:jc w:val="right"/></w:pPr>');
+  });
   // Keep the source's attestation, signature table and both witness lines together.
   const closingParagraphs = [...closing.matchAll(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)];
   const lastContent = closingParagraphs.reduce((last, match, index) => plainText(match[0]).trim() ? index : last, -1);

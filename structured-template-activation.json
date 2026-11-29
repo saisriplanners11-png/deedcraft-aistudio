@@ -1,0 +1,5 @@
+{
+  "releaseId": "category-1-structured-release-1",
+  "enabled": true,
+  "reason": "User-authorized Stage 9 release; final activated-configuration verification before deployment"
+}

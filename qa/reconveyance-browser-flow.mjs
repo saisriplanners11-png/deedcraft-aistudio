@@ -54,7 +54,7 @@ try {
  const text=await runtime.docxToText(new Uint8Array(await readFile(await download.path())));
  assert.match(text,/QA BANK \(FINANCE BANK\)/);
  assert.match(text,/SCHEDULE OF THE PROPERTY/);
- assert.match(text,/SIGN\/S/);
+ assert.match(text,/SIGNATURES? OF THE (?:RELEASOR|AUTHORISED SIGNATORY)/);
  await page.getByRole('button',{name:'Download plan PDF'}).click();
  const [plan]=await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:'Download Anyway'}).click()]);
  assert.equal((await readFile(await plan.path())).subarray(0,4).toString(),'%PDF');

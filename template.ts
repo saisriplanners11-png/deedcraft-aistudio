@@ -1,3 +1,11 @@
+import structuredSaleUrl from './structured-templates/sale-deed-v13.docx?url';
+import structuredReleaseUrl from './structured-templates/release-deed-v3.docx?url';
+import structuredGiftUrl from './structured-templates/gift-deed-v8.docx?url';
+import structuredMunicipalUrl from './structured-templates/gift-municipal-v5.docx?url';
+import structuredAgreementUrl from './structured-templates/agreement-sale-gpa-v6.docx?url';
+import structuredGpaUrl from './structured-templates/general-poa-v5.docx?url';
+import structuredBankUrl from './structured-templates/reconveyance-deed-v3.docx?url';
+import structuredPersonUrl from './structured-templates/reconveyance-person-v2.docx?url';
 import releaseTemplateUrl from './release-deed-template-v2.docx?url';
 import releaseTemplateV1Url from './release-deed-template-v1.docx?url';
 import reconveyanceTemplateUrl from './reconveyance-deed-template-v2.docx?url';
@@ -54,6 +62,9 @@ export function loadSaleDeedTemplate(): Promise<Uint8Array> {
 
 /** Instrument-neutral loader. Unknown or unapproved assets fail closed. */
 export async function loadTemplate(templateVersionId: string): Promise<Uint8Array> {
+  const structuredUrls:Record<string,string>={'sale-deed-v13':structuredSaleUrl,'release-deed-v3':structuredReleaseUrl,'gift-deed-v8':structuredGiftUrl,'gift-municipal-v5':structuredMunicipalUrl,'agreement-sale-gpa-v6':structuredAgreementUrl,'general-poa-v5':structuredGpaUrl,'reconveyance-deed-v3':structuredBankUrl,'reconveyance-person-v2':structuredPersonUrl};
+  if(structuredUrls[templateVersionId]){const response=await fetch(structuredUrls[templateVersionId]);if(!response.ok)throw Error('Could not load the structured deed template.');return new Uint8Array(await response.arrayBuffer());}
+
   if (['general-poa-v1', 'general-poa-v2', 'general-poa-v3', 'general-poa-v4'].includes(templateVersionId)) { const response = await fetch(templateVersionId === 'general-poa-v1' ? generalPoaTemplateV1Url : templateVersionId === 'general-poa-v2' ? generalPoaTemplateV2Url : templateVersionId === 'general-poa-v3' ? generalPoaTemplateV3Url : generalPoaTemplateUrl); if (!response.ok) throw new Error('Could not load the General Power of Attorney reference.'); return new Uint8Array(await response.arrayBuffer()); }
   if (['agreement-sale-gpa-v1', 'agreement-sale-gpa-v2', 'agreement-sale-gpa-v3', 'agreement-sale-gpa-v4', 'agreement-sale-gpa-v5'].includes(templateVersionId)) { const response = await fetch(templateVersionId === 'agreement-sale-gpa-v1' ? agreementSaleGpaTemplateV1Url : templateVersionId === 'agreement-sale-gpa-v2' ? agreementSaleGpaTemplateV2Url : templateVersionId === 'agreement-sale-gpa-v3' ? agreementSaleGpaTemplateV3Url : templateVersionId === 'agreement-sale-gpa-v4' ? agreementSaleGpaTemplateV4Url : agreementSaleGpaTemplateUrl); if (!response.ok) throw new Error('Could not load the Agreement of Sale Cum GPA reference.'); return new Uint8Array(await response.arrayBuffer()); }
   if (['gift-municipal-v1', 'gift-municipal-v2', 'gift-municipal-v3', 'gift-municipal-v4'].includes(templateVersionId)) { const response = await fetch(templateVersionId === 'gift-municipal-v1' ? municipalGiftTemplateV1Url : templateVersionId === 'gift-municipal-v2' ? municipalGiftTemplateV2Url : templateVersionId === 'gift-municipal-v3' ? municipalGiftTemplateV3Url : municipalGiftTemplateUrl); if (!response.ok) throw new Error('Could not load the Municipal Gift reference.'); return new Uint8Array(await response.arrayBuffer()); }

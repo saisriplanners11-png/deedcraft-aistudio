@@ -1,0 +1,28 @@
+{
+  "stage": 1,
+  "status": "shared foundation implemented; per-deed contracts pending stages 2\u20138",
+  "contractVersion": 1,
+  "tests": {
+    "focusedEngine": 12,
+    "fullBuildSuite": 404,
+    "testFiles": 27
+  },
+  "typecheck": "passed",
+  "productionBundle": "passed",
+  "inventoryCheck": "passed",
+  "defaultAndLegacySourcesUnchanged": [
+    "legal-registry.ts",
+    "template.ts",
+    "template-library-families.ts",
+    "template-version-status.ts",
+    "source-draft.ts",
+    "saved-deeds.ts",
+    "deed-preservation.ts",
+    "docx.ts",
+    "merge.ts",
+    "fields.ts"
+  ],
+  "defaultsActivated": false,
+  "sourceTemplatesModified": false,
+  "remaining": "Explicit per-deed scoped/derived bindings, source-region adapters and approved source-control definitions; begin Sale pilot next."
+}

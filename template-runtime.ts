@@ -11,7 +11,7 @@ export { PLACEMENT_CATALOG } from './template-placement';
 export { DEED_PRESERVATION_VERSION, preservationProfileFor } from './deed-preservation';
 export { TEMPLATE_VERSIONS } from './legal-registry';
 export { TEMPLATE_FAMILIES, libraryFamilyFor } from './template-library-families';
-export { validateDeedTemplate, loadTitleAmendmentTemplates, titleAmendmentPreview } from './docx';
+export { formatDeedTemplateEmphasis, validateDeedTemplate, loadTitleAmendmentTemplates, titleAmendmentPreview } from './docx';
 export { validateReleaseTemplate, fillReleaseDeed, validateReconveyanceTemplate, fillReconveyanceDeed, validateGeneralPoaTemplate, fillGeneralPoaDeed, validateAgreementSaleGpaTemplate, fillAgreementSaleGpaDeed, validateSaleDeedTemplate, validateGiftDeedTemplate, validateMunicipalGiftTemplate, fillGiftDeed, fillSaleDeed, readZip, writeZip, docxToText, templateBindingCatalog, inspectTemplateFields, replaceRunText } from './docx';
 export { validateFieldContract, canonicalContract, EMPTY_FIELD_CONTRACT } from './template-fields';
 import type { DeedTemplateSource } from './docx';
@@ -64,6 +64,7 @@ export async function renderSample(id: string, source: DeedTemplateSource, famil
   const state = sampleState(variant ? property : id);
   const legacyReleaseSample = family === 'sale' && source.kind === 'custom' && source.validation.releaseTemplate;
   const instrumentId = legacyReleaseSample ? 'release' : TEMPLATE_FAMILIES[family].instrumentId;
+  state.deedType=DEED_DEFINITIONS[instrumentId].legacyType;
   if (variant) {
     const definition = DEED_DEFINITIONS[instrumentId];
     state.deedType = definition.legacyType;
@@ -76,13 +77,21 @@ export async function renderSample(id: string, source: DeedTemplateSource, famil
     state.releaseData = { releasedBySchedule: { primary: { primary: '1/3' } } };
     if (variantKey === 'family-release') state.releaseData.relationships = ['primary', ...state.additionalExecutants.map(party => party.id)].map(releasorId => ({ id: `relation-${releasorId}`, releasorId, releaseeId: 'primary', wording: 'sister' }));
   }
-  if (instrumentId === 'gift') state.form.giftRelationship = 'daughter';
+  if (instrumentId === 'gift') {
+    state.form.giftRelationship = 'daughter';
+    state.draft=variantKey==='municipal-gift'?'Municipal Gift':variantKey==='non-family-gift'?'Non-family Gift':variantKey==='gift-to-trust-or-charity'?'Gift to Trust or Charity':'Family Gift';
+  }
   if (instrumentId === 'power_of_attorney') {
     state.form.poaRelationship = 'son';
     state.additionalClaimants = state.additionalClaimants.map(party => ({ ...party, values: { ...party.values, poaRelationship: 'daughter' } }));
   }
   if (instrumentId === 'reconveyance') {
     Object.assign(state.form, { bankName: 'SAMPLE BANK', bankBranch: 'Central', officialDesignation: 'Manager', mortgagePartyMode: 'bank-to-person' });
+    if(source.kind==='library'&&source.versionId==='reconveyance-person-v2')Object.assign(state.form,{bankName:'',bankBranch:'',officialDesignation:'',mortgagePartyMode:'person-to-person'});
+    if(source.kind==='library'&&source.versionId==='reconveyance-deed-v3'&&state.additionalExecutants.length){
+      Object.assign(state.form,{executantPartyType:'Company',executantEntityName:'SAMPLE BANK COMPANY'});
+      state.additionalExecutants=state.additionalExecutants.map((record,index)=>({...record,values:{...record.values,executantPartyType:'Company',executantEntityName:'SAMPLE BANK COMPANY '+(index+2)}}));
+    }
     state.linkRecordsBySchedule = Object.fromEntries(['primary', ...state.additionalSchedules.map(schedule => schedule.id)].map((key, index) => [key, [{
       id: 'mortgage-' + key, docNames: [],
       values: { linkOption: 'linkDoc', linkDocNo: `${1234 + index}/2025`, linkDocDate: '2025-01-02', linkSro: 'Sample SRO', linkSroCode: '101', mortgageAmount: '100000', mortgageInterestAmount: '0' },
@@ -99,7 +108,7 @@ export async function renderSample(id: string, source: DeedTemplateSource, famil
     }
   }
   const variantId = variant?.[0] || (legacyReleaseSample ? 'co-owner-release' : mode === 'gpa' ? 'sale-deed-by-gpa-holder' : mode === 'agpa' ? 'sale-through-existing-agpa' : DEED_DEFINITIONS.sale.variants[0].id);
-  const compiled = compileDeed({ instrumentId, variantId, snapshotHash: 'synthetic-sample', values: mergeValues(state), schedules: scheduleMergesFor(state), rewrites: rewritesFor(state), unresolvedWarnings: [], templateFieldData: { records, values: customValues } }, source);
+  const compiled = compileDeed({ state, instrumentId, variantId, snapshotHash: 'synthetic-sample', values: mergeValues(state), schedules: scheduleMergesFor(state), rewrites: rewritesFor(state), unresolvedWarnings: [], templateFieldData: { records, values: customValues } }, source);
   const { result } = await renderArtifact(compiled, 'docx');
   if (result.unmapped.length) throw new Error(`Unmapped sample placeholders: ${result.unmapped.join(', ')}`);
   return new Uint8Array(await result.blob.arrayBuffer());
@@ -109,7 +118,7 @@ export function sampleState(id: string): AppState {
   id = id.replace(':', '-');
   const item = [...saleMatrixCases, ...sampleCases, ['entity', 'Company vendor', 'Vacant Plot', '']].find(item => item[0] === id);
   if (!item) throw new Error('Unknown sample.');
-  const form = { ...initialState.form, executionDate: '2026-10-13', executantName: 'SAMPLE VENDOR', executantRelativeName: 'SAMPLE PARENT', executantRelation: 'S/O', executantAge: '45', executantDob: '1981-01-02', executantAadhaar: '444455556666', executantOccupation: 'Business', executantHNo: '1-1', executantVillage: 'Sample Village', executantMandal: 'Sample Mandal', executantDistrict: 'Sample District', executantState: 'Telangana', executantPinCode: '500001', claimantName: 'SAMPLE PURCHASER', claimantRelativeName: 'SAMPLE PARENT', claimantRelation: 'S/O', claimantAge: '35', claimantOccupation: 'Business', claimantHNo: '2-2', claimantVillage: 'Sample Village', claimantMandal: 'Sample Mandal', claimantDistrict: 'Sample District', claimantState: 'Telangana', claimantPinCode: '500001', propState: 'Telangana', consid: '1500000', stampValue: '100', extentSqYards: '200', extentSqMeters: '167.22', surveyNo: '123', plotNo: '10', bearingHNo: '3-3', nearHNo: '3-4', locality: 'Sample Locality', village: 'Sample Village', mandal: 'Sample Mandal', district: 'Sample District', state: 'Telangana', pinCode: '500001', sro: 'Sample SRO', districtRegistrar: 'Sample Registrar', boundaryNorth: 'Road', boundarySouth: 'Plot 11', boundaryEast: 'Plot 12', boundaryWest: 'Road', flatStage: item[2] === 'Flat' ? item[3] : '', houseStage: item[2] === 'Residential' ? item[3] : '', flatAgeYears: '5', flatNo: '101', flatFloorNo: 'First', apartmentName: 'SAMPLE APARTMENTS', superBuiltUpAreaSqFt: '1000', udsSqYards: '30', parkingAreaSqFt: '75', stiltFloors: '1', upperFloors: '4', flatBoundaryNorth: 'Corridor', flatBoundarySouth: 'Flat 102', flatBoundaryEast: 'Open to sky', flatBoundaryWest: 'Open to sky', roofMaterial: 'R.C.C. Building', constructionDescription: 'Framed with pillars & beams', taxesPerAnnum: '1000', annualRentalValue: '12000', localAuthorityType: 'Municipality' };
+  const form = { ...initialState.form, executionDate: '2026-10-13', executantName: 'SAMPLE VENDOR', executantRelativeName: 'SAMPLE PARENT', executantRelation: 'S/O', executantAge: '45', executantDob: '1981-01-02', executantAadhaar: '444455556666', executantOccupation: 'Business', executantHNo: '1-1', executantVillage: 'Sample Village', executantMandal: 'Sample Mandal', executantDistrict: 'Sample District', executantState: 'Telangana', executantPinCode: '500001', claimantName: 'SAMPLE PURCHASER', claimantRelativeName: 'SAMPLE PARENT', claimantRelation: 'S/O', claimantAge: '35', claimantOccupation: 'Business', claimantHNo: '2-2', claimantVillage: 'Sample Village', claimantMandal: 'Sample Mandal', claimantDistrict: 'Sample District', claimantState: 'Telangana', claimantPinCode: '500001', propState: 'Telangana', consid: '1500000', stampValue: '100', extentSqYards: '200', extentSqMeters: '167.22', surveyNo: '123', plotNo: '10', bearingHNo: '3-3', nearHNo: '3-4', locality: 'Sample Locality', village: 'Sample Village', mandal: 'Sample Mandal', district: 'Sample District', state: 'Telangana', pinCode: '500001', sro: 'Sample SRO', districtRegistrar: 'Sample Registrar', boundaryNorth: 'Road', boundarySouth: 'Plot 11', boundaryEast: 'Plot 12', boundaryWest: 'Road', flatStage: item[2] === 'Flat' ? item[3] : '', houseStage: item[2] === 'Residential' ? item[3] || 'Finished' : '', flatAgeYears: '5', flatNo: '101', flatFloorNo: 'First', apartmentName: 'SAMPLE APARTMENTS', superBuiltUpAreaSqFt: '1000', udsSqYards: '30', parkingAreaSqFt: '75', stiltFloors: '1', upperFloors: '4', flatBoundaryNorth: 'Corridor', flatBoundarySouth: 'Flat 102', flatBoundaryEast: 'Open to sky', flatBoundaryWest: 'Open to sky', roofMaterial: 'R.C.C. Building', constructionDescription: 'Framed with pillars & beams', taxesPerAnnum: '1000', annualRentalValue: '12000', localAuthorityType: 'Municipality' };
   const state: AppState = { ...initialState, category: item[2], form, payments: [{ ...newPayment('cash'), amount: '1500000' }] };
   const structure = { totalFloors: '2', rows: [
     { ...newStructureDetail(), floorNo: 'Ground', structureType: 'Framed with walls only', stage: 'Finished', buildingAge: '10', builtUpAreaSqFt: '800' },
@@ -123,7 +132,7 @@ export function sampleState(id: string): AppState {
   if (id === 'multiple') {
     state.additionalExecutants = [{ id: 'seller-2', values: { ...form, executantName: 'SECOND SAMPLE VENDOR' }, docNames: [] }];
     state.additionalClaimants = [{ id: 'buyer-2', values: { ...form, claimantName: 'SECOND SAMPLE PURCHASER' }, docNames: [] }];
-    state.additionalSchedules = [{ id: 'property-2', category: 'Residential', unit: 'Sq. Yards', values: { ...form, bearingHNo: '5-5' }, docNames: [] }];
+    state.additionalSchedules = [{ id: 'property-2', category: 'Residential', unit: 'Sq. Yards', values: { ...form, bearingHNo: '5-5', houseStage:'Finished' }, docNames: [] }];
     state.structureDetailsBySchedule = { 'property-2': structure };
     state.vendorSharesBySchedule = { primary: { primary: '50', 'seller-2': '50' }, 'property-2': { primary: '50', 'seller-2': '50' } };
     state.vendeeSharesBySchedule = { primary: { primary: '50', 'buyer-2': '50' }, 'property-2': { primary: '50', 'buyer-2': '50' } };
@@ -133,3 +142,25 @@ export function sampleState(id: string): AppState {
 }
 
 export { compileDeed, renderArtifact } from './deed-compiler';
+
+export { compileStructuredTemplate, renderStructuredTemplate, separateStructuredReview } from './structured-template';
+export { structuredSavedFieldAliases } from './structured-template-aliases';
+export { structuredSavedFieldCatalog } from './structured-template-aliases';
+
+export { prepareSaleTemplatePilot, renderSaleTemplatePilot, SALE_PILOT_SOURCE_HASH, SALE_PILOT_VERSION } from './sale-template-pilot';
+
+export { prepareReleaseTemplatePilot, renderReleaseTemplatePilot, RELEASE_PILOT_SOURCE_HASH, RELEASE_PILOT_VERSION } from './release-template-pilot';
+
+export { prepareGiftTemplatePilot, renderGiftTemplatePilot, GIFT_PILOT_SOURCE_HASH, GIFT_PILOT_VERSION } from './gift-template-pilot';
+
+export { prepareMunicipalGiftTemplatePilot, renderMunicipalGiftTemplatePilot, MUNICIPAL_GIFT_PILOT_SOURCE_HASH, MUNICIPAL_GIFT_PILOT_VERSION } from './municipal-gift-template-pilot';
+
+export { prepareReconveyanceTemplatePilot, renderReconveyanceTemplatePilot, RECONVEYANCE_PILOT_SOURCE_HASHES, RECONVEYANCE_PILOT_VERSION } from './reconveyance-template-pilot';
+
+export { prepareAgreementSaleGpaTemplatePilot, renderAgreementSaleGpaTemplatePilot, AGREEMENT_SALE_GPA_PILOT_SOURCE_HASH, AGREEMENT_SALE_GPA_PILOT_VERSION } from './agreement-sale-gpa-template-pilot';
+
+export { prepareGeneralPoaTemplatePilot, renderGeneralPoaTemplatePilot, GENERAL_POA_PILOT_SOURCE_HASH, GENERAL_POA_PILOT_VERSION } from './general-poa-template-pilot';
+
+export { STRUCTURED_RELEASE_ID, STRUCTURED_RELEASE_VERSIONS, structuredReleaseKey, structuredReleaseKeyForVersion, prepareStructuredRelease, renderStructuredRelease } from './structured-template-release';
+
+export { DEED_DEFINITIONS } from './instruments';

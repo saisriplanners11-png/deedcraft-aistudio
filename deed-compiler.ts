@@ -8,8 +8,14 @@ import { readZip, removeSourceTypingStamp, writeZip } from './docx';
 import { sha256 } from './template-library-client';
 import { canonicalContract } from './template-fields';
 import { DEED_PRESERVATION_VERSION, preservationProfileFor } from './deed-preservation';
+import type { AppState } from './logic';
+import { renderStructuredRelease, structuredReleaseKeyForVersion } from './structured-template-release';
+import { mergeValues } from './merge';
+import { structuredDefaultVersion } from './structured-template-routing';
 
 export interface DraftSnapshot {
+  /** Complete scoped facts for the structured release; never stored in a manifest. */
+  state?: AppState;
   instrumentId: InstrumentId;
   variantId: string;
   snapshotHash: string;
@@ -52,7 +58,8 @@ export function compileDeed(snapshot: DraftSnapshot, templateSource: DeedTemplat
   if (!allowIncomplete && snapshot.instrumentId === 'sale' && snapshot.values['Sale Document Mode'] && snapshot.values['Sale Document Mode'] !== 'ordinary') {
     for (const tag of ['G.P.A.Doct.No.', 'G.P.A.Doct.Date', 'Authority SRO', 'Authority SRO Code']) if (!snapshot.values[tag]) throw new Error('Complete the sale authority details before generating the deed.');
   }
-  return { snapshot, templateSource, allowIncomplete, templateVersionId: templateSource.kind === 'library' ? templateSource.versionId : templateSource.kind === 'custom' ? `custom:${templateSource.hash}` : snapshot.instrumentId === 'reconveyance' ? reconveyanceTemplateVersion(snapshot.values['Mortgage Party Mode'] !== 'person-to-person') : gate.reference.templateVersionId, ruleVersion: definitionFor(snapshot.instrumentId).dutyRuleSetId };
+  const legacyVersion=snapshot.instrumentId === 'reconveyance' ? reconveyanceTemplateVersion(snapshot.values['Mortgage Party Mode'] !== 'person-to-person') : gate.reference.templateVersionId;
+  return { snapshot, templateSource, allowIncomplete, templateVersionId: templateSource.kind === 'library' ? templateSource.versionId : templateSource.kind === 'custom' ? `custom:${templateSource.hash}` : snapshot.state?structuredDefaultVersion(legacyVersion):legacyVersion, ruleVersion: definitionFor(snapshot.instrumentId).dutyRuleSetId };
 }
 
 export async function renderArtifact(
@@ -62,6 +69,20 @@ export async function renderArtifact(
 ): Promise<{ result: MergeResult; manifest: GenerationManifest }> {
   if (format !== 'docx') throw new Error('Only DOCX rendering is approved at this time.');
   if (!['release', 'reconveyance', 'sale', 'gift', 'agreement_of_sale', 'power_of_attorney'].includes(compiled.snapshot.instrumentId)) throw new Error('No approved renderer is registered for this instrument.');
+  const structuredVersion=templateSource.kind==='library'?templateSource.versionId:templateSource.kind==='built-in'?compiled.templateVersionId:undefined;
+  if(structuredVersion && structuredReleaseKeyForVersion(structuredVersion)){
+    const {TEMPLATE_VERSIONS}=await import('./legal-registry');
+    const registered=TEMPLATE_VERSIONS.find(version=>version.id===structuredVersion)!;
+    if(registered.instrumentId!==compiled.snapshot.instrumentId)throw Error('The selected structured template belongs to another deed.');
+    if(templateSource.kind==='library' && templateSource.hash!==registered.sha256)throw Error('The structured template pin failed its integrity check.');
+    const state=compiled.snapshot.state;
+    if(!state)throw Error('The structured template requires the complete scoped draft snapshot. Reload the draft and retry.');
+    if(JSON.stringify(mergeValues(state))!==JSON.stringify(compiled.snapshot.values))throw Error('The scoped draft and generation values disagree. Refresh the draft before generating.');
+    if(templateSource.kind!=='built-in' && templateSource.fieldContract?.fields.length)throw Error('This immutable structured release does not accept a changed field contract. Use an explicitly configured custom template.');
+    const output=await renderStructuredRelease(state,structuredVersion,templateSource.kind==='library'?templateSource.bytes:undefined);
+    const templateHash=registered.sha256;
+    return {result:output.result,manifest:{preservationVersion:DEED_PRESERVATION_VERSION,instrumentId:compiled.snapshot.instrumentId,definitionVersion:definitionFor(compiled.snapshot.instrumentId).version,templateVersionId:structuredVersion,templateHash,ruleVersion:compiled.ruleVersion,inputSnapshotHash:compiled.snapshot.snapshotHash,unresolvedWarnings:compiled.snapshot.unresolvedWarnings}};
+  }
   const first = compiled.snapshot.schedules[0];
   if (!first) throw new Error('At least one property schedule is required by the Sale template.');
   const binding = bindTemplateFields(templateSource.kind === 'built-in' ? undefined : templateSource.fieldContract, compiled.snapshot.templateFieldData || { records: [], values: {} }, compiled.snapshot.values, compiled.snapshot.schedules, compiled.snapshot.rewrites || []);

@@ -137,7 +137,7 @@ const party = (side: 'executant' | 'claimant'): Field[] => {
     { id: k('Dob'), label: 'Date of birth', ph: `${P} Dob`, type: 'date' },
     ...(side === 'claimant' ? [{ id: k('GuardianIds'), label: 'Linked guardians', hidden: true }] : []),
     { id: k('GuardianRelationship'), label: 'Guardian relationship to minor', type: 'select', options: ['Father', 'Mother', 'Grandfather', 'Grandmother', 'Brother', 'Sister', 'Court-appointed Guardian', 'Other'], allowCustom: true },
-    ...['Name', 'Relation', 'RelativeName', 'Dob', ...(side === 'claimant' ? ['Occupation'] : []), 'Aadhaar', ...(side === 'claimant' ? ['Pan'] : []), 'Mobile', 'HNo', 'Locality', 'Village', 'Mandal', 'District', 'State', 'PinCode'].map(suffix => ({ id: k('Guardian' + suffix), label: 'Guardian ' + (({ Name: 'full name', RelativeName: 'father’s / relative’s name', Dob: 'date of birth', Aadhaar: 'Aadhaar number', HNo: 'house no.', PinCode: 'PIN code' } as Record<string, string>)[suffix] || suffix), ...(suffix === 'Dob' ? { type: 'date' as const } : {}) })),
+    ...['Name', 'Relation', 'RelativeName', 'Dob', 'Occupation', 'Aadhaar', 'Pan', 'Mobile', 'HNo', 'Locality', 'Village', 'Mandal', 'District', 'State', 'PinCode'].map(suffix => ({ id: k('Guardian' + suffix), label: 'Guardian ' + (({ Name: 'full name', RelativeName: 'father’s / relative’s name', Dob: 'date of birth', Aadhaar: 'Aadhaar number', HNo: 'house no.', PinCode: 'PIN code' } as Record<string, string>)[suffix] || suffix), ...(suffix === 'Dob' ? { type: 'date' as const } : {}) })),
     { id: k('WardName'), label: 'Represented minor’s full name' },
     { id: k('WardDob'), label: 'Represented minor’s date of birth', type: 'date' },
     ...(side === 'claimant' ? [
@@ -402,6 +402,7 @@ export const GROUPS: Group[] = [
       { id: 'developmentDocNo', label: 'Development agreement-cum-GPA document number', ph: 'Document No.', only: ['Flat'] },
       { id: 'developmentDocDate', label: 'Development agreement-cum-GPA date', ph: 'Document Date', type: 'date', only: ['Flat'] },
       { id: 'supplementalDocNo', label: 'Supplemental agreement document number', ph: 'Supplemental Agreement No.', only: ['Flat'] },
+      { id: 'supplementalDocDate', label: 'Supplemental agreement date', ph: 'Supplemental Agreement Date', type: 'date', only: ['Flat'] },
     ],
   },
   {

@@ -30,10 +30,10 @@ it('refreshes stale rule metadata for every instrument without changing custom s
 
 it('moves previous authority defaults to the new immutable sources without changing entered facts', () => {
   for (const [instrumentId, variantId, previous, current] of [
-    ['power_of_attorney', 'general-power-of-attorney', 'general-poa-v2', 'general-poa-v4'],
-    ['power_of_attorney', 'general-power-of-attorney-family', 'general-poa-v2', 'general-poa-v4'],
-    ['agreement_of_sale', 'with-possession', 'agreement-sale-gpa-v3', 'agreement-sale-gpa-v5'],
-    ['agreement_of_sale', 'without-possession', 'agreement-sale-gpa-v3', 'agreement-sale-gpa-v5'],
+    ['power_of_attorney', 'general-power-of-attorney', 'general-poa-v2', 'general-poa-v5'],
+    ['power_of_attorney', 'general-power-of-attorney-family', 'general-poa-v2', 'general-poa-v5'],
+    ['agreement_of_sale', 'with-possession', 'agreement-sale-gpa-v3', 'agreement-sale-gpa-v6'],
+    ['agreement_of_sale', 'without-possession', 'agreement-sale-gpa-v3', 'agreement-sale-gpa-v6'],
   ]) {
     const deed = saved({ draft: { ...newDraft(), instrumentId, variantId, manual: { 'claimant|primary|claimantGender': 'Female', 'claimant|primary|poaRelationship': 'daughter', 'property|primary|surveyNo': 'KEPT-42' } }, libraryTemplate: bundledTemplatePin(previous), generationManifest: { templateVersionId: previous }, sourceFiles: { primary: [] } });
     const updated = updateSavedDeedTemplate(deed, {});
@@ -90,19 +90,19 @@ describe('Automatic default template updates', () => {
     const custom = saved({ templateMode: 'custom' });
     expect(updateSavedDeedTemplate(custom, { sale })).toBe(custom);
     const old = saved({ libraryTemplate: bundledTemplatePin('sale-deed-v10') });
-    expect(updateSavedDeedTemplate(old, {}).libraryTemplate?.versionId).toBe('sale-deed-v12');
+    expect(updateSavedDeedTemplate(old, {}).libraryTemplate?.versionId).toBe('sale-deed-v13');
     const person = saved({ draft: { ...newDraft(), instrumentId: 'reconveyance', variantId: 'mortgage-deed-person-to-person-and-bank-to-person' } });
-    expect(updateSavedDeedTemplate(person, { reconveyance: { ...sale, versionId: 'bank-new' } }).libraryTemplate?.versionId).toBe('reconveyance-deed-v1');
+    expect(updateSavedDeedTemplate(person, { reconveyance: { ...sale, versionId: 'bank-new' } }).libraryTemplate?.versionId).toBe('reconveyance-person-v2');
   });
 });
 
 it('keeps municipal and regular Gift defaults separate across refresh and reload', () => {
   const municipal = saved({ draft: { ...newDraft(), instrumentId: 'gift', variantId: 'municipal-gift' }, libraryTemplate: bundledTemplatePin('gift-deed-v5') });
   const updated = updateSavedDeedTemplate(municipal, { gift: bundledTemplatePin('gift-deed-v5') });
-  expect(updated.libraryTemplate?.versionId).toBe('gift-municipal-v4');
+  expect(updated.libraryTemplate?.versionId).toBe('gift-municipal-v5');
   expect(savedTemplateStatus(updated).label).toContain('Municipal Gift');
   const regular = { ...updated, draft: { ...updated.draft, variantId: 'family-gift' } };
-  expect(updateSavedDeedTemplate(regular, {}).libraryTemplate?.versionId).toBe('gift-deed-v7');
+  expect(updateSavedDeedTemplate(regular, {}).libraryTemplate?.versionId).toBe('gift-deed-v8');
 });
 
 
@@ -110,7 +110,7 @@ it('refreshes Agreement of Sale Cum GPA defaults while preserving both variants 
   for (const variantId of ['with-possession', 'without-possession']) {
     const deed = saved({ deedType: 'Agreement of Sale', libraryTemplate: bundledTemplatePin('agreement-sale-gpa-v1'), draft: { ...newDraft(), instrumentId: 'agreement_of_sale', variantId, manual: { 'executant|primary|executantName': 'KEPT NAME' } }, generationManifest: { templateVersionId: 'old' } });
     const updated = updateSavedDeedTemplate(deed, {});
-    expect(updated.libraryTemplate?.versionId).toBe('agreement-sale-gpa-v5');
+    expect(updated.libraryTemplate?.versionId).toBe('agreement-sale-gpa-v6');
     expect(updated.deedType).toBe('Agreement of Sale Cum GPA');
     expect(updated.draft).toBe(deed.draft);
     expect(updated.generationManifest).toBeNull();
@@ -125,7 +125,7 @@ it('refreshes Agreement of Sale Cum GPA defaults while preserving both variants 
 });
 
 it('refreshes previous Gift defaults without changing saved party, property or relationship records', () => {
-  for (const [variantId, previous, current] of [['family-gift', 'gift-deed-v5', 'gift-deed-v7'], ['municipal-gift', 'gift-municipal-v2', 'gift-municipal-v4']]) {
+  for (const [variantId, previous, current] of [['family-gift', 'gift-deed-v5', 'gift-deed-v8'], ['municipal-gift', 'gift-municipal-v2', 'gift-municipal-v5']]) {
     const deed = saved({ draft: { ...newDraft(), instrumentId: 'gift', variantId, manual: { 'executant|primary|executantPan': 'ABCDE1234F', 'property|primary|surveyNo': 'SAVED-42', 'transaction|primary|giftRelationship': 'daughter' } }, libraryTemplate: bundledTemplatePin(previous), generationManifest: { templateVersionId: previous } });
     const updated = updateSavedDeedTemplate(deed, {});
     expect(updated.libraryTemplate?.versionId).toBe(current);

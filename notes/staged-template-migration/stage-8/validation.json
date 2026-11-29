@@ -1,0 +1,452 @@
+{
+  "candidateVersion": "general-poa-structured-pilot-1",
+  "outputDirectory": "tmp/general-poa-template-pilot/run-1795910599088",
+  "defaultsActivated": false,
+  "sourceAudit": {
+    "sourceHash": "02ef7a8e78027fbca3b41e5da494953709eaf20dae8f126c75771cd73e7306bc",
+    "adaptedHash": "ed324367c2295bef4bb80a8473b8719da0a4f594fb1fdb9b921abc4b31cd5464",
+    "retainedBindings": [
+      " Annual Rental Value",
+      " CLAIMANT RELATION NAME",
+      " Claimant Adhar Number",
+      " Claimant Pin Code",
+      " Claimant Village",
+      " Market Value Per Sq.Yard",
+      " Plinth Area",
+      " Stage ",
+      " Taxes Per Annum",
+      " UDS ",
+      "Age of Flat",
+      "Age of House",
+      "Apartment Complex Name",
+      "Applicable Entity Registration Particulars",
+      "Applicable Executant / Principal Definition",
+      "Applicable Executant / Principal or Attorney Holder Definition",
+      "Application Date",
+      "Bearing H.No.",
+      "Board Resolution",
+      "Built-up Area",
+      "CLAIMANT NAME",
+      "COMPANY",
+      "Car Parking Area",
+      "Claimant Address",
+      "Claimant Age",
+      "Claimant Cell.No.",
+      "Claimant District",
+      "Claimant Dob",
+      "Claimant H.No.",
+      "Claimant Locality",
+      "Claimant Mandal",
+      "Claimant Occupation",
+      "Claimant PAN",
+      "Claimant State",
+      "Company CIN",
+      "Company DIN",
+      "Court Name",
+      "Court Order Date",
+      "Court Order Number",
+      "Date",
+      "Designation",
+      "District",
+      "District Registrar",
+      "ENTITY REGISTRATION ALTERNATIVES — INCLUDE ONLY THE APPLICABLE ENTERED PARTICULARS",
+      "EXECUTANT NAME",
+      "EXECUTANT RELATION NAME",
+      "East Boundary",
+      "East Boundary of Apartment",
+      "East Boundary of Flat",
+      "Entity Address",
+      "Entity Authorization",
+      "Entity Branch Office",
+      "Entity Communication Address",
+      "Entity Incorporation Date",
+      "Entity Name",
+      "Entity Nature",
+      "Entity PAN",
+      "Executant Address",
+      "Executant Adhar Number",
+      "Executant Age",
+      "Executant Cell.No.",
+      "Executant District",
+      "Executant Dob",
+      "Executant H.No.",
+      "Executant Locality",
+      "Executant Mandal",
+      "Executant Occupation",
+      "Executant PAN",
+      "Executant Pin Code",
+      "Executant State",
+      "Executant Village",
+      "Extent in Sq.Meters",
+      "Extent in Sq.yards",
+      "FIRM / LLP",
+      "FOR SALE OF IMMOVABLE PROPERTY/IN FAVOUR OF FAMILY MEMBER",
+      "Firm Authority",
+      "Firm CIN",
+      "Firm DIN",
+      "Firm GSTIN",
+      "Firm Registrar Office",
+      "Firm Registration Number",
+      "First Floor Area",
+      "Flat No.",
+      "Floor No.",
+      "Friend/Relationship",
+      "Ground Floor Area",
+      "Guardian Aadhaar",
+      "Guardian Age",
+      "Guardian DOB",
+      "Guardian District",
+      "Guardian H.No.",
+      "Guardian Locality",
+      "Guardian Mandal",
+      "Guardian Mobile",
+      "Guardian Name",
+      "Guardian Occupation",
+      "Guardian PAN",
+      "Guardian Pin Code",
+      "Guardian Relation",
+      "Guardian Relationship",
+      "Guardian Relative Name",
+      "Guardian State",
+      "Guardian Village",
+      "House Permission No.",
+      "House Tax Receipt",
+      "IF DEMOLISHED HOUSE",
+      "IF FINISHED FLAT",
+      "IF FINISHED HOUSE",
+      "IF OPEN PLACE",
+      "IF OPEN PLOT",
+      "IF PART OPEN PLACE",
+      "IF SEMI FINISHED FLAT",
+      "IF SEMI FINISHED HOUSE",
+      "LRS Application No.",
+      "LRS Proceeding No.",
+      "Layout File No.",
+      "Link Doc Type",
+      "Link Doct.Date",
+      "Link Doct.No.",
+      "Locality",
+      "MINOR EXECUTANT / PRINCIPAL — GUARDIAN AND COURT PERMISSION",
+      "Mandal",
+      "Market of Value Rs./-",
+      "Meters No/s",
+      "Minor Age",
+      "Minor DOB",
+      "Minor Name",
+      "Minor Relation",
+      "Minor Relative Name",
+      "Municipal House Nos.",
+      "Municipality/Gram Panchayat Name",
+      "Nala Order Date",
+      "Nala Order No.",
+      "Nature Of House",
+      "Nature of House",
+      "Near / Adjacent",
+      "Near H.No.",
+      "North Boundary",
+      "North Boundary of Apartment",
+      "North Boundary of Flat",
+      "ORGANISATION — COMPANY, FIRM / LLP, SOCIETY / ASSOCIATION / TRUST, OTHERS / HUF",
+      "OTHERS / HUF",
+      "Other Authority",
+      "Other Registration Number",
+      "P.T.I.No.",
+      "Partnership Deed Date",
+      "Partnership Deed Number",
+      "Pass Book Khata No.",
+      "Pattadar Pass Book No.",
+      "Permission Date",
+      "Pin Code",
+      "Plinth Area",
+      "Plot No.",
+      "Plot Nos.",
+      "Proceeding Date",
+      "REPEAT REPRESENTATIVES / MEMBERS",
+      "Rectification Deed Date",
+      "Rectification Deed No.",
+      "Rectification Deed SRO",
+      "Rectification Deed SRO Code",
+      "Rectification Deed Type",
+      "Registered Act",
+      "Representative Aadhaar",
+      "Representative Age",
+      "Representative DOB",
+      "Representative District",
+      "Representative H.No.",
+      "Representative Locality",
+      "Representative Mandal",
+      "Representative Mobile",
+      "Representative Name",
+      "Representative PAN",
+      "Representative Pin Code",
+      "Representative Relation",
+      "Representative Relative Name",
+      "Representative State",
+      "Representative Village",
+      "SOCIETY / ASSOCIATION / TRUST",
+      "Society Registrar Office",
+      "Society Registration Date",
+      "Society Registration Number",
+      "Society Resolution Number",
+      "South Boundary",
+      "South Boundary of Apartment",
+      "South Boundary of Flat",
+      "Stage",
+      "Stage ",
+      "Stamp of Rs/-",
+      "State",
+      "Sub Registrar",
+      "Sub Registrar Code",
+      "Sub-Registrar",
+      "Supplemental Deed Date",
+      "Supplemental Deed No.",
+      "Supplemental Deed SRO",
+      "Supplemental Deed SRO Code",
+      "Supplemental Deed Type",
+      "Survey No.",
+      "TYPED BY NAME",
+      "Tap Connection No.",
+      "Tax Paid Date",
+      "Total Land Extent",
+      "Type of structure",
+      "Typed By Mobile",
+      "Typed By Place",
+      "UDS",
+      "UDS ",
+      "V.L.T.No.",
+      "Village",
+      "West Boundary",
+      "West Boundary of Apartment",
+      "West Boundary of Flat"
+    ],
+    "removedRegions": [
+      "review appendix",
+      "capacity catalogue",
+      "standalone floor/wall instructions (property executor owns repetition)",
+      "property review labels",
+      "plan and typing catalogue"
+    ]
+  },
+  "cases": [
+    {
+      "id": "plot-General-Power-of-Attorney",
+      "passed": true,
+      "sha256": "aec5dfd95456bff1f7591a9f0e0dccc8901bd8b2aa1cd282d58bc84b8ef418d8"
+    },
+    {
+      "id": "plot-General-Power-of-Attorney-Family",
+      "passed": true,
+      "sha256": "6f4a208e1aea3242b759300d13996f6e2bf2a7d29533085dbd9df213c2ca8cfe"
+    },
+    {
+      "id": "open-General-Power-of-Attorney",
+      "passed": true,
+      "sha256": "440c5aaf8a4614e203f3716532ede568c4260e0e0da517182063c662455c975e"
+    },
+    {
+      "id": "open-General-Power-of-Attorney-Family",
+      "passed": true,
+      "sha256": "2bb93cdac95ed6dbc5ecf474a24bfb9dacd05bc0ce6a7da7cf45bef34de58669"
+    },
+    {
+      "id": "dismantled-General-Power-of-Attorney",
+      "passed": true,
+      "sha256": "436aa742c9d173627d81808c54e4957b0c7d4f374dca1e5834800a93a5f20a1a"
+    },
+    {
+      "id": "dismantled-General-Power-of-Attorney-Family",
+      "passed": true,
+      "sha256": "976517db6b23542cfb037552f071a4ef46d6a2dd057bed6e0f18a8ec3d9b4baa"
+    },
+    {
+      "id": "part-General-Power-of-Attorney",
+      "passed": true,
+      "sha256": "5f0bf4c9d0d8c8bcba183a2b0b5d30c56058d820c2c0adee81d024fe0bb2ab2c"
+    },
+    {
+      "id": "part-General-Power-of-Attorney-Family",
+      "passed": true,
+      "sha256": "5974707c5f048359a4a3efc18beaed20345c465495ba4965c4631e1ca8b0c7b0"
+    },
+    {
+      "id": "house-finished-General-Power-of-Attorney",
+      "passed": true,
+      "sha256": "b7ecc59208b5ac309160e04fb383c55463c7d635a72b76c629a73f208e030389"
+    },
+    {
+      "id": "house-finished-General-Power-of-Attorney-Family",
+      "passed": true,
+      "sha256": "8ae84f39c632b97593a1a5f92b2c6dbdb9d27f002b74f7a740e78252a4125d8a"
+    },
+    {
+      "id": "house-semi-General-Power-of-Attorney",
+      "passed": true,
+      "sha256": "4ba00abd64186a1f82e45ecb95a0e5fefda03183fdadb4df577382f84023c605"
+    },
+    {
+      "id": "house-semi-General-Power-of-Attorney-Family",
+      "passed": true,
+      "sha256": "d948bbe874dbdb6e7ec063ff8d1e395fc15c27ac289518e1f35b43313e7d2da0"
+    },
+    {
+      "id": "flat-finished-General-Power-of-Attorney",
+      "passed": true,
+      "sha256": "64e2ae62fa2190c43835cd10675416292df8c1ab790866e1a28506e56d35434f"
+    },
+    {
+      "id": "flat-finished-General-Power-of-Attorney-Family",
+      "passed": true,
+      "sha256": "65286ab0f412088c1c067da0553082b4290355bf4af3e0a1140aad3edf2dcfe9"
+    },
+    {
+      "id": "flat-semi-General-Power-of-Attorney",
+      "passed": true,
+      "sha256": "021ea54170450d9d2b41b465ae19e9562c444521870a0e75d44c27f3c38075c3"
+    },
+    {
+      "id": "flat-semi-General-Power-of-Attorney-Family",
+      "passed": true,
+      "sha256": "9b536fedb2acdeba5349938c61c3548acdf77f5954757f67a46f80c16da791d6"
+    },
+    {
+      "id": "omit-saved-payment-rtgs",
+      "passed": true,
+      "sha256": "aec5dfd95456bff1f7591a9f0e0dccc8901bd8b2aa1cd282d58bc84b8ef418d8"
+    },
+    {
+      "id": "omit-saved-payment-cheque",
+      "passed": true,
+      "sha256": "aec5dfd95456bff1f7591a9f0e0dccc8901bd8b2aa1cd282d58bc84b8ef418d8"
+    },
+    {
+      "id": "omit-saved-payment-dd",
+      "passed": true,
+      "sha256": "aec5dfd95456bff1f7591a9f0e0dccc8901bd8b2aa1cd282d58bc84b8ef418d8"
+    },
+    {
+      "id": "omit-saved-payment-upi",
+      "passed": true,
+      "sha256": "aec5dfd95456bff1f7591a9f0e0dccc8901bd8b2aa1cd282d58bc84b8ef418d8"
+    },
+    {
+      "id": "omit-saved-payment-cash",
+      "passed": true,
+      "sha256": "aec5dfd95456bff1f7591a9f0e0dccc8901bd8b2aa1cd282d58bc84b8ef418d8"
+    },
+    {
+      "id": "omit-saved-payment-housing-loan",
+      "passed": true,
+      "sha256": "aec5dfd95456bff1f7591a9f0e0dccc8901bd8b2aa1cd282d58bc84b8ef418d8"
+    },
+    {
+      "id": "omit-saved-payment-through-bank",
+      "passed": true,
+      "sha256": "aec5dfd95456bff1f7591a9f0e0dccc8901bd8b2aa1cd282d58bc84b8ef418d8"
+    },
+    {
+      "id": "stamp-100-1",
+      "passed": true,
+      "sha256": "a90f3d0bb7dfcf57d19614d43893b7cc6777010f65f614aa15a5390e36f19127"
+    },
+    {
+      "id": "stamp-100-3",
+      "passed": true,
+      "sha256": "d6a0087607a57ec1044db96623f7afd7c55bdae906ba34af73ac0d735d16d2c2"
+    },
+    {
+      "id": "stamp-50-2",
+      "passed": true,
+      "sha256": "c91f0b68f5243c9829433b8f6cb4720800c18045e3e33e2b7e0e1ad883220ff9"
+    },
+    {
+      "id": "stamp-None-3",
+      "passed": true,
+      "sha256": "bdd53cfe9fda655ded6a547c19ff918f892fab02a87fd56ed2f4fc8c0a498b6c"
+    },
+    {
+      "id": "typing",
+      "passed": true,
+      "sha256": "eff1de11f211316aa52608cdbb36f795e7206718f2e66f9121a61198015b0251"
+    },
+    {
+      "id": "many-parties",
+      "passed": true,
+      "sha256": "f3383c760228338dea75a618b1b9eb8bba77d123aeb141a82b76b6528f980b3c"
+    },
+    {
+      "id": "casing-contacts-boundary",
+      "passed": true,
+      "sha256": "1f4e17de9c02e137c177c45777c492231908eb2432397b63c006b63f56f99030"
+    },
+    {
+      "id": "mixed-roofs",
+      "passed": true,
+      "sha256": "6d7bc7f5bb166ae0c111af3246abb6dd2a2eac5c3aa2dd8df226d62b48e40720"
+    },
+    {
+      "id": "multiple-records",
+      "passed": true,
+      "sha256": "32f3787d8b5cb33b06d2faa6814483b9496ae8de50c00236ddf0dfeb48967a6d"
+    },
+    {
+      "id": "entity",
+      "passed": true,
+      "sha256": "ba87b791880fcb4078756f8093bf8cb74b18d7ebfea9565d0536a47e3c544f00"
+    },
+    {
+      "id": "entity-representative-stamps",
+      "passed": true,
+      "sha256": "23b368f6dfe07aa937c778cf0a34e650865e3e80ead10804f19cd86c05548cdd"
+    },
+    {
+      "id": "guardian",
+      "passed": true,
+      "sha256": "d9c92951eca93423fdfe048ebda5350e6c97d67eba11505a2e05e333ea08b07f"
+    },
+    {
+      "id": "sparse",
+      "passed": true,
+      "sha256": "454e44e5422bff7ba5c9a526194eb8cd869271b9a0baaf3332a6455069d046e1"
+    },
+    {
+      "id": "month-date-optional-share",
+      "passed": true,
+      "sha256": "943ed87cfba186c9a25397e66dafbfa190a4b3083ebece5f8ef5474d70dad02f"
+    },
+    {
+      "id": "mixed-family-relationships",
+      "passed": true,
+      "sha256": "40affe969da789e1313faeb4387bbb4e425580be8007ff5280bb9dab0d3fa10a"
+    },
+    {
+      "id": "general-ignores-saved-family-relationship",
+      "passed": true,
+      "sha256": "b2c18d07c4c217460ea9a76425064ba0cd90d97bd53377c5a9d933e52c885b6e"
+    },
+    {
+      "id": "company-attorney",
+      "passed": true,
+      "sha256": "e4ec4ed1ef9feb4193f1f1529bc2bf7e573561cfed930e6327f85f1bb2dce89c"
+    },
+    {
+      "id": "multiple-company-principals",
+      "passed": true,
+      "sha256": "66798ac14bbab98bf83367ffc15a682e41487040943d2475eccb2168602aa199"
+    }
+  ],
+  "negativeChecks": [
+    "tampered-source",
+    "wrong-instrument",
+    "invalid-variant",
+    "duplicate-id",
+    "principal-relation",
+    "unsupported-active-field",
+    "invalid-typing-mobile",
+    "unbound-agreements-flat-finished",
+    "unbound-agreements-flat-semi",
+    "missing-custom-family-relationship",
+    "missing-additional-family-relationship",
+    "missing-primary-family-relationship",
+    "reserved-identity-marker"
+  ]
+}

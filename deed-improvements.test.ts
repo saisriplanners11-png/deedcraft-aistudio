@@ -147,6 +147,21 @@ describe('requested deed improvements', () => {
     expect(pages[5]).toContain('Clause 36.');
     expect(result.match(/Clause \d+/g)).toEqual(clauses.match(/Clause \d+/g));
   });
+  it.each(['1', '3'])('flows text below the stamp area for %s selected opening sheets despite source breaks', count => {
+    const section = '<w:sectPr><w:pgSz w:w="11920" w:h="16840"/><w:pgMar w:top="1080" w:bottom="1080"/></w:sectPr>';
+    const opening = `<w:p><w:pPr>${section}</w:pPr><w:r><w:t>Opening identity</w:t></w:r></w:p>`;
+    const clauses = Array.from({ length: 45 }, (_, i) => `<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t>Recital ${i}. ${'Continuous deed wording. '.repeat(8)}</w:t></w:r></w:p>`).join('');
+    const output = ensureStampPaperSpace(`<w:document><w:body>${opening}${clauses}${section}</w:body></w:document>`, '100', count);
+    const sheets = output.split(/<w:sectPr\b[^>]*>[\s\S]*?<\/w:sectPr>/g);
+    expect(output.match(/w:top="8352"/g)).toHaveLength(Number(count));
+    expect(sheets[0]).toContain('Opening identity');
+    for (const sheet of sheets.slice(0, Number(count))) {
+      expect(sheet).toContain('Recital');
+      expect(sheet).not.toContain('<w:pageBreakBefore');
+    }
+    expect(output.match(/Recital \d+/g)).toEqual(clauses.match(/Recital \d+/g));
+    expect(sheets[Number(count)]).toContain('Recital 44.');
+  });
   it('ignores inactive minor identity fields on organisations and municipal donees', () => {
     const company = { ...initialState, form: { ...initialState.form, executantPartyType: 'Company', executantDob: '2015-01-02' } };
     expect(mergeValues(company)['Minor Representation Complete']).toBe('true');

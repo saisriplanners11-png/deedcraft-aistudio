@@ -1,0 +1,26 @@
+{
+  "stage": 9,
+  "status": "local implementation verified; clean committed-checkout build and production rollout pending",
+  "candidateCases": 122,
+  "rejectionChecks": 18,
+  "unitTests": 422,
+  "unitTestFiles": 35,
+  "typecheck": "passed",
+  "productionBundle": "passed",
+  "fullGenerationRegressions": "passed",
+  "activatedUnitSuite": "passed",
+  "activationEnabled": true,
+  "publishedToProduction": false,
+  "sourceAndCategory1Preserved": true,
+  "savedFactsChanged": false,
+  "fullyDeclarative": false,
+  "compatibility": "Dedicated application executors retain validation, calculations and record isolation; template records own conditional extra labels",
+  "remaining": [
+    "Clean committed-checkout production build",
+    "Git push and production verification"
+  ],
+  "apiCurrentSamples": 125,
+  "rendererProtocol": "passed",
+  "currentRuleSampleEndpoints": 8,
+  "staleRendererBlocked": true
+}
