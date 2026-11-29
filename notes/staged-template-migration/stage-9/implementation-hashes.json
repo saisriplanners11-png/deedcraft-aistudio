@@ -223,8 +223,8 @@
       "previousHashes": [
         "49e1c4a41a1337aed45a10dd6fae7d572640b8977acbc5538c3bd113b932efdb"
       ],
-      "sha256": "8ebcfe63cb6d9d02241f77e1cd2352367e83fc0507f0cb5cc2a978da4de847d7",
-      "canonicalSha256": "018fe8ce7c033888b2afa240082fac0a1d6b515ddf22574a803d6bca4d8ff6f2",
+      "sha256": "d63a970f0a0e24933e9b2215a7f08b227c99ece8bcd31414f78fe1765503c5c9",
+      "canonicalSha256": "7c73441d02b9cade12bb8f468a30a84c299bd604e1f927accf16a1b747e4706e",
       "implementationChanged": true
     },
     "minor-parties.ts": {

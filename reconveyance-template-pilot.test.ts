@@ -32,4 +32,3 @@ it('pins person-to-person source bytes and preserves package parts outside the g
  for(const part of original.filter(p=>p.name!=='word/document.xml'))expect(adapted.find(p=>p.name===part.name)?.data).toEqual(part.data);
  const changed=bytes.slice();changed[changed.length-1]^=1;await expect(prepareReconveyanceTemplatePilot(changed)).rejects.toThrow(/hash mismatch/);
 },30000);
-

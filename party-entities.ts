@@ -66,7 +66,7 @@ export function entityRecital(values: Record<string, string>, side: PartySide, p
   add('acting under authorization ', company ? v('CompanyBoardResolution') : firm ? v('FirmAuthority') : society ? v('SocietyResolutionNo') : v('OtherAuthority'));
   parts.push(...entityExtensionClauses(values, side));
   const reps = people.representatives.map(representativeRecital);
-  if (type !== 'Bank' || reps.length) parts.push('represented by\n' + (reps.join('\n') || '____'));
+  if (reps.length) parts.push('represented by\n' + reps.join('\n'));
   return parts.join(', ');
 }
 
