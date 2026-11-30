@@ -289,6 +289,29 @@ export function parseDimensionToNumber(
 }
 
 /**
+ * Checks whether the user explicitly entered 0 (e.g. "0", "0'", "0'-0\"", "0m", 0)
+ * as opposed to leaving the field blank/empty.
+ */
+export function isExplicitZeroDimension(val?: DimensionValue | string | number): boolean {
+  if (val === undefined || val === null) return false;
+  if (typeof val === 'number') return val === 0;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed) return false;
+    if (/^0+(?:\.0+)?(?:\s*(?:['’′`"]|ft|feet|m|mtrs?|meters?|metres?))?(?:\s*[-‐‑–—]\s*0+(?:\.0+)?(?:["”″“]|''|in(?:ch(?:es)?)?)?)?$/i.test(trimmed)) {
+      return true;
+    }
+    if (/^\d/.test(trimmed)) {
+      return parseDimension(trimmed).normalized === 0;
+    }
+    return false;
+  }
+  const raw = val.raw?.trim() || '';
+  if (!raw) return false;
+  return parseDimension(raw, val.unit).normalized === 0;
+}
+
+/**
  * Format a dimension value nicely for display.
  * If raw or display exists with fraction, preserves clean fraction representation.
  */
@@ -525,7 +548,7 @@ export function getRoadLabelForSide(
   // If the user has entered boundary text for this side:
   if (cleanBoundary) {
     const isRoadKeywordPresent = /\b(road|rasta|street|lane|way|passage|galli|sandhu|bypass|highway)\b/i.test(cleanBoundary);
-    
+
     // 1. If user explicitly wrote the road description
     if (isRoadKeywordPresent) {
       if (isMeters) {
@@ -635,21 +658,21 @@ export function generateLegalDescription(doc: PlanDocument): {
   const isPartOpenPlace = p.propertyType === 'Part Open Place';
   const isDemolishedHouse = p.propertyType === 'Demolished House';
   const isHouseLike = isHouse || isPartOpenPlace || isDemolishedHouse;
-  const isPlot = 
-    p.propertyType === 'Plot' || 
-    p.propertyType === 'Open Plot' || 
+  const isPlot =
+    p.propertyType === 'Plot' ||
+    p.propertyType === 'Open Plot' ||
     p.propertyType === 'Open Place';
-  const propType = (p.propertyType === 'Other' && p.customPropertyType 
-    ? p.customPropertyType 
+  const propType = (p.propertyType === 'Other' && p.customPropertyType
+    ? p.customPropertyType
     : p.propertyType).toUpperCase();
 
   const areaYardsNum = typeof p.areaSqYards === 'number' ? p.areaSqYards : parseFloat(String(p.areaSqYards || ''));
   const areaMtrsNum = typeof p.areaSqMtrs === 'number' ? p.areaSqMtrs : parseFloat(String(p.areaSqMtrs || ''));
-  const areaYardsFormatted = !isNaN(areaYardsNum) && areaYardsNum > 0 
-    ? areaYardsNum.toFixed(2) 
+  const areaYardsFormatted = !isNaN(areaYardsNum) && areaYardsNum > 0
+    ? areaYardsNum.toFixed(2)
     : (p.areaSqYards !== '' && p.areaSqYards !== undefined ? String(p.areaSqYards).trim() : '');
-  const areaMtrsFormatted = !isNaN(areaMtrsNum) && areaMtrsNum > 0 
-    ? areaMtrsNum.toFixed(2) 
+  const areaMtrsFormatted = !isNaN(areaMtrsNum) && areaMtrsNum > 0
+    ? areaMtrsNum.toFixed(2)
     : (p.areaSqMtrs !== '' && p.areaSqMtrs !== undefined ? String(p.areaSqMtrs).trim() : '');
 
   const surveyNo = (p.surveyNo || '').trim();
@@ -1007,13 +1030,328 @@ export function generateLegalDescription(doc: PlanDocument): {
     propertyDescription = `THE ${propType},${houseDesc} ${areaClause}${surveyClause}${sitClause}`.trim().toUpperCase();
   }
 
-  // Format party details: NAME RELATION RELATIVE, AGED XX YEARS, OCCU: XX, R/O ADDRESS
+// Helper to strip any Telugu characters or parenthetical Telugu annotations from text
+const stripTeluguText = (text?: string): string => {
+  if (!text) return '';
+  return text
+    .replace(/\([\s\u0C00-\u0C7F\/.\-]+\)/g, '') // remove parenthetical Telugu e.g. (నిర్ధారణ పక్షం)
+    .replace(/[\u0C00-\u0C7F]+/g, '')             // remove any standalone Telugu unicode
+    .replace(/\s{2,}/g, ' ')                      // collapse multiple spaces
+    .trim();
+};
+
+  // Format party details: Supports all 12 party types matching registration portal standards
   const formatParty = (parties: PartyDetails[], defaultRole: string) => {
-    if (!parties || parties.length === 0 || !parties[0].name.trim()) return `[${defaultRole} DETAILS NOT ENTERED]`;
-    
+    const hasEntry = parties && parties.length > 0 && parties.some(
+      (pt) => pt.name?.trim() || pt.representativeName?.trim() || pt.additionalPrincipals?.some((ap) => ap.name?.trim()) || pt.additionalAttorneys?.some((aa) => aa.name?.trim())
+    );
+    if (!hasEntry) return `[${defaultRole} DETAILS NOT ENTERED]`;
+
     return parties.map((party, index) => {
-      const parts: string[] = [];
       const prefix = parties.length > 1 ? `${index + 1}) ` : '';
+      const rawType = party.partyType || 'individual';
+      const type = rawType === 'gpa_attorney' ? 'attorney' : (rawType === 'minor_guardian' ? 'minor' : rawType);
+      const shareStr = party.sharePercentage?.trim()
+        ? ` [HAVING ${party.sharePercentage.trim().endsWith('%') ? party.sharePercentage.trim() : `${party.sharePercentage.trim()}%`} SHARE]`
+        : '';
+
+      if (type === 'minor') {
+        const formatOneMinorEn = (m: { name?: string; relation?: string; relativeName?: string; age?: string }) => {
+          const mName = (m.name || '').trim().toUpperCase();
+          const mRel = (m.relation || 'S/o').toUpperCase();
+          const mRelName = (m.relativeName || '').trim().toUpperCase();
+          const mRelStr = mRelName ? `, ${mRel} ${mRelName}` : '';
+          const mAge = m.age?.trim() || 'XX';
+          return `${mName}${mRelStr}, AGED ${mAge} YEARS (MINOR)`;
+        };
+
+        const allMinors = [
+          ...(party.name?.trim() || party.relativeName?.trim()
+            ? [{ name: party.name, relation: party.relation, relativeName: party.relativeName, age: party.age }]
+            : []),
+          ...(party.additionalMinors || []).filter((am) => am && (am.name?.trim() || am.relativeName?.trim())),
+        ];
+        const minorsText = allMinors.length > 1
+          ? `\n${allMinors.map((m, idx) => `(${idx + 1}) ${formatOneMinorEn(m)}`).join('\n')}`
+          : formatOneMinorEn(allMinors[0] || party);
+
+        const formatOneGuardianEn = (g: { capacity?: string; name?: string; relation?: string; relativeName?: string; age?: string; address?: string }) => {
+          const gTitle = stripTeluguText(g.capacity || 'NATURAL GUARDIAN & FATHER').toUpperCase();
+          const gName = (g.name || '').trim().toUpperCase();
+          const gRel = (g.relation || 'S/o').toUpperCase();
+          const gRelName = (g.relativeName || '').trim().toUpperCase();
+          const gAge = g.age?.trim() ? `AGED ${g.age.trim()} YEARS` : '';
+          const gAddrRaw = (g.address || '').trim().toUpperCase();
+          const gAddr = gAddrRaw ? (gAddrRaw.startsWith('R/O') ? gAddrRaw : `R/O ${gAddrRaw}`) : '';
+          const gParts = [gName, gRelName ? `${gRel} ${gRelName}` : '', gAge, gAddr].filter(Boolean).join(', ');
+          return gParts ? `${gTitle} ${gParts}` : gTitle;
+        };
+
+        const allGuardians = [
+          ...(party.representativeName?.trim() || party.representativeRelativeName?.trim()
+            ? [{
+                capacity: party.representativeType || 'Natural Guardian & Father',
+                name: party.representativeName,
+                relation: party.representativeRelation,
+                relativeName: party.representativeRelativeName,
+                age: party.representativeAge,
+                address: party.address,
+              }]
+            : []),
+          ...(party.additionalGuardians || []).filter((ag) => ag && (ag.name?.trim() || ag.relativeName?.trim())),
+        ];
+        const guardiansText = allGuardians.length > 0
+          ? allGuardians.length > 1
+            ? `, REP. BY GUARDIANS\n${allGuardians.map((g, idx) => `(${idx + 1}) ${formatOneGuardianEn(g)}`).join('\n')}`
+            : `, REP. BY ${formatOneGuardianEn(allGuardians[0])}`
+          : '';
+
+        return `${prefix}${minorsText}${guardiansText}${shareStr}`;
+      }
+
+      if (type === 'firm' || type === 'society' || type === 'company') {
+        const isCompany = type === 'company';
+        const defaultTitle =
+          type === 'firm'
+            ? 'MANAGING PARTNER'
+            : type === 'society'
+            ? 'PRESIDENT'
+            : 'MANAGING DIRECTOR';
+
+        const formatOneEntityEn = (ent: { name?: string; regNo?: string; address?: string }) => {
+          const rawName = (ent.name || '').trim().toUpperCase();
+          const entityLabel = rawName ? (rawName.startsWith('M/S') ? rawName : `M/S ${rawName}`) : '';
+          const reg = ent.regNo?.trim()
+            ? isCompany
+              ? ` (CIN: ${ent.regNo.trim().toUpperCase()})`
+              : ` (REGD NO. ${ent.regNo.trim().toUpperCase()})`
+            : '';
+          const officePrefix = isCompany ? 'HAVING ITS REGISTERED OFFICE AT' : 'HAVING ITS OFFICE AT';
+          const officeAddr = ent.address?.trim() ? `, ${officePrefix} ${ent.address.trim().toUpperCase()}` : '';
+          return `${entityLabel}${reg}${officeAddr}`;
+        };
+
+        const formatOneRepEn = (rep: { capacity?: string; name?: string; relation?: string; relativeName?: string; age?: string; address?: string }) => {
+          const repTitle = stripTeluguText(rep.capacity || defaultTitle).toUpperCase();
+          const repName = (rep.name || '').trim().toUpperCase();
+          const repRel = (rep.relation || 'S/o').toUpperCase();
+          const repRelName = (rep.relativeName || '').trim().toUpperCase();
+          const repAge = rep.age?.trim() ? `AGED ${rep.age.trim()} YEARS` : '';
+          const repAddr = rep.address?.trim()
+            ? rep.address.trim().toUpperCase().startsWith('R/O')
+              ? rep.address.trim().toUpperCase()
+              : `R/O ${rep.address.trim().toUpperCase()}`
+            : '';
+          return [repTitle, repName, repRelName ? `${repRel} ${repRelName}` : '', repAge, repAddr].filter(Boolean).join(', ');
+        };
+
+        const allEntities = [
+          ...(party.name?.trim()
+            ? [{ name: party.name, regNo: party.companyRegNo, address: party.address }]
+            : []),
+          ...(party.additionalEntities || []).filter((ae) => ae && ae.name?.trim()),
+        ];
+
+        const entitiesText =
+          allEntities.length > 0
+            ? allEntities.length > 1
+              ? `\n${allEntities.map((e, idx) => `(${idx + 1}) ${formatOneEntityEn(e)}`).join('\n')}`
+              : formatOneEntityEn(allEntities[0])
+            : '';
+
+        const allReps = [
+          ...(party.representativeName?.trim()
+            ? [{
+                capacity: party.representativeType || defaultTitle,
+                name: party.representativeName,
+                relation: party.representativeRelation,
+                relativeName: party.representativeRelativeName,
+                age: party.representativeAge,
+                address: party.representativeAddress,
+              }]
+            : []),
+          ...(party.additionalRepresentatives || []).filter((ar) => ar && (ar.name?.trim() || ar.relativeName?.trim())),
+        ];
+
+        const repsText =
+          allReps.length > 0
+            ? allReps.length > 1
+              ? `, REP. BY ITS\n${allReps.map((r, idx) => `(${idx + 1}) ${formatOneRepEn(r)}`).join('\n')}`
+              : `, REP. BY ITS ${formatOneRepEn(allReps[0])}`
+            : '';
+
+        return `${prefix}${entitiesText}${repsText}${shareStr}`;
+      }
+
+      if (type === 'others_huf') {
+        const hufName = party.name.trim().toUpperCase();
+        const repTitle = stripTeluguText(party.representativeType || 'KARTA');
+        const repName = (party.representativeName || party.name).trim().toUpperCase();
+        const repRel = (party.representativeRelation || party.relation || 'S/o').toUpperCase();
+        const repRelName = (party.representativeRelativeName || party.relativeName || '').trim().toUpperCase();
+        const age = party.age ? `AGED ${party.age.trim()} YEARS` : '';
+        const addr = party.address?.trim() ? (party.address.trim().toUpperCase().startsWith('R/O') ? party.address.trim().toUpperCase() : `R/O ${party.address.trim().toUpperCase()}`) : '';
+        return `${prefix}${hufName} (HUF), REP. BY ITS ${repTitle.toUpperCase()} ${repName}, ${repRelName ? `${repRel} ${repRelName}, ` : ''}${age}, ${addr}${shareStr}`;
+      }
+
+      if (type === 'guardian') {
+        const gName = party.name.trim().toUpperCase();
+        const rel = (party.relation || 'S/o').toUpperCase();
+        const relName = party.relativeName.trim().toUpperCase();
+        const age = party.age ? `AGED ${party.age.trim()} YEARS` : '';
+        const addr = party.address?.trim() ? (party.address.trim().toUpperCase().startsWith('R/O') ? party.address.trim().toUpperCase() : `R/O ${party.address.trim().toUpperCase()}`) : '';
+        const minorName = party.representativeName ? party.representativeName.trim().toUpperCase() : '';
+        const minorAge = party.representativeAge ? `AGED ${party.representativeAge.trim()} YEARS` : '';
+        const gType = stripTeluguText(party.representativeType || 'NATURAL GUARDIAN');
+
+        const guardianParts = [gName, relName ? `${rel} ${relName}` : '', age, addr].filter(Boolean).join(', ');
+        return `${prefix}${guardianParts}, ACTING AS ${gType.toUpperCase()} ON BEHALF OF ${minorName}${minorAge ? `, ${minorAge}` : ''} (MINOR)${shareStr}`;
+      }
+
+      if (type === 'confirming_party') {
+        const name = party.name.trim().toUpperCase();
+        const rel = (party.relation || 'S/o').toUpperCase();
+        const relName = party.relativeName.trim().toUpperCase();
+        const age = party.age ? `AGED ${party.age.trim()} YEARS` : '';
+        const addr = party.address?.trim() ? (party.address.trim().toUpperCase().startsWith('R/O') ? party.address.trim().toUpperCase() : `R/O ${party.address.trim().toUpperCase()}`) : '';
+        const role = party.representativeType ? `IN CAPACITY OF ${stripTeluguText(party.representativeType).toUpperCase()}` : '';
+        const docRef = party.gpaDocDetails ? `VIDE DOC: ${party.gpaDocDetails.toUpperCase()}` : '';
+        const pParts = [name, relName ? `${rel} ${relName}` : '', age, addr].filter(Boolean).join(', ');
+        return `${prefix}${pParts}, AS CONFIRMING PARTY${role ? ` (${role})` : ''}${docRef ? ` ${docRef}` : ''}${shareStr}`;
+      }
+
+      if (type === 'consenting_party') {
+        const name = party.name.trim().toUpperCase();
+        const rel = (party.relation || 'S/o').toUpperCase();
+        const relName = party.relativeName.trim().toUpperCase();
+        const age = party.age ? `AGED ${party.age.trim()} YEARS` : '';
+        const addr = party.address?.trim() ? (party.address.trim().toUpperCase().startsWith('R/O') ? party.address.trim().toUpperCase() : `R/O ${party.address.trim().toUpperCase()}`) : '';
+        const rawReason = stripTeluguText(party.representativeType);
+        const consentReason = rawReason ? `(${rawReason.toUpperCase()})` : '';
+        const pParts = [name, relName ? `${rel} ${relName}` : '', age, addr].filter(Boolean).join(', ');
+        return `${prefix}${pParts}, AS CONSENTING PARTY${consentReason ? ` ${consentReason}` : ''}${shareStr}`;
+      }
+
+      if (type === 'legal_heir') {
+        const name = party.name.trim().toUpperCase();
+        const rel = (party.relation || 'S/o').toUpperCase();
+        const relName = party.relativeName.trim().toUpperCase();
+        const age = party.age ? `AGED ${party.age.trim()} YEARS` : '';
+        const addr = party.address?.trim() ? (party.address.trim().toUpperCase().startsWith('R/O') ? party.address.trim().toUpperCase() : `R/O ${party.address.trim().toUpperCase()}`) : '';
+        const latePerson = party.representativeName ? `LATE ${party.representativeName.trim().toUpperCase()}` : 'THE DECEASED OWNER';
+        const heirRel = stripTeluguText(party.representativeType || 'LEGAL HEIR');
+        const docRef = party.gpaDocDetails ? `(PROCEEDINGS/CERTIFICATE: ${party.gpaDocDetails.toUpperCase()})` : '';
+        const pParts = [name, relName ? `${rel} ${relName}` : '', age, addr].filter(Boolean).join(', ');
+        return `${prefix}${pParts}, AS ${heirRel.toUpperCase()} OF ${latePerson}${docRef ? ` ${docRef}` : ''}${shareStr}`;
+      }
+
+      if (type === 'principal') {
+        const formatOnePersonEn = (person: { name?: string; relation?: string; relativeName?: string; age?: string; address?: string }) => {
+          const pName = (person.name || '').trim().toUpperCase();
+          const pRel = (person.relation || 'S/o').toUpperCase();
+          const pRelName = (person.relativeName || '').trim().toUpperCase();
+          const pAge = person.age?.trim() ? `AGED ${person.age.trim()} YEARS` : '';
+          const pAddrRaw = (person.address || '').trim().toUpperCase();
+          const pAddr = pAddrRaw ? (pAddrRaw.startsWith('R/O') ? pAddrRaw : `R/O ${pAddrRaw}`) : '';
+          return [pName, pRelName ? `${pRel} ${pRelName}` : '', pAge, pAddr].filter(Boolean).join(', ');
+        };
+
+        const allPrincipals = [
+          ...(party.name?.trim() || party.relativeName?.trim()
+            ? [{ name: party.name, relation: party.relation, relativeName: party.relativeName, age: party.age, address: party.address }]
+            : []),
+          ...(party.additionalPrincipals || []).filter((ap) => ap && (ap.name?.trim() || ap.relativeName?.trim())),
+        ];
+        const principalsText = allPrincipals.length > 0
+          ? allPrincipals.length > 1
+            ? `\n${allPrincipals
+                .map((pr, idx) => `(${idx + 1}) ${formatOnePersonEn(pr)}`)
+                .join('\n')}`
+            : formatOnePersonEn(allPrincipals[0])
+          : 'PRINCIPAL OWNER';
+
+        const allAttorneys = [
+          ...(party.representativeName?.trim()
+            ? [{
+                name: party.representativeName,
+                relation: party.representativeRelation,
+                relativeName: party.representativeRelativeName,
+                age: party.representativeAge,
+                address: party.representativeAddress,
+              }]
+            : []),
+          ...(party.additionalAttorneys || []).filter((aa) => aa && (aa.name?.trim() || aa.relativeName?.trim())),
+        ];
+        const holdersText = allAttorneys.length > 0
+          ? allAttorneys.length > 1
+            ? `, REP. BY GPA HOLDERS\n${allAttorneys
+                .map((att, idx) => `(${idx + 1}) ${formatOnePersonEn(att)}`)
+                .join('\n')}`
+            : `, REP. BY GPA HOLDER ${formatOnePersonEn(allAttorneys[0])}`
+          : '';
+
+        const docRef = party.gpaDocDetails?.trim()
+          ? `${allAttorneys.length > 1 ? '\n' : ' '}VIDE REGD GPA DOC NO. ${party.gpaDocDetails.trim().toUpperCase()}`
+          : '';
+        return `${prefix}${principalsText}, AS PRINCIPAL OWNER${allPrincipals.length > 1 ? 'S' : ''}${holdersText}${docRef}${shareStr}`;
+      }
+
+      if (type === 'attorney') {
+        const formatOnePersonEn = (person: { name?: string; relation?: string; relativeName?: string; age?: string; address?: string }) => {
+          const pName = (person.name || '').trim().toUpperCase();
+          const pRel = (person.relation || 'S/o').toUpperCase();
+          const pRelName = (person.relativeName || '').trim().toUpperCase();
+          const pAge = person.age?.trim() ? `AGED ${person.age.trim()} YEARS` : '';
+          const pAddrRaw = (person.address || '').trim().toUpperCase();
+          const pAddr = pAddrRaw ? (pAddrRaw.startsWith('R/O') ? pAddrRaw : `R/O ${pAddrRaw}`) : '';
+          return [pName, pRelName ? `${pRel} ${pRelName}` : '', pAge, pAddr].filter(Boolean).join(', ');
+        };
+
+        const primaryAgentName = (party.representativeName || party.name || '').trim();
+        const allAttorneys = [
+          ...(primaryAgentName
+            ? [{
+                name: primaryAgentName,
+                relation: party.representativeRelation,
+                relativeName: party.representativeRelativeName,
+                age: party.representativeAge,
+                address: party.representativeAddress,
+              }]
+            : []),
+          ...(party.additionalAttorneys || []).filter((aa) => aa && (aa.name?.trim() || aa.relativeName?.trim())),
+        ];
+        const agentsText = allAttorneys.length > 1
+          ? allAttorneys
+              .map((att, idx) => `(${idx + 1}) ${formatOnePersonEn(att)}`)
+              .join('\n')
+          : allAttorneys.map((att) => formatOnePersonEn(att)).join('');
+
+        const allPrincipals = [
+          ...(party.name?.trim()
+            ? [{
+                name: party.name,
+                relation: party.relation,
+                relativeName: party.relativeName,
+                age: party.age,
+                address: party.address,
+              }]
+            : []),
+          ...(party.additionalPrincipals || []).filter((ap) => ap && (ap.name?.trim() || ap.relativeName?.trim())),
+        ];
+        const principalsText = allPrincipals.length > 1
+          ? `\n${allPrincipals
+              .map((pr, idx) => `(${idx + 1}) ${formatOnePersonEn(pr)}`)
+              .join('\n')}`
+          : allPrincipals.map((pr) => formatOnePersonEn(pr)).join('');
+
+        const docRef = party.gpaDocDetails?.trim()
+          ? `${allPrincipals.length > 1 ? '\n' : ' '}VIDE REGD GPA DOC NO. ${party.gpaDocDetails.trim().toUpperCase()}`
+          : '';
+        return `${prefix}${agentsText}, AS GENERAL POWER OF ATTORNEY (GPA) HOLDER${allAttorneys.length > 1 ? 'S' : ''} / AGENT${allAttorneys.length > 1 ? 'S' : ''} ON BEHALF OF PRINCIPAL${allPrincipals.length > 1 ? 'S' : ''} ${principalsText}${docRef}${shareStr}`;
+      }
+
+      // Default: Individual
+      const parts: string[] = [];
       parts.push(prefix + party.name.trim().toUpperCase());
       if (party.relativeName.trim()) {
         const rel = (party.relation || 'S/o').toUpperCase();
@@ -1022,14 +1360,11 @@ export function generateLegalDescription(doc: PlanDocument): {
       if (party.age.trim()) {
         parts.push(`AGED ${party.age.trim()} YEARS`);
       }
-      if (party.occupation.trim()) {
-        parts.push(`OCCU: ${party.occupation.trim().toUpperCase()}`);
-      }
       if (party.address.trim()) {
         const addr = party.address.trim().toUpperCase();
         parts.push(addr.startsWith('R/O') ? addr : `R/O ${addr}`);
       }
-      return parts.join(', ');
+      return parts.join(', ') + shareStr;
     }).join('\n');
   };
 
@@ -1041,7 +1376,7 @@ export function generateLegalDescription(doc: PlanDocument): {
     const mText = mandalClean ? `${mandalClean} మండలం` : '';
     const dText = distClean ? `${distClean} జిల్లా` : '';
     const locText = locClean ? `'${locClean}' ప్రాంతంలో గల` : '';
-    
+
     let locationPrefix = [vText, mText, dText].filter(Boolean).join(', ');
     if (locationPrefix) {
       locationPrefix = `${locationPrefix} పరిధిలోని ${locText}`;
@@ -1089,11 +1424,271 @@ export function generateLegalDescription(doc: PlanDocument): {
   }
 
   const formatPartyTelugu = (parties: PartyDetails[], defaultRole: string) => {
-    if (!parties || parties.length === 0 || !parties[0].name.trim()) return `[${defaultRole} వివరాలు నమోదు కాలేదు]`;
-    
+    const hasEntry = parties && parties.length > 0 && parties.some(
+      (pt) => pt.name?.trim() || pt.representativeName?.trim() || pt.additionalPrincipals?.some((ap) => ap.name?.trim()) || pt.additionalAttorneys?.some((aa) => aa.name?.trim())
+    );
+    if (!hasEntry) return `[${defaultRole} వివరాలు నమోదు కాలేదు]`;
+
     return parties.map((party, index) => {
-      const parts: string[] = [];
       const prefix = parties.length > 1 ? `${index + 1}) ` : '';
+      const rawType = party.partyType || 'individual';
+      const type = rawType === 'gpa_attorney' ? 'attorney' : (rawType === 'minor_guardian' ? 'minor' : rawType);
+      const shareStr = party.sharePercentage?.trim()
+        ? ` (వాటా: ${party.sharePercentage.trim().endsWith('%') ? party.sharePercentage.trim() : `${party.sharePercentage.trim()}%`})`
+        : '';
+
+      if (type === 'minor') {
+        const formatOneMinorTe = (m: { name?: string; relation?: string; relativeName?: string; age?: string }) => {
+          const mName = (m.name || '').trim();
+          const mRelName = (m.relativeName || '').trim();
+          const mRelLabel = m.relation?.toLowerCase() === 'd/o' ? 'కుమార్తె' : (m.relation?.toLowerCase() === 'c/o' ? 'C/o' : 'తండ్రి');
+          const mRelStr = mRelName ? `, ${mRelLabel} ${mRelName}` : '';
+          const mAge = m.age?.trim() || 'XX';
+          return `${mName}${mRelStr}, వయస్సు ${mAge} సం.లు (మైనర్)`;
+        };
+
+        const allMinors = [
+          ...(party.name?.trim() || party.relativeName?.trim()
+            ? [{ name: party.name, relation: party.relation, relativeName: party.relativeName, age: party.age }]
+            : []),
+          ...(party.additionalMinors || []).filter((am) => am && (am.name?.trim() || am.relativeName?.trim())),
+        ];
+        const minorsText = allMinors.length > 1
+          ? `\n${allMinors.map((m, idx) => `(${idx + 1}) ${formatOneMinorTe(m)}`).join('\n')}`
+          : formatOneMinorTe(allMinors[0] || party);
+
+        const formatOneGuardianTe = (g: { capacity?: string; name?: string; relation?: string; relativeName?: string; age?: string; address?: string }) => {
+          const gTitle = stripTeluguText(g.capacity || 'NATURAL GUARDIAN & FATHER').toUpperCase();
+          const gName = (g.name || '').trim();
+          const gRelLabel = g.relation?.toLowerCase() === 'w/o' ? 'భర్త' : 'తండ్రి';
+          const gRel = g.relativeName?.trim() ? `${gRelLabel} ${g.relativeName.trim()}` : '';
+          const gAge = g.age?.trim() ? `వయస్సు ${g.age.trim()} సం.లు` : '';
+          const gAddr = g.address?.trim() ? `నివాసము: ${g.address.trim()}` : '';
+          const gParts = [gName, gRel, gAge, gAddr].filter(Boolean).join(', ');
+          return gParts ? `${gTitle} ${gParts}` : gTitle;
+        };
+
+        const allGuardians = [
+          ...(party.representativeName?.trim() || party.representativeRelativeName?.trim()
+            ? [{
+                capacity: party.representativeType || 'Natural Guardian & Father',
+                name: party.representativeName,
+                relation: party.representativeRelation,
+                relativeName: party.representativeRelativeName,
+                age: party.representativeAge,
+                address: party.address,
+              }]
+            : []),
+          ...(party.additionalGuardians || []).filter((ag) => ag && (ag.name?.trim() || ag.relativeName?.trim())),
+        ];
+        const guardiansText = allGuardians.length > 0
+          ? allGuardians.length > 1
+            ? `, REP. BY GUARDIANS\n${allGuardians.map((g, idx) => `(${idx + 1}) ${formatOneGuardianTe(g)}`).join('\n')}`
+            : `, REP. BY ${formatOneGuardianTe(allGuardians[0])}`
+          : '';
+
+        return `${prefix}${minorsText}${guardiansText}${shareStr}`;
+      }
+
+      if (type === 'firm' || type === 'society' || type === 'company') {
+        const isCompany = type === 'company';
+        const defaultTitle =
+          type === 'firm'
+            ? 'MANAGING PARTNER'
+            : type === 'society'
+            ? 'PRESIDENT'
+            : 'MANAGING DIRECTOR';
+
+        const formatOneEntityTe = (ent: { name?: string; regNo?: string; address?: string }) => {
+          const rawName = (ent.name || '').trim();
+          const entityLabel = rawName ? `మెస్సర్స్ ${rawName}` : '';
+          const reg = ent.regNo?.trim()
+            ? isCompany
+              ? ` (CIN: ${ent.regNo.trim()})`
+              : type === 'firm'
+              ? ` (రిజిస్ట్రేషన్ నం. ${ent.regNo.trim()})`
+              : ` (రిజి. నం. ${ent.regNo.trim()})`
+            : '';
+          const officeLabel = isCompany ? 'రిజిస్టర్డ్ ఆఫీస్' : 'కార్యాలయం';
+          const officeAddr = ent.address?.trim() ? `, ${officeLabel}: ${ent.address.trim()}` : '';
+          return `${entityLabel}${reg}${officeAddr}`;
+        };
+
+        const formatOneRepTe = (rep: { capacity?: string; name?: string; relation?: string; relativeName?: string; age?: string; address?: string }) => {
+          const repTitle = stripTeluguText(rep.capacity || defaultTitle).toUpperCase();
+          const repName = (rep.name || '').trim();
+          const repRelLabel = rep.relation?.toLowerCase() === 'w/o' ? 'భర్త' : 'తండ్రి';
+          const repRel = rep.relativeName?.trim() ? `${repRelLabel} ${rep.relativeName.trim()}` : '';
+          const repAge = rep.age?.trim() ? `వయస్సు ${rep.age.trim()} సం.లు` : '';
+          const repAddr = rep.address?.trim() ? `నివాసము: ${rep.address.trim()}` : '';
+          return [`${repTitle} ${repName}`.trim(), repRel, repAge, repAddr].filter(Boolean).join(', ');
+        };
+
+        const allEntities = [
+          ...(party.name?.trim()
+            ? [{ name: party.name, regNo: party.companyRegNo, address: party.address }]
+            : []),
+          ...(party.additionalEntities || []).filter((ae) => ae && ae.name?.trim()),
+        ];
+
+        const entitiesText =
+          allEntities.length > 0
+            ? allEntities.length > 1
+              ? `\n${allEntities.map((e, idx) => `(${idx + 1}) ${formatOneEntityTe(e)}`).join('\n')}`
+              : formatOneEntityTe(allEntities[0])
+            : '';
+
+        const allReps = [
+          ...(party.representativeName?.trim()
+            ? [{
+                capacity: party.representativeType || defaultTitle,
+                name: party.representativeName,
+                relation: party.representativeRelation,
+                relativeName: party.representativeRelativeName,
+                age: party.representativeAge,
+                address: party.representativeAddress,
+              }]
+            : []),
+          ...(party.additionalRepresentatives || []).filter((ar) => ar && (ar.name?.trim() || ar.relativeName?.trim())),
+        ];
+
+        const repsText =
+          allReps.length > 0
+            ? allReps.length > 1
+              ? `, REP. BY ITS\n${allReps.map((r, idx) => `(${idx + 1}) ${formatOneRepTe(r)}`).join('\n')}`
+              : `, REP. BY ${formatOneRepTe(allReps[0])}`
+            : '';
+
+        return `${prefix}${entitiesText}${repsText}${shareStr}`;
+      }
+
+      if (type === 'others_huf') {
+        const repTitle = stripTeluguText(party.representativeType || 'KARTA');
+        const repName = party.representativeName || party.name;
+        return `${prefix}${party.name.trim()} (HUF), REP. BY ${repTitle.toUpperCase()} ${repName}${shareStr}`;
+      }
+
+      if (type === 'guardian') {
+        const gType = stripTeluguText(party.representativeType || 'NATURAL GUARDIAN');
+        return `${prefix}${party.name.trim()}${party.relativeName ? `, తండ్రి ${party.relativeName}` : ''}${party.address ? `, నివాసము: ${party.address}` : ''}, ACTING AS ${gType.toUpperCase()} ON BEHALF OF ${party.representativeName || ''}${party.representativeAge ? `, వయస్సు ${party.representativeAge}` : ''} (మైనర్)${shareStr}`;
+      }
+
+      if (type === 'confirming_party') {
+        return `${prefix}${party.name.trim()}${party.relativeName ? `, తండ్రి ${party.relativeName}` : ''}${party.address ? `, నివాసము: ${party.address}` : ''}, AS CONFIRMING PARTY${shareStr}`;
+      }
+
+      if (type === 'consenting_party') {
+        return `${prefix}${party.name.trim()}${party.relativeName ? `, తండ్రి ${party.relativeName}` : ''}${party.address ? `, నివాసము: ${party.address}` : ''}, AS CONSENTING PARTY${shareStr}`;
+      }
+
+      if (type === 'legal_heir') {
+        return `${prefix}${party.name.trim()}${party.relativeName ? `, తండ్రి ${party.relativeName}` : ''}${party.address ? `, నివాసము: ${party.address}` : ''}, AS LEGAL HEIR OF LATE ${party.representativeName ? party.representativeName.trim().toUpperCase() : 'THE DECEASED OWNER'}${shareStr}`;
+      }
+
+      if (type === 'principal') {
+        const formatOnePersonTe = (person: { name?: string; relation?: string; relativeName?: string; age?: string; address?: string }) => {
+          const pName = (person.name || '').trim();
+          const pRelLabel = person.relation?.toLowerCase() === 'w/o' ? 'భర్త' : 'తండ్రి';
+          const pRel = person.relativeName?.trim() ? `${pRelLabel} ${person.relativeName.trim()}` : '';
+          const pAge = person.age?.trim() ? `వయస్సు ${person.age.trim()} సం.లు` : '';
+          const pAddr = person.address?.trim() ? `నివాసము: ${person.address.trim()}` : '';
+          return [pName, pRel, pAge, pAddr].filter(Boolean).join(', ');
+        };
+
+        const allPrincipals = [
+          ...(party.name?.trim() || party.relativeName?.trim()
+            ? [{ name: party.name, relation: party.relation, relativeName: party.relativeName, age: party.age, address: party.address }]
+            : []),
+          ...(party.additionalPrincipals || []).filter((ap) => ap && (ap.name?.trim() || ap.relativeName?.trim())),
+        ];
+        const principalsText = allPrincipals.length > 0
+          ? allPrincipals.length > 1
+            ? `\n${allPrincipals
+                .map((pr, idx) => `(${idx + 1}) ${formatOnePersonTe(pr)}`)
+                .join('\n')}`
+            : formatOnePersonTe(allPrincipals[0])
+          : 'PRINCIPAL OWNER';
+
+        const allAttorneys = [
+          ...(party.representativeName?.trim()
+            ? [{
+                name: party.representativeName,
+                relation: party.representativeRelation,
+                relativeName: party.representativeRelativeName,
+                age: party.representativeAge,
+                address: party.representativeAddress,
+              }]
+            : []),
+          ...(party.additionalAttorneys || []).filter((aa) => aa && (aa.name?.trim() || aa.relativeName?.trim())),
+        ];
+        const holdersText = allAttorneys.length > 0
+          ? allAttorneys.length > 1
+            ? `, REP. BY GPA HOLDERS\n${allAttorneys
+                .map((att, idx) => `(${idx + 1}) ${formatOnePersonTe(att)}`)
+                .join('\n')}`
+            : `, REP. BY GPA HOLDER ${formatOnePersonTe(allAttorneys[0])}`
+          : '';
+        const docRef = party.gpaDocDetails?.trim()
+          ? `${allAttorneys.length > 1 ? '\n' : ' '}VIDE REGD GPA DOC NO. ${party.gpaDocDetails.trim().toUpperCase()}`
+          : '';
+        return `${prefix}${principalsText}, AS PRINCIPAL OWNER${allPrincipals.length > 1 ? 'S' : ''}${holdersText}${docRef}${shareStr}`;
+      }
+
+      if (type === 'attorney') {
+        const formatOnePersonTe = (person: { name?: string; relation?: string; relativeName?: string; age?: string; address?: string }) => {
+          const pName = (person.name || '').trim();
+          const pRelLabel = person.relation?.toLowerCase() === 'w/o' ? 'భర్త' : 'తండ్రి';
+          const pRel = person.relativeName?.trim() ? `${pRelLabel} ${person.relativeName.trim()}` : '';
+          const pAge = person.age?.trim() ? `వయస్సు ${person.age.trim()} సం.లు` : '';
+          const pAddr = person.address?.trim() ? `నివాసము: ${person.address.trim()}` : '';
+          return [pName, pRel, pAge, pAddr].filter(Boolean).join(', ');
+        };
+
+        const primaryAgentName = (party.representativeName || party.name || '').trim();
+        const allAttorneys = [
+          ...(primaryAgentName
+            ? [{
+                name: primaryAgentName,
+                relation: party.representativeRelation,
+                relativeName: party.representativeRelativeName,
+                age: party.representativeAge,
+                address: party.representativeAddress,
+              }]
+            : []),
+          ...(party.additionalAttorneys || []).filter((aa) => aa && (aa.name?.trim() || aa.relativeName?.trim())),
+        ];
+        const agentsText = allAttorneys.length > 1
+          ? allAttorneys
+              .map((att, idx) => `(${idx + 1}) ${formatOnePersonTe(att)}`)
+              .join('\n')
+          : allAttorneys.map((att) => formatOnePersonTe(att)).join('');
+
+        const allPrincipals = [
+          ...(party.name?.trim()
+            ? [{
+                name: party.name,
+                relation: party.relation,
+                relativeName: party.relativeName,
+                age: party.age,
+                address: party.address,
+              }]
+            : []),
+          ...(party.additionalPrincipals || []).filter((ap) => ap && (ap.name?.trim() || ap.relativeName?.trim())),
+        ];
+        const principalsText = allPrincipals.length > 1
+          ? `\n${allPrincipals
+              .map((pr, idx) => `(${idx + 1}) ${formatOnePersonTe(pr)}`)
+              .join('\n')}`
+          : allPrincipals.map((pr) => formatOnePersonTe(pr)).join('');
+
+        const docRef = party.gpaDocDetails?.trim()
+          ? `${allPrincipals.length > 1 ? '\n' : ' '}(GPA Doc No. ${party.gpaDocDetails.trim()})`
+          : '';
+        return `${prefix}${agentsText}, AS GENERAL POWER OF ATTORNEY (GPA) HOLDER${allAttorneys.length > 1 ? 'S' : ''} / AGENT${allAttorneys.length > 1 ? 'S' : ''} ON BEHALF OF PRINCIPAL${allPrincipals.length > 1 ? 'S' : ''} ${principalsText}${docRef}${shareStr}`;
+      }
+
+      // Default: Individual
+      const parts: string[] = [];
       parts.push(prefix + party.name.trim());
       if (party.relativeName.trim()) {
         const rel = party.relation?.toLowerCase() === 'w/o' ? 'భర్త పేరు' : 'తండ్రి పేరు';
@@ -1102,14 +1697,11 @@ export function generateLegalDescription(doc: PlanDocument): {
       if (party.age.trim()) {
         parts.push(`వయస్సు ${party.age.trim()} సంవత్సరములు`);
       }
-      if (party.occupation.trim()) {
-        parts.push(`వృత్తి: ${party.occupation.trim()}`);
-      }
       if (party.address.trim()) {
         const addr = party.address.trim();
         parts.push(addr.startsWith('నివాసము') ? addr : `నివాసము: ${addr}`);
       }
-      return parts.join(', ');
+      return parts.join(', ') + shareStr;
     }).join('\n');
   };
 
@@ -1200,14 +1792,14 @@ export function validatePlanDocument(doc: PlanDocument): ValidationIssue[] {
   }
 
   // Executant details validation
-  if (!doc.executant || doc.executant.length === 0 || !doc.executant[0].name.trim()) {
+  if (!doc.executant || doc.executant.length === 0 || (!doc.executant[0].name.trim() && !doc.executant[0].representativeName?.trim())) {
     issues.push({
       field: 'executant.name',
       message: 'Executant Name is required.',
       severity: 'error',
     });
   }
-  if (!doc.executant || doc.executant.length === 0 || !doc.executant[0].relativeName.trim()) {
+  if (!doc.executant || doc.executant.length === 0 || (!doc.executant[0].relativeName.trim() && !doc.executant[0].representativeRelativeName?.trim())) {
     issues.push({
       field: 'executant.relativeName',
       message: 'Executant Relative Name is required.',
@@ -1216,14 +1808,14 @@ export function validatePlanDocument(doc: PlanDocument): ValidationIssue[] {
   }
 
   // Claimant details validation
-  if (!doc.claimant || doc.claimant.length === 0 || !doc.claimant[0].name.trim()) {
+  if (!doc.claimant || doc.claimant.length === 0 || (!doc.claimant[0].name.trim() && !doc.claimant[0].representativeName?.trim())) {
     issues.push({
       field: 'claimant.name',
       message: 'Claimant Name is required.',
       severity: 'error',
     });
   }
-  if (!doc.claimant || doc.claimant.length === 0 || !doc.claimant[0].relativeName.trim()) {
+  if (!doc.claimant || doc.claimant.length === 0 || (!doc.claimant[0].relativeName.trim() && !doc.claimant[0].representativeRelativeName?.trim())) {
     issues.push({
       field: 'claimant.relativeName',
       message: 'Claimant Relative Name is required.',
@@ -1233,14 +1825,20 @@ export function validatePlanDocument(doc: PlanDocument): ValidationIssue[] {
 
   // Boundaries & Dimensions validation
   const b = doc.boundaries;
-  if (!b.northBoundary.trim()) {
+  const isTriangleFork = b.plotGeometryType === 'triangle-fork' || Boolean(b.triangleFork?.enabled);
+  const nIsZeroCorner = isTriangleFork && isExplicitZeroDimension(b.northDim);
+  const sIsZeroCorner = isTriangleFork && isExplicitZeroDimension(b.southDim);
+  const eIsZeroCorner = isTriangleFork && isExplicitZeroDimension(b.eastDim);
+  const wIsZeroCorner = isTriangleFork && isExplicitZeroDimension(b.westDim);
+
+  if (!nIsZeroCorner && !b.northBoundary.trim()) {
     issues.push({
       field: 'boundaries.northBoundary',
       message: 'North Boundary / Adjacent property is required.',
       severity: 'warning',
     });
   }
-  if (!b.northDim.raw.trim() || b.northDim.normalized <= 0) {
+  if (!nIsZeroCorner && (!b.northDim.raw.trim() || b.northDim.normalized <= 0)) {
     issues.push({
       field: 'boundaries.northDim',
       message: 'North Dimension must be specified.',
@@ -1248,14 +1846,14 @@ export function validatePlanDocument(doc: PlanDocument): ValidationIssue[] {
     });
   }
 
-  if (!b.southBoundary.trim()) {
+  if (!sIsZeroCorner && !b.southBoundary.trim()) {
     issues.push({
       field: 'boundaries.southBoundary',
       message: 'South Boundary / Adjacent property is required.',
       severity: 'warning',
     });
   }
-  if (!b.southDim.raw.trim() || b.southDim.normalized <= 0) {
+  if (!sIsZeroCorner && (!b.southDim.raw.trim() || b.southDim.normalized <= 0)) {
     issues.push({
       field: 'boundaries.southDim',
       message: 'South Dimension must be specified.',
@@ -1263,14 +1861,14 @@ export function validatePlanDocument(doc: PlanDocument): ValidationIssue[] {
     });
   }
 
-  if (!b.eastBoundary.trim()) {
+  if (!eIsZeroCorner && !b.eastBoundary.trim()) {
     issues.push({
       field: 'boundaries.eastBoundary',
       message: 'East Boundary / Adjacent property is required.',
       severity: 'warning',
     });
   }
-  if (!b.eastDim.raw.trim() || b.eastDim.normalized <= 0) {
+  if (!eIsZeroCorner && (!b.eastDim.raw.trim() || b.eastDim.normalized <= 0)) {
     issues.push({
       field: 'boundaries.eastDim',
       message: 'East Dimension must be specified.',
@@ -1278,14 +1876,14 @@ export function validatePlanDocument(doc: PlanDocument): ValidationIssue[] {
     });
   }
 
-  if (!b.westBoundary.trim()) {
+  if (!wIsZeroCorner && !b.westBoundary.trim()) {
     issues.push({
       field: 'boundaries.westBoundary',
       message: 'West Boundary / Adjacent property is required.',
       severity: 'warning',
     });
   }
-  if (!b.westDim.raw.trim() || b.westDim.normalized <= 0) {
+  if (!wIsZeroCorner && (!b.westDim.raw.trim() || b.westDim.normalized <= 0)) {
     issues.push({
       field: 'boundaries.westDim',
       message: 'West Dimension must be specified.',

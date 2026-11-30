@@ -86,6 +86,11 @@
 .dc-account-button:disabled { opacity:.55; cursor:wait; }
 .dc-account-button:focus-visible { outline:3px solid #9a5912; outline-offset:3px; }
 .dc-account-notice { flex-basis:100%; text-align:right; }
+
+/* Account controls are screen-only; printed documents start with their content. */
+@media print {
+  .dc-account-bar { display:none !important; }
+}
 .dc-profile-nav { display:flex; justify-content:space-between; gap:12px; margin-bottom:28px; }
 .dc-auth .dc-profile-nav > * { width:auto; text-decoration:none; border:1px solid #ccd9d0; }
 .dc-profile-nav a:hover { background:#eef6ef; }

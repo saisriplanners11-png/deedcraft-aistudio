@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { PlanDocument } from '../types';
 import { planStorageService } from '../services/planStorageService';
-import { 
-  FolderOpen, Plus, Trash2, Download, Upload, Check, Bookmark, Save, Search, 
-  Sparkles, Clock, MapPin, Layers, Copy, ArrowUpDown, Database, FileText, CheckCircle2 
+import {
+  FolderOpen, Plus, Trash2, Download, Upload, Check, Bookmark, Save, Search,
+  Sparkles, Clock, MapPin, Layers, Copy, ArrowUpDown, Database, FileText, CheckCircle2
 } from 'lucide-react';
 
 interface SavedPlansModalProps {
@@ -61,7 +61,7 @@ export const SAMPLE_TEMPLATES: PlanDocument[] = [
       relativeName: 'NARSINGA RAO',
       age: '54',
       occupation: 'BUSINESS',
-      address: 'Vidyanagar, Sircilla',
+      address: 'Sircilla',
     }],
     claimant: [{
       name: 'B. SRINIVAS',
@@ -69,7 +69,7 @@ export const SAMPLE_TEMPLATES: PlanDocument[] = [
       relativeName: 'VENKATESHAM',
       age: '42',
       occupation: 'EMPLOYEE',
-      address: 'Renukanagar, Sircilla',
+      address: 'Sircilla',
     }],
     boundaries: {
       northBoundary: 'HOUSE OF OTHERS',
@@ -115,7 +115,7 @@ export const SAMPLE_TEMPLATES: PlanDocument[] = [
       relativeName: 'YELLAIAH',
       age: '60',
       occupation: 'HOUSE HOLD',
-      address: 'H.No.7-79/2, Kondapur v/o Mustabad Mandal',
+      address: 'Kondapur',
     }],
     claimant: [{
       name: 'MARUVADI SWARUPA',
@@ -123,7 +123,7 @@ export const SAMPLE_TEMPLATES: PlanDocument[] = [
       relativeName: 'BABU (D/O SAKALI YELLAIAH)',
       age: '39',
       occupation: 'PRVT.EMPLOYEE',
-      address: 'H.No.11-40, Kishandaspet, Yellareddypet Proper & Mandal',
+      address: 'Kishandaspet',
     }],
     boundaries: {
       northBoundary: 'NEIGHBOUR PROPERTY',
@@ -166,7 +166,7 @@ export const SAMPLE_TEMPLATES: PlanDocument[] = [
       relativeName: 'LATE K. VENKATAIAH',
       age: '52',
       occupation: 'BUSINESS',
-      address: 'H.No. 1-2-34, Kompally, Quthbullapur Mandal, Medchal Dist.',
+      address: 'Kompally',
     }],
     claimant: [{
       name: 'M. SRINIVASA RAO',
@@ -174,7 +174,7 @@ export const SAMPLE_TEMPLATES: PlanDocument[] = [
       relativeName: 'M. SATYANARAYANA',
       age: '44',
       occupation: 'PRIVATE EMPLOYEE',
-      address: 'Plot No. 12, Sri Sai Nagar, Nizampet, Hyderabad.',
+      address: 'Nizampet',
     }],
     boundaries: {
       northBoundary: 'PLOT NO. 15',
@@ -217,7 +217,7 @@ export const SAMPLE_TEMPLATES: PlanDocument[] = [
       relativeName: 'V. PRAKASH REDDY',
       age: '48',
       occupation: 'HOUSEWIFE',
-      address: 'Flat 402, Sai Residency, Serilingampally, Rangareddy Dist.',
+      address: 'Serilingampally',
     }],
     claimant: [{
       name: 'P. VENKAT RAMAN',
@@ -225,7 +225,7 @@ export const SAMPLE_TEMPLATES: PlanDocument[] = [
       relativeName: 'P. APPA RAO',
       age: '39',
       occupation: 'SOFTWARE ENGINEER',
-      address: 'H.No. 3-45/9, Gachibowli, Hyderabad.',
+      address: 'Gachibowli',
     }],
     boundaries: {
       northBoundary: '40\'-0" WIDE ROAD',
@@ -268,7 +268,7 @@ export const SAMPLE_TEMPLATES: PlanDocument[] = [
       relativeName: 'D. MALLESHAM',
       age: '41',
       occupation: 'REAL ESTATE',
-      address: 'Shamshabad Village & Mandal, Rangareddy Dist.',
+      address: 'Shamshabad',
     }],
     claimant: [{
       name: 'SYED MOHAMMED ALI',
@@ -276,7 +276,7 @@ export const SAMPLE_TEMPLATES: PlanDocument[] = [
       relativeName: 'SYED HUSSAIN',
       age: '46',
       occupation: 'MERCHANT',
-      address: 'H.No. 18-4-102, Charminar, Hyderabad.',
+      address: 'Hyderabad',
     }],
     boundaries: {
       northBoundary: 'OPEN LAND OF SRI J. RAO',
@@ -556,12 +556,12 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
       const q = searchQuery.toLowerCase().trim();
       const rawClaimants = Array.isArray(item.claimant) ? item.claimant : (item.claimant ? [item.claimant] : []);
       const rawExecutants = Array.isArray(item.executant) ? item.executant : (item.executant ? [item.executant] : []);
-      
+
       const claimantText = rawClaimants.map(c => `${c.name || ''} ${c.relativeName || ''} ${c.address || ''} ${c.occupation || ''}`).join(' ').toLowerCase();
       const executantText = rawExecutants.map(e => `${e.name || ''} ${e.relativeName || ''} ${e.address || ''} ${e.occupation || ''}`).join(' ').toLowerCase();
-      
+
       const boundariesText = `${item.boundaries?.northBoundary || ''} ${item.boundaries?.southBoundary || ''} ${item.boundaries?.eastBoundary || ''} ${item.boundaries?.westBoundary || ''}`.toLowerCase();
-      const prop = item.property;
+      const prop: Partial<PlanDocument['property']> = item.property || {};
       const propText = `${prop.surveyNo || ''} ${prop.plotNo || ''} ${prop.houseNo || ''} ${prop.nearHNo || ''} ${prop.village || ''} ${prop.mandal || ''} ${prop.district || ''} ${prop.locality || ''} ${prop.propertyType || ''} ${prop.areaSqYards || ''}`.toLowerCase();
 
       return (
@@ -582,22 +582,22 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
-      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-[0_20px_50px_rgba(15,23,42,0.22)] border border-slate-200/90 overflow-hidden">
         {/* Header */}
-        <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div className="px-6 py-4 border-b border-slate-200/90 flex items-center justify-between bg-[#F8FAFC]">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-rose-700 text-white rounded-xl shadow-xs">
-              <FolderOpen className="w-5 h-5" />
+            <div className="p-2.5 bg-slate-900 text-white rounded-xl shadow-xs">
+              <FolderOpen className="w-5 h-5 text-rose-400" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-slate-900">Templates & Saved Plans</h2>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-extrabold bg-emerald-100 text-emerald-800 rounded-full border border-emerald-300">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-bold text-slate-900 tracking-tight">Templates & Saved Plans</h2>
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-bold bg-emerald-50 text-emerald-800 rounded-md border border-emerald-200 tabular-nums">
                   <Database className="w-3 h-3 text-emerald-600" />
-                  Unlimited Storage Active ({savedList.length} Saved)
+                  Unlimited Storage ({savedList.length} Saved)
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 mt-0.5">
                 అపరిమిత ప్లాన్లను భద్రపరుచుకోండి (IndexedDB Unlimited Storage Engine Enabled)
               </p>
             </div>
@@ -605,20 +605,21 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 p-2 rounded-lg hover:bg-slate-200 cursor-pointer transition-colors"
+            className="text-slate-400 hover:text-slate-900 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-200/70 cursor-pointer transition-colors"
+            title="Close"
           >
             ✕
           </button>
         </div>
 
         {/* Tab switch & Search/Sort Bar */}
-        <div className="px-5 pt-3 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
-          <div className="flex gap-4 text-xs font-bold">
+        <div className="px-6 pt-3 border-b border-slate-200/90 bg-white flex flex-wrap items-center justify-between gap-3">
+          <div className="flex gap-5 text-xs font-bold">
             <button
               type="button"
               id="tab-my-saved-plans"
               onClick={() => setActiveTab('saved')}
-              className={`pb-2.5 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`pb-2.5 border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 tabular-nums ${
                 activeTab === 'saved'
                   ? 'border-rose-700 text-rose-700'
                   : 'border-transparent text-slate-500 hover:text-slate-900'
@@ -631,7 +632,7 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
               type="button"
               id="tab-sample-templates"
               onClick={() => setActiveTab('templates')}
-              className={`pb-2.5 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`pb-2.5 border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 tabular-nums ${
                 activeTab === 'templates'
                   ? 'border-rose-700 text-rose-700'
                   : 'border-transparent text-slate-500 hover:text-slate-900'
@@ -643,7 +644,7 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
           </div>
 
           {activeTab === 'saved' && (
-            <div className="flex items-center gap-2 pb-2">
+            <div className="flex items-center gap-2 pb-2.5">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                 <input
@@ -651,13 +652,13 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                   placeholder="Search Claimant, Executant, Sy.No, Plot, H.No, Village..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 pr-7 py-1 text-xs border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:outline-rose-600 w-64 sm:w-80 text-slate-900"
+                  className="pl-8 pr-7 py-1.5 text-xs border border-slate-200 rounded-lg bg-[#F8FAFC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700 w-64 sm:w-80 text-slate-900 transition-colors"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2 top-2 text-slate-400 hover:text-slate-700 text-xs"
+                    className="absolute right-2 top-2 text-slate-400 hover:text-slate-700 text-xs cursor-pointer"
                     title="Clear search"
                   >
                     ✕
@@ -666,12 +667,12 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
               </div>
 
               {savedList.length > 1 && (
-                <div className="flex items-center gap-1 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 px-2 py-1 rounded-lg">
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-600 bg-[#F8FAFC] border border-slate-200 px-2.5 py-1.5 rounded-lg">
                   <ArrowUpDown className="w-3 h-3 text-slate-400" />
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as any)}
-                    className="bg-transparent text-[11px] font-medium outline-hidden cursor-pointer"
+                    className="bg-transparent text-[11px] font-semibold outline-none cursor-pointer text-slate-800"
                   >
                     <option value="newest">Newest First</option>
                     <option value="oldest">Oldest First</option>
@@ -685,9 +686,9 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-5 overflow-y-auto flex-1 space-y-3 bg-slate-50/50">
+        <div className="p-5 sm:p-6 overflow-y-auto studio-scroll flex-1 space-y-3 bg-[#F4F5F7]">
           {importError && (
-            <p className="text-xs text-rose-600 bg-rose-50 p-2.5 rounded-lg border border-rose-200">
+            <p className="text-xs text-rose-700 bg-rose-50 p-3 rounded-lg border border-rose-200 font-medium">
               {importError}
             </p>
           )}
@@ -703,18 +704,18 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
           {activeTab === 'saved' && (
             <div className="space-y-3">
               {/* Quick Save Current Plan Banner with 2 Options */}
-              <div className="p-3.5 bg-white border border-rose-200 rounded-xl shadow-xs flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
+              <div className="p-4 bg-white border border-slate-200/90 border-l-4 border-l-rose-700 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold text-slate-900">
                       Current Active Plan: {currentPlan.property.propertyType}
                     </span>
-                    <span className="text-[10px] bg-rose-50 text-rose-700 font-semibold px-2 py-0.5 rounded border border-rose-200">
+                    <span className="text-[11px] bg-slate-100 text-slate-800 font-bold px-2 py-0.5 rounded-md border border-slate-200 tabular-nums">
                       {currentPlan.property.areaSqYards || 0} Sq.Yds
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500">
-                    Sy.No: {currentPlan.property.surveyNo || 'N/A'} | Village: {currentPlan.property.village || 'N/A'}
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Sy.No: {currentPlan.property.surveyNo || 'N/A'} • Village: {currentPlan.property.village || 'N/A'}
                   </p>
                 </div>
 
@@ -723,7 +724,7 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                     type="button"
                     id="btn-save-current-modal"
                     onClick={() => handleSaveCurrentNow(false)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold rounded-lg shadow-xs cursor-pointer transition-all active:scale-95"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold rounded-lg shadow-xs cursor-pointer transition-colors"
                     title="Update current saved plan"
                   >
                     <Save className="w-3.5 h-3.5" />
@@ -734,7 +735,7 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                     type="button"
                     id="btn-save-as-new-copy"
                     onClick={() => handleSaveCurrentNow(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold rounded-lg border border-slate-300 shadow-2xs cursor-pointer transition-all active:scale-95"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold rounded-lg border border-slate-300 shadow-2xs cursor-pointer transition-colors"
                     title="Save as a brand new copy (Unsaved variations)"
                   >
                     <Copy className="w-3.5 h-3.5 text-slate-600" />
@@ -744,9 +745,9 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
               </div>
 
               {savedList.length === 0 ? (
-                <div className="text-center py-12 bg-white rounded-xl border border-slate-200 p-6 space-y-2">
+                <div className="text-center py-12 bg-white rounded-xl border border-slate-200/90 p-6 space-y-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
                   <Bookmark className="w-10 h-10 mx-auto text-slate-300" />
-                  <h3 className="text-sm font-bold text-slate-700">No saved plans yet</h3>
+                  <h3 className="text-sm font-bold text-slate-800">No saved plans yet</h3>
                   <p className="text-xs text-slate-500 max-w-md mx-auto">
                     మీరు డ్రాయింగ్ లేదా ఫారం నింపిన తర్వాత "Save" బటన్ నొక్కగానే ప్లాన్ ఇక్కడ అపరిమితంగా భద్రపరచబడుతుంది.
                   </p>
@@ -754,7 +755,7 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleSaveCurrentNow(false)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg cursor-pointer transition-colors"
                     >
                       <Save className="w-3.5 h-3.5" />
                       Save Current Plan Now
@@ -762,9 +763,9 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                   </div>
                 </div>
               ) : filteredAndSortedSavedList.length === 0 ? (
-                <div className="text-center py-8 text-slate-400 bg-white rounded-xl border border-slate-200">
-                  <Search className="w-6 h-6 mx-auto mb-1 text-slate-300" />
-                  <p className="text-xs">No saved plans matched "{searchQuery}".</p>
+                <div className="text-center py-10 text-slate-400 bg-white rounded-xl border border-slate-200/90">
+                  <Search className="w-6 h-6 mx-auto mb-1.5 text-slate-300" />
+                  <p className="text-xs font-medium text-slate-500">No saved plans matched "{searchQuery}".</p>
                 </div>
               ) : (
                 filteredAndSortedSavedList.map((item) => {
@@ -777,21 +778,21 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                   return (
                     <div
                       key={item.id}
-                      className={`p-4 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white shadow-2xs ${
+                      className={`p-4 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
                         isCurrent
-                          ? 'border-rose-400 ring-2 ring-rose-200/50 bg-rose-50/10'
-                          : 'border-slate-200 hover:border-slate-300'
+                          ? 'border-rose-300 border-l-4 border-l-rose-700'
+                          : 'border-slate-200/90 hover:border-slate-300'
                       }`}
                     >
                       <div className="space-y-1.5 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <h4 className="text-xs font-bold text-slate-900">{item.title}</h4>
-                          <span className="px-2 py-0.5 text-[10px] font-bold bg-rose-100 text-rose-800 rounded-md">
+                          <span className="px-2 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 rounded-md">
                             {item.property.propertyType}
                           </span>
                           {isCurrent && (
-                            <span className="px-2 py-0.5 text-[9px] font-extrabold bg-emerald-100 text-emerald-800 rounded-md flex items-center gap-1">
-                              <CheckCircle2 className="w-3 h-3" />
+                            <span className="px-2 py-0.5 text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md inline-flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                               CURRENT ACTIVE
                             </span>
                           )}
@@ -801,15 +802,15 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                         {(rawClaimants.length > 0 || rawExecutants.length > 0) && (
                           <div className="flex flex-wrap items-center gap-2 pt-0.5 pb-0.5">
                             {rawClaimants.length > 0 && (
-                              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-teal-50 border border-teal-200 rounded-md text-[11px] text-teal-900">
-                                <span className="font-extrabold text-[9px] bg-teal-700 text-white px-1.5 py-0.2 rounded tracking-wide">
+                              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-[#F8FAFC] border border-slate-200 rounded-md text-[11px] text-slate-800">
+                                <span className="font-bold text-[9px] bg-slate-900 text-white px-1.5 py-0.5 rounded tracking-wide">
                                   CLAIMANT
                                 </span>
-                                <span className="font-bold text-teal-950">
+                                <span className="font-bold text-slate-900">
                                   {rawClaimants.map(c => c.name).join(' & ')}
                                 </span>
                                 {rawClaimants[0]?.relativeName && (
-                                  <span className="text-[10px] text-teal-700">
+                                  <span className="text-[10px] text-slate-500">
                                     ({rawClaimants[0].relation || 'S/o'} {rawClaimants[0].relativeName})
                                   </span>
                                 )}
@@ -817,11 +818,11 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                             )}
 
                             {rawExecutants.length > 0 && (
-                              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-amber-50 border border-amber-200 rounded-md text-[11px] text-amber-900">
-                                <span className="font-extrabold text-[9px] bg-amber-700 text-white px-1.5 py-0.2 rounded tracking-wide">
+                              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-[#F8FAFC] border border-slate-200 rounded-md text-[11px] text-slate-800">
+                                <span className="font-bold text-[9px] bg-rose-700 text-white px-1.5 py-0.5 rounded tracking-wide">
                                   EXECUTANT
                                 </span>
-                                <span className="font-bold text-amber-950">
+                                <span className="font-bold text-slate-900">
                                   {rawExecutants.map(e => e.name).join(' & ')}
                                 </span>
                               </div>
@@ -829,7 +830,7 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                           </div>
                         )}
 
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 tabular-nums">
                           <span className="font-semibold text-slate-800">
                             {item.property.areaSqYards} Sq.Yds ({item.property.areaSqMtrs || 0} Sq.M)
                           </span>
@@ -840,7 +841,7 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                         </div>
 
                         {/* Boundaries Preview */}
-                        <div className="text-[11px] text-slate-500 flex flex-wrap gap-x-2 pt-0.5">
+                        <div className="text-[11px] text-slate-500 flex flex-wrap gap-x-2 pt-0.5 font-mono tabular-nums">
                           <span>N: {item.boundaries.northDim?.raw || 'N/A'}</span>
                           <span>•</span>
                           <span>S: {item.boundaries.southDim?.raw || 'N/A'}</span>
@@ -850,7 +851,7 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                           <span>W: {item.boundaries.westDim?.raw || 'N/A'}</span>
                         </div>
 
-                        <p className="text-[10px] text-slate-400 flex items-center gap-1">
+                        <p className="text-[10px] text-slate-400 flex items-center gap-1 tabular-nums">
                           <Clock className="w-3 h-3" />
                           Last saved: {item.updatedAt || 'Recently'}
                         </p>
@@ -863,7 +864,7 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                             onLoadPlan(item);
                             onClose();
                           }}
-                          className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg cursor-pointer transition-all shadow-xs"
+                          className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg cursor-pointer transition-colors shadow-xs"
                         >
                           Load Plan (ఓపెన్)
                         </button>
@@ -889,7 +890,7 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDeleteSaved(item.id, item.title)}
-                          className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors border border-slate-200"
+                          className="p-2 text-slate-400 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors border border-slate-200"
                           title="Delete saved plan"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -901,8 +902,8 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
               )}
 
               {/* Import/Export Backup Section */}
-              <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-slate-700 bg-white hover:bg-slate-100 rounded-lg border border-slate-200 cursor-pointer shadow-2xs">
+              <div className="pt-3 border-t border-slate-200/90 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-slate-700 bg-white hover:bg-slate-50 rounded-lg border border-slate-200 cursor-pointer shadow-2xs transition-colors">
                   <Upload className="w-3.5 h-3.5 text-slate-500" />
                   <span>Import Plans JSON</span>
                   <input
@@ -917,7 +918,7 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                   <button
                     type="button"
                     onClick={handleExportBackup}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-slate-700 bg-white hover:bg-slate-100 rounded-lg border border-slate-200 cursor-pointer shadow-2xs"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-slate-700 bg-white hover:bg-slate-50 rounded-lg border border-slate-200 cursor-pointer shadow-2xs transition-colors tabular-nums"
                   >
                     <Download className="w-3.5 h-3.5 text-slate-500" />
                     <span>Export All Backup ({savedList.length} Plans)</span>
@@ -936,20 +937,20 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
               {SAMPLE_TEMPLATES.map((tmpl) => (
                 <div
                   key={tmpl.id}
-                  className="p-4 rounded-xl border border-slate-200 hover:border-rose-400 bg-white hover:bg-rose-50/20 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs"
+                  className="p-4 rounded-xl border border-slate-200/90 hover:border-rose-300 bg-white transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-slate-900">{tmpl.title}</span>
-                      <span className="px-2 py-0.5 text-[10px] font-semibold bg-rose-100 text-rose-800 rounded-md">
+                      <span className="px-2 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 rounded-md">
                         {tmpl.property.propertyType}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600">
-                      Sy.No. {tmpl.property.surveyNo} | {tmpl.property.village}, {tmpl.property.mandal} | {tmpl.property.areaSqYards} Sq.Yds
+                    <p className="text-xs text-slate-600 tabular-nums">
+                      Sy.No. {tmpl.property.surveyNo} • {tmpl.property.village}, {tmpl.property.mandal} • {tmpl.property.areaSqYards} Sq.Yds
                     </p>
-                    <p className="text-[11px] text-slate-400">
-                      North: {tmpl.boundaries.northDim.raw} | South: {tmpl.boundaries.southDim.raw} | East: {tmpl.boundaries.eastDim.raw} | West: {tmpl.boundaries.westDim.raw}
+                    <p className="text-[11px] text-slate-400 font-mono tabular-nums">
+                      N: {tmpl.boundaries.northDim.raw} • S: {tmpl.boundaries.southDim.raw} • E: {tmpl.boundaries.eastDim.raw} • W: {tmpl.boundaries.westDim.raw}
                     </p>
                   </div>
                   <button
@@ -958,7 +959,7 @@ export const SavedPlansModal: React.FC<SavedPlansModalProps> = ({
                       onLoadPlan(tmpl);
                       onClose();
                     }}
-                    className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg cursor-pointer shrink-0 transition-all"
+                    className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg cursor-pointer shrink-0 transition-colors"
                   >
                     Load Template
                   </button>

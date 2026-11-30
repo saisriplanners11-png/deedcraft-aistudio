@@ -1,6 +1,6 @@
 {
   "stage": 9,
-  "status": "local implementation verified; clean committed-checkout build and production rollout pending",
+  "status": "clean committed-checkout build passed; release pushed; Render deployment verification pending",
   "candidateCases": 122,
   "rejectionChecks": 18,
   "unitTests": 422,
@@ -16,11 +16,14 @@
   "fullyDeclarative": false,
   "compatibility": "Dedicated application executors retain validation, calculations and record isolation; template records own conditional extra labels",
   "remaining": [
-    "Clean committed-checkout production build",
-    "Git push and production verification"
+    "Render deployment and live source/sample verification"
   ],
   "apiCurrentSamples": 125,
   "rendererProtocol": "passed",
   "currentRuleSampleEndpoints": 8,
-  "staleRendererBlocked": true
+  "staleRendererBlocked": true,
+  "verifiedOn": "2026-11-30",
+  "verifiedCommit": "b371c0b130e2f1daf41ff58a33e5482cdf1b3e15",
+  "cleanCheckoutBuild": "passed",
+  "cleanCheckoutTypecheck": "passed"
 }

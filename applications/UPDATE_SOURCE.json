@@ -1,0 +1,21 @@
+{
+  "source": "remix-remix-card-forms-studio-23_11_2026.zip",
+  "sha256": "28b32c9676fbd0bfe5e12407dd8f941958488a3ee873e7d4e00434de52a15c9d",
+  "integrated": "2026-11-29",
+  "changes": [
+    "Updated sidebar workspace and print preview",
+    "Separate Personal Search labels and filters in saved entries, status reports and CSV"
+  ],
+  "retained": [
+    "AccountGate and account-scoped draft and saved-record storage",
+    "Saved-deed picker and property-specific autofill",
+    "Authenticated extraction API and configured model with timeouts",
+    "Existing blank defaults and Back navigation",
+    "Existing deed rules, immutable templates and saved data"
+  ],
+  "excluded": [
+    "Demonstration records and personal-data samples",
+    "Standalone server, dependencies, local storage and automatic record expiry",
+    "AI Studio temporary artifacts"
+  ]
+}

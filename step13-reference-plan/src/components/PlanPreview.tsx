@@ -1,13 +1,11 @@
+import jsPDF from 'jspdf';
+import { capturePlan } from '../utils/capturePlan';
 import React, { useRef, useState } from 'react';
 import { PlanDocument, ValidationIssue, BoundaryDimensions, PropertyDetails } from '../types';
 import { PropertySketch } from './PropertySketch';
 import { BoxShapeControls } from './BoxShapeControls';
 import { generateLegalDescription, rotateBoundariesByQuarterTurns, parseDimension } from '../utils/dimensionUtils';
-import { Printer, Download, Edit3, AlertTriangle, CheckCircle2, Copy, FileCheck, RefreshCw, FileText, RotateCw, RotateCcw, Compass, Split, Sparkles, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Move } from 'lucide-react';
-import jsPDF from 'jspdf';
-import { capturePlan } from '../utils/capturePlan';
-import { Document, Packer, Paragraph, ImageRun } from 'docx';
-import { saveAs } from 'file-saver';
+import { Printer, Edit3, AlertTriangle, FileCheck, RefreshCw, RotateCw, RotateCcw, Compass, Split, Sparkles, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Move, Home } from 'lucide-react';
 import { toTeluguText } from '../utils/teluguTranslation';
 
 interface PlanPreviewProps {
@@ -16,6 +14,7 @@ interface PlanPreviewProps {
   onEdit: () => void;
   onSave: () => void;
   onNewPlan: () => void;
+  onLoadPlan?: (plan: PlanDocument) => void;
   onUpdateBoundaries?: (boundaries: BoundaryDimensions) => void;
   onUpdateProperty?: (property: PropertyDetails) => void;
 }
@@ -29,13 +28,29 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
   onUpdateBoundaries,
   onUpdateProperty,
 }) => {
-  const printContainerRef = useRef<HTMLDivElement>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
-  const [copiedText, setCopiedText] = useState(false);
+  const printContainerRef = useRef<HTMLDivElement>(null);
   const [showWarningModal, setShowWarningModal] = useState(false);
   const [syncNorthWithMap, setSyncNorthWithMap] = useState(true);
   const [autoAlignBoundariesWithMap, setAutoAlignBoundariesWithMap] = useState(true);
   const [isTelugu, setIsTelugu] = useState(false);
+  const [activeAdjustmentTab, setActiveAdjustmentTab] = useState<
+    | 'none'
+    | 'sync-style'
+    | 'plot-options'
+    | 'map-rotation'
+    | 'north-symbol'
+    | 'move-map'
+    | 'box-shape'
+    | 'map-scale'
+    | 'house-scale'
+    | 'boundary-scale'
+    | 'dimension-scale'
+    | 'road-scale'
+    | 'badge-scale'
+    | 'matter-scale'
+    | 'all'
+  >('map-rotation');
 
   const translateToTelugu = (text: string) => {
     return toTeluguText(text);
@@ -100,7 +115,7 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
     });
   };
 
-  const { propertyDescription, executantText, claimantText, details } = generateLegalDescription(doc);
+  const { executantText, claimantText, details } = generateLegalDescription(doc);
 
   const errors = validationIssues.filter((i) => i.severity === 'error');
   const warnings = validationIssues.filter((i) => i.severity === 'warning');
@@ -170,407 +185,383 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
     }
   };
 
-  const handleCopyLegalText = () => {
-    if (isTelugu) {
-      const formattedExecs = `ఈ క్రయ విక్రయ దస్తావేజు నిర్వహణకర్తలు:-\n${translateToTelugu(executantText)}`;
-      const fullText = `రిజిస్ట్రేషన్ ప్లాన్\n\n${translateToTelugu(propertyDescription)}\n\n${formattedExecs}\n\nహక్కుదారులు: ${translateToTelugu(claimantText)}`;
-      navigator.clipboard.writeText(fullText);
-    } else {
-      const formattedExecs = `THIS SALE DEED IS MADE AND EXECUTED ON [DATE] BY:- \n${executantText} \n(HEREINAFTER CALLED THE "VENDOR/S") OF THE ONE PART.`;
-      const fullText = `${doc.title || 'Property Plan'}\n\n${propertyDescription}\n\n${formattedExecs}\n\nCLAIMANT/S: ${claimantText}`;
-      navigator.clipboard.writeText(fullText);
-    }
-    setCopiedText(true);
-    setTimeout(() => setCopiedText(false), 2500);
-  };
-
   return (
-    <div className="space-y-6 print:space-y-0 print:m-0 print:p-0 print:w-full">
-      {/* Top Action Bar */}
-      <div className="bg-white p-4 rounded-xl border border-black shadow-xs flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            id="btn-preview-edit"
-            onClick={onEdit}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-black text-xs font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer"
-          >
-            <Edit3 className="w-4 h-4 text-black" />
-            Edit Plan
-          </button>
-
-          <button
-            type="button"
-            id="btn-copy-text"
-            onClick={handleCopyLegalText}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-100 text-black text-xs font-semibold rounded-lg border border-black transition-all cursor-pointer"
-          >
-            {copiedText ? (
-              <>
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span className="text-emerald-700 font-bold">Text Copied!</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-4 h-4 text-black" />
-                <span>Copy Legal Text</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            id="btn-toggle-telugu"
-            onClick={() => setIsTelugu(!isTelugu)}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
-              isTelugu 
-                ? 'bg-rose-600 text-white border-rose-600 shadow-xs' 
-                : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'
-            }`}
-          >
-            <Sparkles className="w-4 h-4 text-amber-300" />
-            <span>{isTelugu ? 'తెలుగు (Active)' : 'తెలుగులోకి మార్చు (Telugu)'}</span>
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            id="btn-preview-save"
-            onClick={onSave}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-black text-xs font-semibold rounded-lg transition-all cursor-pointer"
-          >
-            <FileCheck className="w-4 h-4 text-black" />
-            Save Plan
-          </button>
-
-          <button
-            type="button"
-            id="btn-preview-new"
-            onClick={onNewPlan}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-black text-xs font-semibold rounded-lg transition-all cursor-pointer"
-          >
-            <RefreshCw className="w-4 h-4 text-black" />
-            New Plan
-          </button>
-
-          <button
-            type="button"
-            id="btn-preview-print"
-            onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold uppercase tracking-wider rounded-lg shadow-xs transition-all cursor-pointer"
-          >
-            <Printer className="w-4 h-4 text-amber-400" />
-            Print Plan
-          </button>
-
-
-
-          <button
-            type="button"
-            id="btn-preview-export-pdf"
-            disabled={isExportingPdf}
-            onClick={handleExportPdf}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold uppercase tracking-wider rounded-lg shadow-xs transition-all cursor-pointer disabled:opacity-50"
-          >
-            <Download className="w-4 h-4 text-white" />
-            {isExportingPdf ? 'Generating PDF...' : 'Export PDF'}
-          </button>
-        </div>
-      </div>
-
-      {/* Quick Map Adjustments: Map Rotation, North Rotation & Map Scale (Print Hidden) */}
-      {onUpdateBoundaries && (
-        <div className="bg-white p-3 rounded-xl border border-black/20 shadow-2xs space-y-2.5 print:hidden text-xs grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-              <span className="font-bold text-slate-800 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                <RotateCw className="w-3.5 h-3.5 text-rose-600" />
-                Sketch Adjustments (స్కెచ్ రొటేషన్ & స్కేలింగ్):
+    <div className="flex flex-col lg:flex-row items-start gap-6 print:block print:m-0 print:p-0 print:w-full">
+      {/* ================= LEFT SIDE: ALL OPTIONS & ACTIONS ================= */}
+      <div className="w-full lg:w-[370px] xl:w-[410px] shrink-0 space-y-3.5 print:hidden lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto studio-scroll lg:pr-1.5">
+        {/* Quick Map Adjustments: Selectable Option Tabs */}
+        {onUpdateBoundaries && (
+          <div className="bg-white p-3.5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3 text-xs">
+            {/* 1. Header Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+              <span className="font-bold text-slate-900 uppercase tracking-wider text-[10.5px] flex items-center gap-1.5">
+                <RotateCw className="w-3.5 h-3.5 text-rose-700" />
+                Sketch Options
               </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onUpdateBoundaries({ ...doc.boundaries, mapRotation: 0, northRotation: 0, mapOffsetX: 0, mapOffsetY: 0, boxShapeMode: 'auto', boxAlignH: 'center', boxAlignV: 'center', boxStraightSides: { west: false, east: false, north: false, south: false }, boxSkewX: 0, boxSkewY: 0, sketchScale: 100, textScale: 100 })}
-                  className="px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded cursor-pointer transition-colors"
-                >
-                  Reset All (రీసెట్)
-                </button>
-              </div>
-            </div>
-
-            {/* Top Controls Row */}
-            <div className="flex flex-wrap items-center gap-2.5 pb-2 border-b border-slate-100">
-            <label
-              htmlFor="preview-sync-north-checkbox"
-              className={`flex items-center gap-2 text-[11px] font-medium px-2.5 py-1 rounded-lg border cursor-pointer select-none transition-colors ${
-                syncNorthWithMap
-                  ? 'bg-rose-50 text-rose-800 border-rose-300 font-semibold shadow-2xs'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              <input
-                type="checkbox"
-                id="preview-sync-north-checkbox"
-                checked={syncNorthWithMap}
-                onChange={(e) => handleToggleSyncNorth(e.target.checked)}
-                className="rounded text-rose-600 focus:ring-rose-500 w-3.5 h-3.5 cursor-pointer"
-              />
-              Sync North with Map (మ్యాప్‌తో పాటు కంపాస్ స్టాండర్డ్ డైరెక్షన్‌లో తిరుగును)
-            </label>
-
-            <label
-              htmlFor="preview-auto-align-checkbox"
-              className={`flex items-center gap-2 text-[11px] font-medium px-2.5 py-1 rounded-lg border cursor-pointer select-none transition-colors ${
-                autoAlignBoundariesWithMap
-                  ? 'bg-blue-50 text-blue-800 border-blue-300 font-semibold'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              <input
-                type="checkbox"
-                id="preview-auto-align-checkbox"
-                checked={autoAlignBoundariesWithMap}
-                onChange={(e) => setAutoAlignBoundariesWithMap(e.target.checked)}
-                className="rounded text-blue-600 focus:ring-blue-500 w-3.5 h-3.5 cursor-pointer"
-              />
-              Auto-Align Boundaries & Dims (బౌండరీలు & కొలతలు ఆటో-అలైన్)
-            </label>
-
-            {/* Boundaries & House Measurements Font Style (Bold కాకుండా) */}
-            <div className="flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200 text-[11px] ml-auto">
-              <span className="text-slate-500 font-medium mr-1">Style:</span>
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => onUpdateBoundaries({ ...doc.boundaries, boundaryFontWeight: 'normal' })}
-                className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-                  (doc.boundaries.boundaryFontWeight || 'normal') === 'normal'
-                    ? 'bg-emerald-600 text-white font-semibold shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-200'
-                }`}
-                title="బౌండరీలు మరియు హౌస్ కొలతలు Bold కాకుండా సాధారణ వెయిట్‌తో కనిపిస్తాయి"
-              >
-                ✓ Normal (Bold కాకుండా)
-              </button>
-              <button
-                type="button"
-                onClick={() => onUpdateBoundaries({ ...doc.boundaries, boundaryFontWeight: 'bold' })}
-                className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-                  doc.boundaries.boundaryFontWeight === 'bold'
-                    ? 'bg-slate-800 text-white font-semibold shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-200'
+                onClick={() => setActiveAdjustmentTab((prev) => (prev === 'all' ? 'none' : 'all'))}
+                className={`px-2.5 py-1 text-[10.5px] font-semibold rounded-md border cursor-pointer transition-colors ${
+                  activeAdjustmentTab === 'all'
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                Bold
+                {activeAdjustmentTab === 'all' ? 'Collapse All (మూసివేయి)' : 'Show All (అన్నీ చూపు)'}
               </button>
-            </div>
-          </div>
-
-          {/* Dual Plot & Cadastral Quick Controls (matches photo sample) */}
-          <div className="p-2.5 bg-gradient-to-r from-rose-50/70 via-amber-50/40 to-blue-50/50 rounded-lg border border-rose-200 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
-                <Split className="w-3.5 h-3.5 text-rose-700" />
-                Plot Options:
-              </span>
-
-              {/* Red Border Toggle */}
-              <button
-                type="button"
-                onClick={() => onUpdateBoundaries({ ...doc.boundaries, highlightBoundaryRed: !doc.boundaries.highlightBoundaryRed })}
-                className={`px-2 py-1 text-[10.5px] font-bold rounded-md border flex items-center gap-1 transition-all cursor-pointer ${
-                  doc.boundaries.highlightBoundaryRed
-                    ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                }`}
-                title="రిజిస్ట్రేషన్ ప్లాన్ ఎరుపు రంగు బోర్డర్"
-              >
-                <span className="w-2 h-2 rounded-full bg-rose-300"></span>
-                <span>{doc.boundaries.highlightBoundaryRed ? '✓ Red Border Active' : 'Red Border (ఎరుపు అవుట్‌లైన్)'}</span>
-              </button>
-
-              {/* CAD Dimension Arrows Toggle */}
               <button
                 type="button"
                 onClick={() =>
                   onUpdateBoundaries({
                     ...doc.boundaries,
-                    dimensionLineStyle: doc.boundaries.dimensionLineStyle === 'arrows' ? 'standard' : 'arrows',
+                    mapRotation: 0,
+                    northRotation: 0,
+                    mapOffsetX: 0,
+                    mapOffsetY: 0,
+                    boxShapeMode: 'auto',
+                    boxAlignH: 'center',
+                    boxAlignV: 'center',
+                    boxStraightSides: { west: false, east: false, north: false, south: false },
+                    boxSkewX: 0,
+                    boxSkewY: 0,
+                    sketchScale: 100,
+                    houseMapScale: 100,
+                    houseScale: 100,
+                    boundaryScale: 100,
+                    dimensionScale: 100,
+                    roadScale: 100,
+                    textScale: 100,
+                    plotTextScale: 100,
+                    houseBadgeScale: 100,
                   })
                 }
-                className={`px-2 py-1 text-[10.5px] font-bold rounded-md border flex items-center gap-1 transition-all cursor-pointer ${
-                  doc.boundaries.dimensionLineStyle === 'arrows' || doc.boundaries.dualPlot?.enabled
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                }`}
-                title="CAD స్టైల్ యారో లైన్లు మరియు ఎక్స్‌టెన్షన్ కొలతలు"
+                className="px-2.5 py-1 text-[10.5px] font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 rounded-md cursor-pointer transition-colors"
               >
-                <span className="font-mono text-xs">↔</span>
-                <span>
-                  {doc.boundaries.dimensionLineStyle === 'arrows' || doc.boundaries.dualPlot?.enabled
-                    ? '✓ CAD Arrows Active'
-                    : 'CAD Arrows (యారో లైన్లు)'}
-                </span>
+                Reset All (రీసెట్)
               </button>
+            </div>
+          </div>
 
-              {/* Dual Plot Mode Toggle */}
+          {/* 2. Ordered Option Selector Buttons (2 Columns inside Left Sidebar) */}
+          <div className="grid grid-cols-2 gap-1.5">
+            {[
+              { id: 'sync-style', label: 'Sync & Style', badge: (doc.boundaries.boundaryFontWeight || 'normal') === 'bold' ? 'Bold' : 'Normal' },
+              { id: 'plot-options', label: 'Plot Options', badge: doc.boundaries.dualPlot?.enabled ? 'Dual' : doc.boundaries.highlightBoundaryRed ? 'Red' : 'Std' },
+              { id: 'map-rotation', label: 'Map Rotation', badge: `${doc.boundaries.mapRotation || 0}°` },
+              { id: 'north-symbol', label: 'North Symbol', badge: `${doc.boundaries.northRotation || 0}°` },
+              { id: 'move-map', label: 'Move Map', badge: `${doc.boundaries.mapOffsetX || 0},${doc.boundaries.mapOffsetY || 0}` },
+              { id: 'box-shape', label: 'Box Shape', badge: (doc.boundaries.boxShapeMode || 'auto').toUpperCase() },
+              { id: 'map-scale', label: 'Map Scale', badge: `${doc.boundaries.sketchScale ?? 100}%` },
+              { id: 'house-scale', label: 'House Map Scale', badge: `${doc.boundaries.houseMapScale ?? doc.boundaries.houseScale ?? 100}%` },
+              { id: 'boundary-scale', label: 'Boundaries Scale', badge: `${doc.boundaries.boundaryScale ?? 100}%` },
+              { id: 'dimension-scale', label: 'Dimensions Scale', badge: `${doc.boundaries.dimensionScale ?? 100}%` },
+              { id: 'road-scale', label: 'Road Scale', badge: `${doc.boundaries.roadScale ?? 100}%` },
+              { id: 'badge-scale', label: 'Plot & House Scale', badge: `${doc.boundaries.plotTextScale ?? 100}%` },
+              { id: 'matter-scale', label: 'Doc Matter Scale', badge: `${doc.boundaries.textScale ?? 100}%` },
+            ].map((opt) => {
+              const isActive = activeAdjustmentTab === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setActiveAdjustmentTab((prev) => (prev === opt.id ? 'none' : (opt.id as typeof activeAdjustmentTab)))}
+                  className={`px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer flex items-center justify-between gap-1 ${
+                    isActive
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs font-semibold'
+                      : 'bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border-slate-200/90 font-medium'
+                  }`}
+                >
+                  <span className="text-[10.5px] truncate">{opt.label}</span>
+                  <span
+                    className={`text-[9.5px] px-1.5 py-0.5 rounded font-mono tabular-nums shrink-0 ${
+                      isActive ? 'bg-rose-700 text-white' : 'bg-white text-slate-600 border border-slate-200/90'
+                    }`}
+                  >
+                    {opt.badge}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 3. Selected Option Content Panel */}
+          {activeAdjustmentTab === 'none' && (
+            <div className="text-center py-2 text-[11px] text-slate-500 bg-slate-50/70 rounded-lg border border-dashed border-slate-200">
+              పైన ఉన్న ఆప్షన్లలో మీకు కావలసిన ఆప్షన్‌ను సెలెక్ట్ చేయండి — ఆ ఆప్షన్ సెట్టింగ్స్ ఇక్కడ కనిపిస్తాయి.
+            </div>
+          )}
+
+          {(activeAdjustmentTab === 'sync-style' || activeAdjustmentTab === 'all') && (
+            <div className="flex flex-wrap items-center gap-2 bg-[#F8FAFC] p-2.5 rounded-lg border border-slate-200/90">
+              <label
+                htmlFor="preview-sync-north-checkbox"
+                className={`flex items-center gap-2 text-[11px] font-medium px-2.5 py-1.5 rounded-lg border cursor-pointer select-none transition-colors ${
+                  syncNorthWithMap
+                    ? 'bg-rose-50/70 text-rose-800 border-rose-200 font-semibold'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  id="preview-sync-north-checkbox"
+                  checked={syncNorthWithMap}
+                  onChange={(e) => handleToggleSyncNorth(e.target.checked)}
+                  className="rounded accent-rose-700 w-3.5 h-3.5 cursor-pointer"
+                />
+                Sync North with Map (మ్యాప్‌తో పాటు కంపాస్ స్టాండర్డ్ డైరెక్షన్‌లో తిరుగును)
+              </label>
+
+              <label
+                htmlFor="preview-auto-align-checkbox"
+                className={`flex items-center gap-2 text-[11px] font-medium px-2.5 py-1.5 rounded-lg border cursor-pointer select-none transition-colors ${
+                  autoAlignBoundariesWithMap
+                    ? 'bg-slate-900 text-white border-slate-900 font-semibold'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  id="preview-auto-align-checkbox"
+                  checked={autoAlignBoundariesWithMap}
+                  onChange={(e) => setAutoAlignBoundariesWithMap(e.target.checked)}
+                  className="rounded accent-rose-700 w-3.5 h-3.5 cursor-pointer"
+                />
+                Auto-Align Boundaries & Dims (బౌండరీలు & కొలతలు ఆటో-అలైన్)
+              </label>
+
+              <div className="flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-slate-200/90 text-[11px] ml-auto">
+                <span className="text-slate-500 font-medium mr-1">Style:</span>
+                <button
+                  type="button"
+                  onClick={() => onUpdateBoundaries({ ...doc.boundaries, boundaryFontWeight: 'normal' })}
+                  className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                    (doc.boundaries.boundaryFontWeight || 'normal') === 'normal'
+                      ? 'bg-slate-900 text-white font-semibold shadow-2xs'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                  title="బౌండరీలు మరియు హౌస్ కొలతలు Bold కాకుండా సాధారణ వెయిట్‌తో కనిపిస్తాయి"
+                >
+                  Normal (సాధారణ)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateBoundaries({ ...doc.boundaries, boundaryFontWeight: 'bold' })}
+                  className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                    doc.boundaries.boundaryFontWeight === 'bold'
+                      ? 'bg-rose-700 text-white font-semibold shadow-2xs'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Bold
+                </button>
+              </div>
+            </div>
+          )}
+
+          {(activeAdjustmentTab === 'plot-options' || activeAdjustmentTab === 'all') && (
+            <div className="p-2.5 bg-[#F8FAFC] rounded-lg border border-slate-200/90 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
+                  <Split className="w-3.5 h-3.5 text-rose-700" />
+                  Plot Options:
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => onUpdateBoundaries({ ...doc.boundaries, highlightBoundaryRed: !doc.boundaries.highlightBoundaryRed })}
+                  className={`px-2.5 py-1 text-[10.5px] font-semibold rounded-md border flex items-center gap-1 transition-all cursor-pointer ${
+                    doc.boundaries.highlightBoundaryRed
+                      ? 'bg-rose-700 text-white border-rose-700 shadow-2xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  }`}
+                  title="రిజిస్ట్రేషన్ ప్లాన్ ఎరుపు రంగు బోర్డర్"
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${doc.boundaries.highlightBoundaryRed ? 'bg-white' : 'bg-rose-600'}`}></span>
+                  <span>{doc.boundaries.highlightBoundaryRed ? 'Red Border Active' : 'Red Border (ఎరుపు అవుట్‌లైన్)'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateBoundaries({
+                      ...doc.boundaries,
+                      dimensionLineStyle: doc.boundaries.dimensionLineStyle === 'arrows' ? 'standard' : 'arrows',
+                    })
+                  }
+                  className={`px-2.5 py-1 text-[10.5px] font-semibold rounded-md border flex items-center gap-1 transition-all cursor-pointer ${
+                    doc.boundaries.dimensionLineStyle === 'arrows' || doc.boundaries.dualPlot?.enabled
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  }`}
+                  title="CAD స్టైల్ యారో లైన్లు మరియు ఎక్స్‌టెన్షన్ కొలతలు"
+                >
+                  <span className="font-mono text-xs">↔</span>
+                  <span>
+                    {doc.boundaries.dimensionLineStyle === 'arrows' || doc.boundaries.dualPlot?.enabled
+                      ? 'CAD Arrows Active'
+                      : 'CAD Arrows (యారో లైన్లు)'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const isEnabled = !doc.boundaries.dualPlot?.enabled;
+                    onUpdateBoundaries({
+                      ...doc.boundaries,
+                      dualPlot: {
+                        enabled: isEnabled,
+                        plot1No: doc.boundaries.dualPlot?.plot1No || '50',
+                        plot2No: doc.boundaries.dualPlot?.plot2No || '69',
+                        dividerOrientation: doc.boundaries.dualPlot?.dividerOrientation || 'horizontal',
+                        dividerRatio: doc.boundaries.dualPlot?.dividerRatio || 0.5,
+                        showDividerDimension: doc.boundaries.dualPlot?.showDividerDimension !== false,
+                        extendDividerOutside: doc.boundaries.dualPlot?.extendDividerOutside !== false,
+                        plotTextOrientation: doc.boundaries.dualPlot?.plotTextOrientation || 'vertical',
+                      },
+                      dimensionLineStyle: isEnabled ? 'arrows' : doc.boundaries.dimensionLineStyle,
+                    });
+                  }}
+                  className={`px-2.5 py-1 text-[10.5px] font-semibold rounded-md border flex items-center gap-1 transition-all cursor-pointer ${
+                    doc.boundaries.dualPlot?.enabled
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <span>{doc.boundaries.dualPlot?.enabled ? 'Dual Plot (Plot 50 & 69)' : 'Dual Plot Mode'}</span>
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={() => {
-                  const isEnabled = !doc.boundaries.dualPlot?.enabled;
-                  onUpdateBoundaries({
+                  const updatedBoundaries: BoundaryDimensions = {
                     ...doc.boundaries,
+                    northBoundary: "24' ROAD",
+                    northDim: parseDimension("24'", 'Feet'),
+                    southBoundary: "33' ROAD",
+                    southDim: parseDimension("24'", 'Feet'),
+                    westBoundary: "OPEN PLOT NO.51 OF VENDORS (45') & OPEN PLOT NOS.68 OF VENDORS (45')",
+                    westDim: parseDimension("90'", 'Feet'),
+                    eastBoundary: "OPEN PLOT NO.49 OF VENDORS (45') & OPEN PLOT NO.70 OF VENDORS (45')",
+                    eastDim: parseDimension("90'", 'Feet'),
+                    roadWidth: "24'-0\"",
+                    roadSides: ['North', 'South'],
+                    cornerProperty: true,
+                    dimensionUnit: 'Feet',
+                    highlightBoundaryRed: true,
+                    dimensionLineStyle: 'arrows',
                     dualPlot: {
-                      enabled: isEnabled,
-                      plot1No: doc.boundaries.dualPlot?.plot1No || '50',
-                      plot2No: doc.boundaries.dualPlot?.plot2No || '69',
-                      dividerOrientation: doc.boundaries.dualPlot?.dividerOrientation || 'horizontal',
-                      dividerRatio: doc.boundaries.dualPlot?.dividerRatio || 0.5,
-                      showDividerDimension: doc.boundaries.dualPlot?.showDividerDimension !== false,
-                      extendDividerOutside: doc.boundaries.dualPlot?.extendDividerOutside !== false,
-                      plotTextOrientation: doc.boundaries.dualPlot?.plotTextOrientation || 'vertical',
+                      enabled: true,
+                      plot1No: '50',
+                      plot2No: '69',
+                      dividerOrientation: 'horizontal',
+                      dividerRatio: 0.5,
+                      showDividerDimension: true,
+                      extendDividerOutside: true,
+                      plotTextOrientation: 'vertical',
                     },
-                    dimensionLineStyle: isEnabled ? 'arrows' : doc.boundaries.dimensionLineStyle,
-                  });
+                    westSegments: [
+                      { name: 'OPEN PLOT NO.51 OF VENDORS', dimension: "45'" },
+                      { name: 'OPEN PLOT NOS.68 OF VENDORS', dimension: "45'" },
+                    ],
+                    eastSegments: [
+                      { name: 'OPEN PLOT NO.49 OF VENDORS', dimension: "45'" },
+                      { name: 'OPEN PLOT NO.70 OF VENDORS', dimension: "45'" },
+                    ],
+                  };
+                  onUpdateBoundaries(updatedBoundaries);
+                  if (onUpdateProperty) {
+                    onUpdateProperty({
+                      ...doc.property,
+                      plotNo: '50 & 69',
+                      propertyType: 'Open Place',
+                    });
+                  }
                 }}
-                className={`px-2.5 py-1 text-[10.5px] font-bold rounded-md border flex items-center gap-1 transition-all cursor-pointer ${
-                  doc.boundaries.dualPlot?.enabled
-                    ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                }`}
+                className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-700 hover:bg-rose-800 text-white text-[11px] font-bold rounded-md shadow-xs cursor-pointer transition-all ml-auto"
+                title="ఫోటోలోని Plot 50 & 69, 24'x90', 2 Roads, Segmented Boundaries మరియు Red Border శాంపిల్ ను ఆటోమేటిక్ గా లోడ్ చేస్తుంది"
               >
-                <span>{doc.boundaries.dualPlot?.enabled ? '✓ Dual Plot (Plot 50 & 69)' : 'Dual Plot Mode'}</span>
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Load Photo Sample (ఫోటో శాంపిల్)</span>
               </button>
             </div>
+          )}
 
-            {/* 1-Click Load Sample from Photo */}
-            <button
-              type="button"
-              onClick={() => {
-                const updatedBoundaries: BoundaryDimensions = {
-                  ...doc.boundaries,
-                  northBoundary: "24' ROAD",
-                  northDim: parseDimension("24'", 'Feet'),
-                  southBoundary: "33' ROAD",
-                  southDim: parseDimension("24'", 'Feet'),
-                  westBoundary: "OPEN PLOT NO.51 OF VENDORS (45') & OPEN PLOT NOS.68 OF VENDORS (45')",
-                  westDim: parseDimension("90'", 'Feet'),
-                  eastBoundary: "OPEN PLOT NO.49 OF VENDORS (45') & OPEN PLOT NO.70 OF VENDORS (45')",
-                  eastDim: parseDimension("90'", 'Feet'),
-                  roadWidth: "24'-0\"",
-                  roadSides: ['North', 'South'],
-                  cornerProperty: true,
-                  dimensionUnit: 'Feet',
-                  highlightBoundaryRed: true,
-                  dimensionLineStyle: 'arrows',
-                  dualPlot: {
-                    enabled: true,
-                    plot1No: '50',
-                    plot2No: '69',
-                    dividerOrientation: 'horizontal',
-                    dividerRatio: 0.5,
-                    showDividerDimension: true,
-                    extendDividerOutside: true,
-                    plotTextOrientation: 'vertical',
-                  },
-                  westSegments: [
-                    { name: 'OPEN PLOT NO.51 OF VENDORS', dimension: "45'" },
-                    { name: 'OPEN PLOT NOS.68 OF VENDORS', dimension: "45'" },
-                  ],
-                  eastSegments: [
-                    { name: 'OPEN PLOT NO.49 OF VENDORS', dimension: "45'" },
-                    { name: 'OPEN PLOT NO.70 OF VENDORS', dimension: "45'" },
-                  ],
-                };
-                onUpdateBoundaries(updatedBoundaries);
-                if (onUpdateProperty) {
-                  onUpdateProperty({
-                    ...doc.property,
-                    plotNo: '50 & 69',
-                    propertyType: 'Open Place',
-                  });
-                }
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-700 hover:bg-rose-800 text-white text-[11px] font-bold rounded-md shadow-xs cursor-pointer transition-all ml-auto"
-              title="ఫోటోలోని Plot 50 & 69, 24'x90', 2 Roads, Segmented Boundaries మరియు Red Border శాంపిల్ ను ఆటోమేటిక్ గా లోడ్ చేస్తుంది"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Load Photo Sample (ఫోటో శాంపిల్)</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-            {/* Map Rotation (User requested feature) */}
-            <div className="flex flex-col gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200">
+          {(activeAdjustmentTab === 'map-rotation' || activeAdjustmentTab === 'all') && (
+            <div className="flex flex-col justify-between gap-2 bg-[#F8FAFC] p-3 rounded-lg border border-slate-200/90">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
-                  <RotateCw className="w-3 h-3 text-rose-600" />
-                  Map Rotation:
+                <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                  <RotateCw className="w-3.5 h-3.5 text-rose-700" />
+                  Map Rotation (మ్యాప్ రొటేషన్):
                 </label>
-                <span className="text-[11px] font-extrabold text-rose-700 bg-white px-1.5 py-0.5 rounded border border-slate-200">
+                <span className="text-[11px] font-bold text-rose-700 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
                   {doc.boundaries.mapRotation || 0}°
                 </span>
               </div>
-              <input 
-                type="range" 
-                min="0" 
-                max="359" 
+              <input
+                type="range"
+                min="0"
+                max="359"
                 value={doc.boundaries.mapRotation || 0}
                 onChange={(e) => handlePreviewMapRotation(parseInt(e.target.value, 10))}
-                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
+                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-700"
               />
-              <div className="flex items-center justify-between gap-1 text-[9px]">
-                {[
-                  { label: '0°', deg: 0, title: 'Standard North Up (0°)' },
-                  { label: '90°', deg: 90, title: '90° Standard Direction' },
-                  { label: '180°', deg: 180, title: '180° Standard Direction' },
-                  { label: '270°', deg: 270, title: '270° Standard Direction' },
-                  { label: '360°', deg: 360, title: '360° Full Standard Rotation' },
-                ].map(({ label, deg, title }) => {
-                  const currentRot = doc.boundaries.mapRotation || 0;
-                  const isSelected = deg === 360 ? currentRot === 0 : currentRot === deg;
-                  return (
-                    <button
-                      key={deg}
-                      type="button"
-                      title={title}
-                      onClick={() => handlePreviewMapRotation(deg === 360 ? 0 : deg)}
-                      className={`px-1.5 py-0.5 rounded font-semibold cursor-pointer border ${
-                        isSelected
-                          ? 'bg-rose-600 text-white border-rose-600'
-                          : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { label: '0°', deg: 0, title: 'Standard North Up (0°)' },
+                    { label: '90°', deg: 90, title: '90° Standard Direction' },
+                    { label: '180°', deg: 180, title: '180° Standard Direction' },
+                    { label: '270°', deg: 270, title: '270° Standard Direction' },
+                    { label: '360°', deg: 360, title: '360° Full Standard Rotation' },
+                  ].map(({ label, deg, title }) => {
+                    const currentRot = doc.boundaries.mapRotation || 0;
+                    const isSelected = deg === 360 ? currentRot === 0 : currentRot === deg;
+                    return (
+                      <button
+                        key={deg}
+                        type="button"
+                        title={title}
+                        onClick={() => handlePreviewMapRotation(deg === 360 ? 0 : deg)}
+                        className={`px-2.5 py-1 rounded font-semibold cursor-pointer border tabular-nums transition-colors ${
+                          isSelected
+                            ? 'bg-rose-700 text-white border-rose-700'
+                            : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
                 <button
                   type="button"
                   onClick={handlePreviewAlignBoundaries}
                   title="Align Boundaries & Dimensions with current Map rotation"
-                  className="px-1.5 py-0.5 rounded font-bold cursor-pointer border bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300 flex items-center gap-0.5 ml-auto"
+                  className="px-2.5 py-1 rounded font-semibold cursor-pointer border bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200 flex items-center gap-1"
                 >
-                  <RefreshCw className="w-2.5 h-2.5 text-amber-600" />
-                  Align
+                  <RefreshCw className="w-3 h-3 text-amber-700" />
+                  Align Boundaries
                 </button>
               </div>
             </div>
+          )}
 
-            {/* North Rotation & Symbol Style */}
-            <div className="flex flex-col gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200">
+          {(activeAdjustmentTab === 'north-symbol' || activeAdjustmentTab === 'all') && (
+            <div className="flex flex-col justify-between gap-2 bg-[#F8FAFC] p-3 rounded-lg border border-slate-200/90">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
-                  <Compass className="w-3 h-3 text-blue-600" />
-                  North Symbol & Rotation:
+                <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                  <Compass className="w-3.5 h-3.5 text-slate-700" />
+                  North Symbol & Rotation (కంపాస్ స్టైల్ & రొటేషన్):
                 </label>
-                <span className="text-[11px] font-extrabold text-blue-700 bg-white px-1.5 py-0.5 rounded border border-slate-200">
+                <span className="text-[11px] font-bold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
                   {doc.boundaries.northRotation || 0}°
                 </span>
               </div>
 
-              {/* North Symbol Style Selector */}
-              <div className="grid grid-cols-4 gap-1 text-[9.5px]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10.5px]">
                 {[
                   { id: 'cadastral', label: 'డీడ్ సర్వే' },
                   { id: 'compass', label: 'కంపాస్' },
@@ -584,7 +575,7 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                       key={id}
                       type="button"
                       onClick={() => onUpdateBoundaries({ ...doc.boundaries, northSymbolStyle: id as any })}
-                      className={`px-1 py-1 rounded text-center font-bold cursor-pointer border transition-colors ${
+                      className={`px-2 py-1 rounded text-center font-semibold cursor-pointer border transition-colors whitespace-nowrap ${
                         isSelected
                           ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
                           : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
@@ -597,15 +588,15 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                 })}
               </div>
 
-              <input 
-                type="range" 
-                min="0" 
-                max="359" 
+              <input
+                type="range"
+                min="0"
+                max="359"
                 value={doc.boundaries.northRotation || 0}
                 onChange={(e) => handlePreviewNorthRotation(parseInt(e.target.value, 10))}
-                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
               />
-              <div className="flex items-center justify-between gap-1 text-[9px]">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
                 {[
                   { label: 'N (0°)', deg: 0 },
                   { label: 'E (90°)', deg: 90 },
@@ -621,9 +612,9 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                       key={deg}
                       type="button"
                       onClick={() => handlePreviewNorthRotation(targetDeg)}
-                      className={`px-1.5 py-0.5 rounded font-semibold cursor-pointer border ${
+                      className={`px-2.5 py-1 rounded font-semibold cursor-pointer border tabular-nums transition-colors ${
                         isSelected
-                          ? 'bg-blue-600 text-white border-blue-600'
+                          ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
                       }`}
                     >
@@ -633,23 +624,23 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                 })}
               </div>
             </div>
-            </div>
+          )}
 
-            {/* Move Map Position (Left / Right / Top / Bottom) */}
-            <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-2">
+          {(activeAdjustmentTab === 'move-map' || activeAdjustmentTab === 'all') && (
+            <div className="bg-[#F8FAFC] p-3 rounded-lg border border-slate-200/90 flex flex-col justify-between gap-2.5">
               <div className="flex items-center justify-between gap-2">
                 <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                  <Move className="w-3.5 h-3.5 text-emerald-600" />
-                  Move Map Position (మ్యాప్‌ను Left / Right / Top / Bottom జరపండి):
+                  <Move className="w-3.5 h-3.5 text-slate-700" />
+                  Move Map Position:
                 </label>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10.5px] font-extrabold text-emerald-700 bg-white px-2 py-0.5 rounded border border-emerald-200 font-mono">
+                  <span className="text-[10.5px] font-bold text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
                     X: {doc.boundaries.mapOffsetX || 0}, Y: {doc.boundaries.mapOffsetY || 0}
                   </span>
                   <button
                     type="button"
                     onClick={() => onUpdateBoundaries({ ...doc.boundaries, mapOffsetX: 0, mapOffsetY: 0 })}
-                    className="text-[9.5px] text-slate-600 hover:text-slate-900 bg-white px-1.5 py-0.5 rounded border border-slate-200 cursor-pointer flex items-center gap-0.5"
+                    className="text-[10px] text-slate-600 hover:text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 cursor-pointer flex items-center gap-1"
                     title="Center Map Position"
                   >
                     <RotateCcw className="w-2.5 h-2.5" />
@@ -658,7 +649,7 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="grid grid-cols-4 gap-2">
                 <button
                   type="button"
                   onClick={() =>
@@ -667,7 +658,7 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                       mapOffsetX: Math.max(-250, (doc.boundaries.mapOffsetX || 0) - 10),
                     })
                   }
-                  className="px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  className="px-2 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors"
                 >
                   <ArrowLeft className="w-3 h-3" />
                   Left
@@ -680,7 +671,7 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                       mapOffsetY: Math.max(-250, (doc.boundaries.mapOffsetY || 0) - 10),
                     })
                   }
-                  className="px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  className="px-2 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors"
                 >
                   <ArrowUp className="w-3 h-3" />
                   Top
@@ -693,7 +684,7 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                       mapOffsetY: Math.min(250, (doc.boundaries.mapOffsetY || 0) + 10),
                     })
                   }
-                  className="px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  className="px-2 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors"
                 >
                   <ArrowDown className="w-3 h-3" />
                   Bottom
@@ -706,16 +697,16 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                       mapOffsetX: Math.min(250, (doc.boundaries.mapOffsetX || 0) + 10),
                     })
                   }
-                  className="px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  className="px-2 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors"
                 >
                   Right
                   <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-0.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-semibold text-slate-600 whitespace-nowrap">Left ↔ Right:</span>
+                  <span className="text-[10.5px] font-semibold text-slate-600 whitespace-nowrap">L ↔ R:</span>
                   <input
                     type="range"
                     min="-250"
@@ -723,11 +714,11 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                     step="5"
                     value={doc.boundaries.mapOffsetX || 0}
                     onChange={(e) => onUpdateBoundaries({ ...doc.boundaries, mapOffsetX: parseInt(e.target.value, 10) })}
-                    className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
+                    className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
                   />
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-semibold text-slate-600 whitespace-nowrap">Top ↕ Bottom:</span>
+                  <span className="text-[10.5px] font-semibold text-slate-600 whitespace-nowrap">T ↕ B:</span>
                   <input
                     type="range"
                     min="-250"
@@ -735,251 +726,465 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                     step="5"
                     value={doc.boundaries.mapOffsetY || 0}
                     onChange={(e) => onUpdateBoundaries({ ...doc.boundaries, mapOffsetY: parseInt(e.target.value, 10) })}
-                    className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
+                    className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
                   />
                 </div>
               </div>
             </div>
+          )}
 
-            {/* Plot Box Straight / Cross Adjustment Controls */}
+          {(activeAdjustmentTab === 'box-shape' || activeAdjustmentTab === 'all') && (
             <BoxShapeControls
               boundaries={doc.boundaries}
               onChange={onUpdateBoundaries}
-              compact
             />
-          </div>
-          <div className="space-y-2.5">
-            {/* Map Scale */}
-            <div className="flex flex-col gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200">
-              <div className="flex items-center justify-between">
-                <label className="text-[11px] font-bold text-slate-700">
-                  Map Scale:
-                </label>
-                <span className="text-[11px] font-extrabold text-slate-700 bg-white px-1.5 py-0.5 rounded border border-slate-200">
-                  {doc.boundaries.sketchScale ?? 100}%
-                </span>
-              </div>
-              <input 
-                type="range" 
-                min="50" 
-                max="150" 
-                step="1"
-                value={doc.boundaries.sketchScale ?? 100}
-                onChange={(e) => onUpdateBoundaries({ ...doc.boundaries, sketchScale: parseInt(e.target.value, 10) })}
-                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
-              />
-              <div className="flex items-center justify-end">
-                <button
-                  type="button"
-                  onClick={() => onUpdateBoundaries({ ...doc.boundaries, sketchScale: 100 })}
-                  className="text-[9px] text-slate-500 hover:text-slate-800 cursor-pointer"
-                >
-                  Reset (100%)
-                </button>
-              </div>
-            </div>
-            
-            {/* Boundaries Scale */}
-            <div className="flex flex-col gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200">
-              <div className="flex items-center justify-between">
-                <label className="text-[11px] font-bold text-slate-700">
-                  Boundaries & Plot Box Scale (బౌండరీలు & బాక్స్):
-                </label>
-                <span className="text-[11px] font-extrabold text-rose-700 bg-white px-1.5 py-0.5 rounded border border-slate-200 font-mono">
-                  {doc.boundaries.boundaryScale ?? 100}%
-                </span>
-              </div>
-              <input 
-                type="range" 
-                min="50" 
-                max="200" 
-                step="5"
-                value={doc.boundaries.boundaryScale ?? 100}
-                onChange={(e) => onUpdateBoundaries({ ...doc.boundaries, boundaryScale: parseInt(e.target.value, 10) })}
-                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
-              />
-              <div className="flex items-center justify-between text-[9px]">
-                {[80, 100, 130, 160].map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, boundaryScale: v })}
-                    className="text-slate-600 hover:text-slate-900 cursor-pointer"
-                  >
-                    {v}%
-                  </button>
-                ))}
-              </div>
-            </div>
+          )}
 
-
-            {/* Dimensions Scale */}
-            <div className="flex flex-col gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200">
+          {(activeAdjustmentTab === 'map-scale' || activeAdjustmentTab === 'all') && (
+            <div className="flex flex-col justify-between gap-2 bg-[#F8FAFC] p-3 rounded-lg border border-slate-200/90">
               <div className="flex items-center justify-between">
                 <label className="text-[11px] font-bold text-slate-700">
-                  Dimensions Scale (కొలతలు):
+                  Map Scale (మ్యాప్ సైజు):
                 </label>
-                <span className="text-[11px] font-extrabold text-blue-700 bg-white px-1.5 py-0.5 rounded border border-slate-200 font-mono">
-                  {doc.boundaries.dimensionScale ?? 100}%
-                </span>
-              </div>
-              <input 
-                type="range" 
-                min="50" 
-                max="200" 
-                step="5"
-                value={doc.boundaries.dimensionScale ?? 100}
-                onChange={(e) => onUpdateBoundaries({ ...doc.boundaries, dimensionScale: parseInt(e.target.value, 10) })}
-                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
-              />
-              <div className="flex items-center justify-between text-[9px]">
-                {[80, 100, 130, 160].map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, dimensionScale: v })}
-                    className="text-slate-600 hover:text-slate-900 cursor-pointer"
-                  >
-                    {v}%
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Road Scale */}
-            <div className="flex flex-col gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200">
-              <div className="flex items-center justify-between">
-                <label className="text-[11px] font-bold text-slate-700">
-                  Road Scaling (రోడ్డు వెడల్పు):
-                </label>
-                <span className="text-[11px] font-extrabold text-amber-700 bg-white px-1.5 py-0.5 rounded border border-slate-200 font-mono">
-                  {doc.boundaries.roadScale ?? 100}%
-                </span>
-              </div>
-              <input 
-                type="range" 
-                min="50" 
-                max="200" 
-                step="5"
-                value={doc.boundaries.roadScale ?? 100}
-                onChange={(e) => onUpdateBoundaries({ ...doc.boundaries, roadScale: parseInt(e.target.value, 10) })}
-                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-amber-600"
-              />
-              <div className="flex items-center justify-between text-[9px]">
-                {[70, 100, 130, 160].map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, roadScale: v })}
-                    className="text-slate-600 hover:text-slate-900 cursor-pointer"
-                  >
-                    {v}%
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Document Matter / Description & Parties Text Scale */}
-            <div className="flex flex-col gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200">
-              <div className="flex items-center justify-between">
-                <label className="text-[11px] font-bold text-slate-700">
-                  Document Matter Scale (షెడ్యూల్ & పార్టీల వివరాల సైజు):
-                </label>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-extrabold text-indigo-700 bg-white px-1.5 py-0.5 rounded border border-indigo-200 font-mono">
-                    {doc.boundaries.textScale ?? 100}%
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
+                    {doc.boundaries.sketchScale ?? 100}%
                   </span>
                   <button
                     type="button"
-                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, textScale: 100 })}
-                    className="text-[9px] text-slate-500 hover:text-slate-800 cursor-pointer"
+                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, sketchScale: 100 })}
+                    className="text-[10px] text-slate-600 hover:text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 cursor-pointer"
                   >
                     Reset (100%)
                   </button>
                 </div>
               </div>
-              <input 
-                type="range" 
-                min="50" 
-                max="150" 
-                step="2"
-                value={doc.boundaries.textScale ?? 100}
-                onChange={(e) => onUpdateBoundaries({ ...doc.boundaries, textScale: parseInt(e.target.value, 10) })}
-                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+              <input
+                type="range"
+                min="50"
+                max="150"
+                step="1"
+                value={doc.boundaries.sketchScale ?? 100}
+                onChange={(e) => onUpdateBoundaries({ ...doc.boundaries, sketchScale: parseInt(e.target.value, 10) })}
+                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-700"
               />
-              <div className="flex items-center justify-between text-[9px]">
-                {[60, 75, 90, 100, 115, 130].map((v) => (
+              <div className="flex items-center justify-between text-[10px]">
+                {[70, 85, 100, 120, 140].map((v) => (
                   <button
                     key={v}
                     type="button"
-                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, textScale: v })}
-                    className="text-slate-600 hover:text-slate-900 cursor-pointer"
+                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, sketchScale: v })}
+                    className={`px-2 py-0.5 rounded cursor-pointer border tabular-nums ${
+                      (doc.boundaries.sketchScale ?? 100) === v
+                        ? 'bg-rose-700 text-white border-rose-700 font-bold'
+                        : 'bg-white text-slate-600 border-slate-200 hover:text-slate-900'
+                    }`}
                   >
                     {v}%
                   </button>
                 ))}
               </div>
             </div>
+          )}
 
+          {(activeAdjustmentTab === 'house-scale' || activeAdjustmentTab === 'all') && (
+            <div className="flex flex-col justify-between gap-2 bg-[#F8FAFC] p-3 rounded-lg border border-slate-200/90">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                  <Home className="w-3.5 h-3.5 text-rose-700" />
+                  House Map Scale (ఇంటి మ్యాప్ సైజు):
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-rose-700 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
+                    {doc.boundaries.houseMapScale ?? doc.boundaries.houseScale ?? 100}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, houseMapScale: 100, houseScale: 100 })}
+                    className="text-[10px] text-slate-600 hover:text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 cursor-pointer"
+                  >
+                    Reset (100%)
+                  </button>
+                </div>
+              </div>
+              <input
+                type="range"
+                min="40"
+                max="220"
+                step="5"
+                value={doc.boundaries.houseMapScale ?? doc.boundaries.houseScale ?? 100}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value, 10);
+                  onUpdateBoundaries({ ...doc.boundaries, houseMapScale: val, houseScale: val });
+                }}
+                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-700"
+              />
+              <div className="flex items-center justify-between text-[10px]">
+                {[50, 75, 100, 125, 150, 180].map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, houseMapScale: v, houseScale: v })}
+                    className={`px-2 py-0.5 rounded cursor-pointer border tabular-nums ${
+                      (doc.boundaries.houseMapScale ?? doc.boundaries.houseScale ?? 100) === v
+                        ? 'bg-rose-700 text-white border-rose-700 font-bold'
+                        : 'bg-white text-slate-600 border-slate-200 hover:text-slate-900'
+                    }`}
+                  >
+                    {v}%
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] text-slate-500 pt-0.5">
+                ప్లాట్ లోపల ఇల్లు / భవనము యొక్క మ్యాప్ మరియు కొలతల సైజును (40% నుండి 220% వరకు) సులభంగా సర్దుబాటు చేయవచ్చు.
+              </p>
+            </div>
+          )}
 
-          </div>
+          {(activeAdjustmentTab === 'boundary-scale' || activeAdjustmentTab === 'all') && (
+            <div className="flex flex-col justify-between gap-2 bg-[#F8FAFC] p-3 rounded-lg border border-slate-200/90">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-slate-700">
+                  Boundaries Scale (బౌండరీల సైజు):
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-rose-700 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
+                    {doc.boundaries.boundaryScale ?? 100}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, boundaryScale: 100 })}
+                    className="text-[10px] text-slate-600 hover:text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 cursor-pointer"
+                  >
+                    Reset (100%)
+                  </button>
+                </div>
+              </div>
+              <input
+                type="range"
+                min="50"
+                max="200"
+                step="5"
+                value={doc.boundaries.boundaryScale ?? 100}
+                onChange={(e) => onUpdateBoundaries({ ...doc.boundaries, boundaryScale: parseInt(e.target.value, 10) })}
+                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-700"
+              />
+              <div className="flex items-center justify-between text-[10px]">
+                {[80, 100, 130, 160].map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, boundaryScale: v })}
+                    className={`px-2 py-0.5 rounded cursor-pointer border tabular-nums ${
+                      (doc.boundaries.boundaryScale ?? 100) === v
+                        ? 'bg-rose-700 text-white border-rose-700 font-bold'
+                        : 'bg-white text-slate-600 border-slate-200 hover:text-slate-900'
+                    }`}
+                  >
+                    {v}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(activeAdjustmentTab === 'dimension-scale' || activeAdjustmentTab === 'all') && (
+            <div className="flex flex-col justify-between gap-2 bg-[#F8FAFC] p-3 rounded-lg border border-slate-200/90">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-slate-700">
+                  Dimensions Scale (కొలతల సైజు):
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
+                    {doc.boundaries.dimensionScale ?? 100}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, dimensionScale: 100 })}
+                    className="text-[10px] text-slate-600 hover:text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 cursor-pointer"
+                  >
+                    Reset (100%)
+                  </button>
+                </div>
+              </div>
+              <input
+                type="range"
+                min="50"
+                max="200"
+                step="5"
+                value={doc.boundaries.dimensionScale ?? 100}
+                onChange={(e) => onUpdateBoundaries({ ...doc.boundaries, dimensionScale: parseInt(e.target.value, 10) })}
+                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
+              />
+              <div className="flex items-center justify-between text-[10px]">
+                {[80, 100, 130, 160].map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, dimensionScale: v })}
+                    className={`px-2 py-0.5 rounded cursor-pointer border tabular-nums ${
+                      (doc.boundaries.dimensionScale ?? 100) === v
+                        ? 'bg-slate-900 text-white border-slate-900 font-bold'
+                        : 'bg-white text-slate-600 border-slate-200 hover:text-slate-900'
+                    }`}
+                  >
+                    {v}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(activeAdjustmentTab === 'road-scale' || activeAdjustmentTab === 'all') && (
+            <div className="flex flex-col justify-between gap-2 bg-[#F8FAFC] p-3 rounded-lg border border-slate-200/90">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-slate-700">
+                  Road Scale (రోడ్డు వెడల్పు):
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
+                    {doc.boundaries.roadScale ?? 100}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, roadScale: 100 })}
+                    className="text-[10px] text-slate-600 hover:text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 cursor-pointer"
+                  >
+                    Reset (100%)
+                  </button>
+                </div>
+              </div>
+              <input
+                type="range"
+                min="50"
+                max="200"
+                step="5"
+                value={doc.boundaries.roadScale ?? 100}
+                onChange={(e) => onUpdateBoundaries({ ...doc.boundaries, roadScale: parseInt(e.target.value, 10) })}
+                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
+              />
+              <div className="flex items-center justify-between text-[10px]">
+                {[70, 100, 130, 160].map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, roadScale: v })}
+                    className={`px-2 py-0.5 rounded cursor-pointer border tabular-nums ${
+                      (doc.boundaries.roadScale ?? 100) === v
+                        ? 'bg-slate-900 text-white border-slate-900 font-bold'
+                        : 'bg-white text-slate-600 border-slate-200 hover:text-slate-900'
+                    }`}
+                  >
+                    {v}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(activeAdjustmentTab === 'badge-scale' || activeAdjustmentTab === 'all') && (
+            <div className="flex flex-col justify-between gap-2 bg-[#F8FAFC] p-3 rounded-lg border border-slate-200/90">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-slate-700">
+                  Plot & House Badge Scale (ప్లాట్ & ఇంటి బ్యాడ్జ్ సైజు):
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-rose-700 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
+                    {doc.boundaries.plotTextScale ?? 100}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, plotTextScale: 100, houseBadgeScale: 100 })}
+                    className="text-[10px] text-slate-600 hover:text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 cursor-pointer"
+                  >
+                    Reset (100%)
+                  </button>
+                </div>
+              </div>
+              <input
+                type="range"
+                min="40"
+                max="250"
+                step="5"
+                value={doc.boundaries.plotTextScale ?? 100}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value, 10);
+                  onUpdateBoundaries({ ...doc.boundaries, plotTextScale: val, houseBadgeScale: val });
+                }}
+                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-700"
+              />
+              <div className="flex items-center justify-between text-[10px]">
+                {[60, 80, 100, 130, 160].map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, plotTextScale: v, houseBadgeScale: v })}
+                    className={`px-2 py-0.5 rounded cursor-pointer border tabular-nums ${
+                      (doc.boundaries.plotTextScale ?? 100) === v
+                        ? 'bg-rose-700 text-white border-rose-700 font-bold'
+                        : 'bg-white text-slate-600 border-slate-200 hover:text-slate-900'
+                    }`}
+                  >
+                    {v}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(activeAdjustmentTab === 'matter-scale' || activeAdjustmentTab === 'all') && (
+            <div className="flex flex-col justify-between gap-2 bg-[#F8FAFC] p-3 rounded-lg border border-slate-200/90">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-slate-700">
+                  Document Matter Scale (షెడ్యూల్ & పార్టీల వివరాల సైజు):
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
+                    {doc.boundaries.textScale ?? 100}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, textScale: 100 })}
+                    className="text-[10px] text-slate-600 hover:text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 cursor-pointer"
+                  >
+                    Reset (100%)
+                  </button>
+                </div>
+              </div>
+              <input
+                type="range"
+                min="50"
+                max="150"
+                step="2"
+                value={doc.boundaries.textScale ?? 100}
+                onChange={(e) => onUpdateBoundaries({ ...doc.boundaries, textScale: parseInt(e.target.value, 10) })}
+                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
+              />
+              <div className="flex items-center justify-between text-[10px]">
+                {[60, 75, 90, 100, 115, 130].map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => onUpdateBoundaries({ ...doc.boundaries, textScale: v })}
+                    className={`px-2 py-0.5 rounded cursor-pointer border tabular-nums ${
+                      (doc.boundaries.textScale ?? 100) === v
+                        ? 'bg-slate-900 text-white border-slate-900 font-bold'
+                        : 'bg-white text-slate-600 border-slate-200 hover:text-slate-900'
+                    }`}
+                  >
+                    {v}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
+
+        {/* Compact Action Controls Card (Below Sketch Options) */}
+        <div className="bg-white p-3.5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              id="btn-preview-edit"
+              onClick={onEdit}
+              className="col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200/90 text-[11px] font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer"
+            >
+              <Edit3 className="w-3.5 h-3.5 text-slate-600" />
+              Edit Plan
+            </button>
+
+            <button
+              type="button"
+              id="btn-toggle-telugu"
+              onClick={() => setIsTelugu(!isTelugu)}
+              className={`inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[10.5px] leading-tight text-center font-bold rounded-lg border transition-all cursor-pointer ${
+                isTelugu
+                  ? 'bg-rose-700 text-white border-rose-700 shadow-xs'
+                  : 'bg-white text-slate-800 border-slate-200/90 hover:bg-slate-50'
+              }`}
+            >
+              <Sparkles className={`w-3.5 h-3.5 shrink-0 ${isTelugu ? 'text-white' : 'text-rose-700'}`} />
+              <span>{isTelugu ? 'తెలుగు (Active)' : 'తెలుగులోకి మార్చు (Telugu)'}</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-preview-save"
+              onClick={onSave}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200/90 text-[11px] font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer"
+            >
+              <FileCheck className="w-3.5 h-3.5 shrink-0 text-slate-600" />
+              Save Plan
+            </button>
+
+            <button
+              type="button"
+              id="btn-preview-print"
+              onClick={handlePrint}
+              className="col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold uppercase tracking-wider rounded-lg shadow-xs transition-all cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5 text-rose-400" />
+              Print Plan
+            </button>
+            <button type="button" disabled={isExportingPdf} onClick={handleExportPdf} className="px-4 py-2 bg-slate-900 text-white rounded-lg disabled:opacity-50">{isExportingPdf ? 'Preparing PDF…' : 'Download Plan PDF'}</button>
+
+            <button
+              type="button"
+              id="btn-preview-new"
+              onClick={onNewPlan}
+              className="col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-slate-50/80 hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200/90 text-[11px] font-semibold rounded-lg transition-all cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+              New Plan
+            </button>
+          </div>
+        </div>
 
       {/* Validation warning banner if missing fields */}
       {validationIssues.length > 0 && (
         <div
           id="preview-validation-banner"
-          className={`p-4 rounded-xl border print:hidden flex items-start gap-3 ${
+          className={`p-3 rounded-xl border flex items-start gap-2.5 ${
             hasErrors
               ? 'bg-rose-50 border-rose-200 text-rose-900'
               : 'bg-amber-50 border-amber-200 text-amber-900'
           }`}
         >
-          <AlertTriangle className={`w-5 h-5 shrink-0 ${hasErrors ? 'text-rose-600' : 'text-amber-600'}`} />
-          <div className="flex-1 text-xs">
+          <AlertTriangle className={`w-4 h-4 shrink-0 mt-0.5 ${hasErrors ? 'text-rose-700' : 'text-amber-700'}`} />
+          <div className="flex-1 text-[11px]">
             <p className="font-bold">
               {hasErrors
-                ? `Registration Plan Validation: ${errors.length} required field(s) missing or incomplete.`
-                : `Plan Notices: ${warnings.length} advisory notice(s).`}
+                ? `Validation: ${errors.length} required field(s) missing.`
+                : `Notices: ${warnings.length} advisory notice(s).`}
             </p>
-            <ul className="mt-1.5 list-disc list-inside space-y-0.5 opacity-90">
+            <ul className="mt-1 list-disc list-inside space-y-0.5 opacity-90">
               {validationIssues.map((issue, idx) => (
                 <li key={idx} className={issue.severity === 'error' ? 'font-semibold' : ''}>
                   {issue.message}
                 </li>
               ))}
             </ul>
+            <button
+              type="button"
+              onClick={onEdit}
+              className="mt-2 px-2.5 py-1 bg-white border border-slate-300 text-slate-900 font-semibold text-[10.5px] rounded-md shadow-2xs hover:bg-slate-50 cursor-pointer"
+            >
+              Fix In Form
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onEdit}
-            className="px-3 py-1 bg-white border border-black text-black font-bold text-xs rounded-md shadow-2xs hover:bg-white cursor-pointer"
-          >
-            Fix In Form
-          </button>
         </div>
       )}
+      </div>
 
-      {/* ================= THE PRINTABLE DOCUMENT CANVAS ================= */}
+      {/* ================= RIGHT SIDE: PLAN PREVIEW ONLY ================= */}
       {/* Container calibrated to standard A4 sheet proportion with Official Double-Line Border */}
-      <div className="print-canvas-wrapper flex flex-col items-center overflow-x-auto pb-8 print:block print:w-full print:max-w-none print:p-0 print:m-0 print:overflow-visible">
-        {/* A4 Format & Double Border Status Indicator (hidden when printed) */}
-        <div className="mb-2.5 text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg uppercase tracking-wider flex items-center justify-between w-full max-w-[800px] print:hidden">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span className="font-bold text-slate-800">A4 Paper 100% Fit • Double-Line Deed Border (డబుల్ లైన్ బోర్డర్)</span>
-          </div>
-          <span className="text-[10px] text-slate-500 normal-case">
-            Scale 100% ప్రింట్‌కు పర్ఫెక్ట్‌గా సరిపోతుంది
-          </span>
-        </div>
-
+      <div className="print-canvas-wrapper flex-1 min-w-0 w-full flex flex-col items-start lg:items-center overflow-x-auto bg-slate-200/55 rounded-2xl p-4 sm:p-6 border border-slate-300/60 shadow-inner print:bg-transparent print:p-0 print:border-0 print:rounded-none print:shadow-none print:block print:w-full print:max-w-none print:m-0 print:overflow-visible">
         <div
           ref={printContainerRef}
           id="printable-plan-document"
-          className="w-full max-w-[800px] bg-white text-black p-[3.5px] border-[3.5px] border-black shadow-lg print:shadow-none print:w-full print:max-w-none box-border relative mx-auto print:h-[calc(297mm-0.65in)] print:min-h-[calc(297mm-0.65in)] print:max-h-[calc(297mm-0.65in)]"
-          style={{ fontFamily: '"Times New Roman", Times, serif' }}
+          className="w-full max-w-[800px] bg-white text-black p-[3.5px] border-[3.5px] border-black shadow-[0_12px_32px_rgba(15,23,42,0.12)] print:shadow-none print:w-full print:max-w-none box-border relative mx-auto print:h-[calc(297mm-0.65in)] print:min-h-[calc(297mm-0.65in)] print:max-h-[calc(297mm-0.65in)]"
+          style={{ fontFamily: '"Times New Roman", Times, serif', width: 800, minWidth: 800 }}
         >
           {/* Inner Line of Legal Double Border Frame */}
           <div className="plan-double-border-inner border border-black p-4 sm:p-5 print:p-2.5 flex flex-col justify-between h-full min-h-[1050px] print:min-h-full print:h-full box-border">
@@ -998,8 +1203,8 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                 <p
                   id="doc-property-description"
                   className="text-justify text-black font-normal tracking-normal uppercase transition-all duration-150"
-                  style={{ 
-                    fontSize: `calc(13.5px * ${(doc.boundaries.textScale ?? 100) / 100})`, 
+                  style={{
+                    fontSize: `calc(13.5px * ${(doc.boundaries.deedMatterScale ?? doc.boundaries.textScale ?? 100) / 100})`,
                     lineHeight: Math.max(1.25, 1.45 * ((doc.boundaries.textScale ?? 100) / 100))
                   }}
                 >
@@ -1094,8 +1299,8 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                 <p
                   id="doc-executant-details"
                   className="whitespace-pre-wrap text-justify text-black font-normal uppercase tracking-normal transition-all duration-150"
-                  style={{ 
-                    fontSize: `calc(13.5px * ${(doc.boundaries.textScale ?? 100) / 100})`, 
+                  style={{
+                    fontSize: `calc(13.5px * ${(doc.boundaries.partiesScale ?? doc.boundaries.deedMatterScale ?? doc.boundaries.textScale ?? 100) / 100})`,
                     lineHeight: Math.max(1.25, 1.45 * ((doc.boundaries.textScale ?? 100) / 100))
                   }}
                 >
@@ -1109,8 +1314,8 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                 <p
                   id="doc-claimant-details"
                   className="whitespace-pre-wrap text-justify text-black font-normal uppercase tracking-normal transition-all duration-150"
-                  style={{ 
-                    fontSize: `calc(13.5px * ${(doc.boundaries.textScale ?? 100) / 100})`, 
+                  style={{
+                    fontSize: `calc(13.5px * ${(doc.boundaries.partiesScale ?? doc.boundaries.deedMatterScale ?? doc.boundaries.textScale ?? 100) / 100})`,
                     lineHeight: Math.max(1.25, 1.45 * ((doc.boundaries.textScale ?? 100) / 100))
                   }}
                 >

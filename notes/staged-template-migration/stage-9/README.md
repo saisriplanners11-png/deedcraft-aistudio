@@ -1,6 +1,6 @@
 # Stage 9 structured template release
 
-Local implementation verified on 29-11-2026. The clean committed-checkout build and production rollout are the final steps. Production verification is recorded separately after cutover.
+Local implementation and the clean committed-checkout build were verified on 30-11-2026 at commit b371c0b130e2f1daf41ff58a33e5482cdf1b3e15. This commit is pushed to main. Production verification is recorded separately after cutover.
 
 ## Registered sources and execution
 
@@ -30,7 +30,7 @@ Live pre-cutover pins were captured read-only from https://deedcraft-aistudio.on
 
 LibreOffice was downloaded through winget, checksum verified and administratively extracted under tmp/stage9-tools without changing user's Word installation or open documents. The bundled documents renderer produces internal page PNGs/PDFs. Representative basic and multi-party/three-stamp-sheet samples are reviewed before acceptance. XML checks alone do not establish physical pagination.
 
-Local verification: 122 release cases and 18 rejection checks passed. All 422 unit tests are verified; two timed-out cases passed in the affected-file rerun (100 tests). TypeScript and the final production bundle passed. The isolated API registered eight immutable sources, advanced seven family defaults, generated 125 current-rule samples, verified all eight current-sample endpoints, preserved explicit custom defaults/rollbacks and rejected stale renderer clients. All 2,193 XML/relationship parts parsed across 122 DOCX packages. Representative basic and three-sheet/multi-party documents were rendered and reviewed; blank continued-form pages, repeated identity sections, orphan valuation headings and clipped plural signature captions were corrected. The final Sale captions use source-font borderless cells sized to their containing cell.
+Local verification: 122 release cases and 18 rejection checks passed. All 422 unit tests across 35 files passed in the final clean committed-checkout build. TypeScript and the final production bundle passed. The isolated API registered eight immutable sources, advanced seven family defaults, generated 125 current-rule samples, verified all eight current-sample endpoints, preserved explicit custom defaults/rollbacks and rejected stale renderer clients. All 2,193 XML/relationship parts parsed across 122 DOCX packages. Representative basic and three-sheet/multi-party documents were rendered and reviewed; blank continued-form pages, repeated identity sections, orphan valuation headings and clipped plural signature captions were corrected. The final Sale captions use source-font borderless cells sized to their containing cell.
 
 Renderer compatibility is separate from the permanent legal-rule version. Current browser requests identify their renderer; stale clients are asked to reload before generation. Read-only metadata inspection is available at /api/templates?metadata=1. Historical source/policy hashes support LF/CRLF-equivalent source text across Windows and Linux; frozen files retain their exact bytes through .gitattributes.
 

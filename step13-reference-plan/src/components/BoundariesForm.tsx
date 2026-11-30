@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { BoundaryDimensions, DimensionUnit, RoadSideOption, RoadLayoutType, DeadEndType, DeadEndSide } from '../types';
-import { parseDimension, formatDimensionDisplay, extractRoadWidthFromBoundary, isRoadSegment, formatSegmentBoundaryText, sanitizeRoadBoundaryString } from '../utils/dimensionUtils';
+import { parseDimension, formatDimensionDisplay, extractRoadWidthFromBoundary, isRoadSegment, formatSegmentBoundaryText, sanitizeRoadBoundaryString, isExplicitZeroDimension } from '../utils/dimensionUtils';
 import { Compass, Sparkles, Navigation, Layers, GitMerge, ShieldAlert, Camera, RotateCw, Sliders, FileUp, Trash2, X } from 'lucide-react';
 import { BoxShapeControls } from './BoxShapeControls';
 
@@ -300,7 +300,7 @@ export const BoundariesForm: React.FC<BoundariesFormProps> = ({
           { name: 'OPEN PLOT NOS.68 OF VENDORS', dimension: "45'" },
         ];
     current[idx] = { ...current[idx], [field]: val };
-    
+
     const d0 = parseDimension(current[0].dimension, boundaries.dimensionUnit).normalized || 0;
     const d1 = parseDimension(current[1].dimension, boundaries.dimensionUnit).normalized || 0;
     const total = d0 + d1;
@@ -334,7 +334,7 @@ export const BoundariesForm: React.FC<BoundariesFormProps> = ({
           { name: 'OPEN PLOT NO.70 OF VENDORS', dimension: "45'" },
         ];
     current[idx] = { ...current[idx], [field]: val };
-    
+
     const d0 = parseDimension(current[0].dimension, boundaries.dimensionUnit).normalized || 0;
     const d1 = parseDimension(current[1].dimension, boundaries.dimensionUnit).normalized || 0;
     const total = d0 + d1;
@@ -368,7 +368,7 @@ export const BoundariesForm: React.FC<BoundariesFormProps> = ({
           { name: 'NEIGHBOUR PROPERTY (PLOT 2)', dimension: "20'" },
         ];
     current[idx] = { ...current[idx], [field]: val };
-    
+
     const d0 = parseDimension(current[0].dimension, boundaries.dimensionUnit).normalized || 0;
     const d1 = parseDimension(current[1].dimension, boundaries.dimensionUnit).normalized || 0;
     const total = d0 + d1;
@@ -402,7 +402,7 @@ export const BoundariesForm: React.FC<BoundariesFormProps> = ({
           { name: 'NEIGHBOUR PROPERTY (PLOT 2)', dimension: "20'" },
         ];
     current[idx] = { ...current[idx], [field]: val };
-    
+
     const d0 = parseDimension(current[0].dimension, boundaries.dimensionUnit).normalized || 0;
     const d1 = parseDimension(current[1].dimension, boundaries.dimensionUnit).normalized || 0;
     const total = d0 + d1;
@@ -590,11 +590,57 @@ export const BoundariesForm: React.FC<BoundariesFormProps> = ({
             </span>
           </label>
 
-          {boundaries.plotGeometryType === 'triangle-fork' && (
-            <div className="flex items-center gap-3 text-xs">
-              <span className="text-slate-600 font-medium">Sides: 70' (Top) / 60' (Bottom) / 40' (Right)</span>
-            </div>
-          )}
+          {boundaries.plotGeometryType === 'triangle-fork' && (() => {
+            const isNZero = isExplicitZeroDimension(boundaries.northDim);
+            const isSZero = isExplicitZeroDimension(boundaries.southDim);
+            const isEZero = isExplicitZeroDimension(boundaries.eastDim);
+            const isWZero = isExplicitZeroDimension(boundaries.westDim);
+            const activeCorner = isNZero ? 'North' : isSZero ? 'South' : isEZero ? 'East' : isWZero ? 'West' : 'West';
+            const hasAnyZero = isNZero || isSZero || isEZero || isWZero;
+
+            const setSideZero = (side: 'North' | 'South' | 'East' | 'West') => {
+              const zeroVal = parseDimension(boundaries.dimensionUnit === 'Metres' ? '0m' : "0'", boundaries.dimensionUnit);
+              const restoreDefault = (dim: typeof boundaries.northDim, fallback: string) =>
+                isExplicitZeroDimension(dim) ? parseDimension(fallback, boundaries.dimensionUnit) : dim;
+
+              onChange({
+                ...boundaries,
+                northDim: side === 'North' ? zeroVal : restoreDefault(boundaries.northDim, boundaries.dimensionUnit === 'Metres' ? '15m' : "40'"),
+                southDim: side === 'South' ? zeroVal : restoreDefault(boundaries.southDim, boundaries.dimensionUnit === 'Metres' ? '15m' : "40'"),
+                eastDim: side === 'East' ? zeroVal : restoreDefault(boundaries.eastDim, boundaries.dimensionUnit === 'Metres' ? '18m' : "60'"),
+                westDim: side === 'West' ? zeroVal : restoreDefault(boundaries.westDim, boundaries.dimensionUnit === 'Metres' ? '18m' : "60'"),
+              });
+            };
+
+            return (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-slate-600 font-medium">
+                  {hasAnyZero
+                    ? `Corner (0'): ${activeCorner} వైపు మూల`
+                    : "ఏదైనా దిక్కులో 0 వేస్తే ఆ వైపు మూల (Corner) వస్తుంది:"}
+                </span>
+                <div className="flex items-center gap-1">
+                  {(['North', 'South', 'East', 'West'] as const).map((side) => {
+                    const isActive = (side === 'North' && isNZero) || (side === 'South' && isSZero) || (side === 'East' && isEZero) || (side === 'West' && isWZero);
+                    return (
+                      <button
+                        key={side}
+                        type="button"
+                        onClick={() => setSideZero(side)}
+                        className={`px-2 py-0.5 text-[11px] font-bold rounded-md border transition-all cursor-pointer ${
+                          isActive
+                            ? 'bg-rose-700 text-white border-rose-700 shadow-2xs'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-rose-50 hover:border-rose-300'
+                        }`}
+                      >
+                        {side} 0
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
 
@@ -1277,7 +1323,11 @@ export const BoundariesForm: React.FC<BoundariesFormProps> = ({
                   : '+ 2 Plots Split'}
               </button>
               <span className="text-[11px] font-mono text-slate-500">
-                Normalized: {boundaries.northDim.normalized || 0} {boundaries.dimensionUnit}
+                {boundaries.plotGeometryType === 'triangle-fork' && isExplicitZeroDimension(boundaries.northDim) ? (
+                  <span className="text-rose-700 font-bold">0 Corner (మూల మాత్రమే)</span>
+                ) : (
+                  <>Normalized: {boundaries.northDim.normalized || 0} {boundaries.dimensionUnit}</>
+                )}
               </span>
             </div>
           </div>
@@ -1427,7 +1477,11 @@ export const BoundariesForm: React.FC<BoundariesFormProps> = ({
                   : '+ 2 Plots Split'}
               </button>
               <span className="text-[11px] font-mono text-slate-500">
-                Normalized: {boundaries.southDim.normalized || 0} {boundaries.dimensionUnit}
+                {boundaries.plotGeometryType === 'triangle-fork' && isExplicitZeroDimension(boundaries.southDim) ? (
+                  <span className="text-rose-700 font-bold">0 Corner (మూల మాత్రమే)</span>
+                ) : (
+                  <>Normalized: {boundaries.southDim.normalized || 0} {boundaries.dimensionUnit}</>
+                )}
               </span>
             </div>
           </div>
@@ -1577,7 +1631,11 @@ export const BoundariesForm: React.FC<BoundariesFormProps> = ({
                   : '+ 2 Plots Split'}
               </button>
               <span className="text-[11px] font-mono text-slate-500">
-                Normalized: {boundaries.eastDim.normalized || 0} {boundaries.dimensionUnit}
+                {boundaries.plotGeometryType === 'triangle-fork' && isExplicitZeroDimension(boundaries.eastDim) ? (
+                  <span className="text-rose-700 font-bold">0 Corner (మూల మాత్రమే)</span>
+                ) : (
+                  <>Normalized: {boundaries.eastDim.normalized || 0} {boundaries.dimensionUnit}</>
+                )}
               </span>
             </div>
           </div>
@@ -1727,7 +1785,11 @@ export const BoundariesForm: React.FC<BoundariesFormProps> = ({
                   : '+ 2 Plots Split'}
               </button>
               <span className="text-[11px] font-mono text-slate-500">
-                Normalized: {boundaries.westDim.normalized || 0} {boundaries.dimensionUnit}
+                {boundaries.plotGeometryType === 'triangle-fork' && isExplicitZeroDimension(boundaries.westDim) ? (
+                  <span className="text-rose-700 font-bold">0 Corner (మూల మాత్రమే)</span>
+                ) : (
+                  <>Normalized: {boundaries.westDim.normalized || 0} {boundaries.dimensionUnit}</>
+                )}
               </span>
             </div>
           </div>

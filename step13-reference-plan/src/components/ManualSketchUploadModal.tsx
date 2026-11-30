@@ -130,24 +130,24 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/65 backdrop-blur-xs overflow-y-auto">
+      <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-[0_20px_50px_rgba(15,23,42,0.24)] border border-slate-200/90 overflow-hidden my-6">
         {/* Modal Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-slate-900 via-rose-950 to-slate-900 text-white flex items-center justify-between">
+        <div className="px-6 py-4 bg-slate-900 border-b border-slate-800 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-rose-600/30 rounded-xl border border-rose-400/30">
+            <div className="p-2.5 bg-rose-700/20 rounded-xl border border-rose-500/30">
               <Camera className="w-5 h-5 text-rose-300" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-bold">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold tracking-tight">
                   Upload Manual Drawing / చేతితో గీసిన ప్లాన్ అప్‌లోడ్
                 </h2>
-                <span className="px-2 py-0.5 text-[10px] font-bold bg-rose-500 text-white rounded-full uppercase tracking-wider">
+                <span className="px-2 py-0.5 text-[10px] font-bold bg-rose-700/20 text-rose-200 border border-rose-500/30 rounded-md uppercase tracking-wider">
                   AI Same to Same
                 </span>
               </div>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-slate-300 mt-0.5">
                 చేతితో గీసిన ప్లాన్ ఫోటో అప్‌లోడ్ చేయండి — కొలతలు, రోడ్డు, హద్దులను గుర్తించి సేమ్ టు సేమ్ డ్రాయింగ్ అందిస్తుంది.
               </p>
             </div>
@@ -155,22 +155,22 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-all cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+        <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto studio-scroll bg-[#F4F5F7]">
           {/* Quick Upload / Dropzone */}
           <div
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDrop}
-            className={`relative border-2 border-dashed rounded-xl p-6 text-center transition-all ${
+            className={`relative border-2 border-dashed rounded-xl p-6 text-center transition-colors bg-white ${
               selectedImage
-                ? 'border-emerald-400 bg-emerald-50/20'
-                : 'border-slate-300 hover:border-rose-400 bg-slate-50 hover:bg-rose-50/20'
+                ? 'border-emerald-400 bg-emerald-50/15'
+                : 'border-slate-300 hover:border-rose-500 hover:bg-[#F8FAFC]'
             }`}
           >
             <input
@@ -192,12 +192,12 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
             {!selectedImage ? (
               <div className="space-y-3">
                 <div className="flex justify-center gap-3">
-                  <div className="p-3 bg-white shadow-xs rounded-xl text-rose-700 border border-rose-100">
+                  <div className="p-3 bg-[#F8FAFC] shadow-2xs rounded-xl text-rose-700 border border-slate-200">
                     <Upload className="w-7 h-7" />
                   </div>
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-800">
+                  <h3 className="text-sm font-bold text-slate-900">
                     మీరు చేతితో గీసిన డ్రాయింగ్ ఫోటోను ఇక్కడ వేయండి (Drop Image Here)
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -208,7 +208,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-all"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-colors"
                   >
                     <FileImage className="w-4 h-4" />
                     Browse Photo / ఫైల్ ఎంచుకోండి
@@ -216,7 +216,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                   <button
                     type="button"
                     onClick={() => cameraInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-all"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer transition-colors"
                   >
                     <Camera className="w-4 h-4" />
                     Take Photo with Camera / కెమెరాతో తీయండి
@@ -225,22 +225,21 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center text-left">
-                {/* Image Preview with Scan Animation */}
-                <div className="md:col-span-5 relative rounded-lg overflow-hidden border border-slate-300 bg-white shadow-xs group">
+                {/* Image Preview with Scan Overlay */}
+                <div className="md:col-span-5 relative rounded-lg overflow-hidden border border-slate-200 bg-white shadow-xs group">
                   <img
                     src={selectedImage}
                     alt="Uploaded Manual Plan"
-                    className="w-full h-56 object-contain bg-slate-100 p-2"
+                    className="w-full h-56 object-contain bg-[#F8FAFC] p-2"
                   />
                   {isAnalyzing && (
-                    <div className="absolute inset-0 bg-rose-950/40 backdrop-blur-2xs flex flex-col items-center justify-center text-white p-4">
-                      {/* Animated scanning bar */}
-                      <div className="w-full h-1 bg-rose-400 absolute top-0 animate-pulse shadow-[0_0_12px_#f43f5e]"></div>
+                    <div className="absolute inset-0 bg-slate-900/75 backdrop-blur-2xs flex flex-col items-center justify-center text-white p-4">
+                      <div className="w-full h-1 bg-rose-500 absolute top-0"></div>
                       <RefreshCw className="w-7 h-7 text-rose-300 animate-spin mb-2" />
                       <span className="text-xs font-bold text-center">
                         AI Recognising Plan & Dimensions...
                       </span>
-                      <span className="text-[11px] text-rose-200 text-center mt-1">
+                      <span className="text-[11px] text-slate-300 text-center mt-1">
                         కొలతలు & రోడ్డు గుర్తిస్తోంది...
                       </span>
                     </div>
@@ -249,7 +248,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="px-2 py-1 bg-slate-900/80 hover:bg-slate-900 text-white text-[11px] rounded font-medium shadow-xs cursor-pointer transition-all"
+                      className="px-2.5 py-1 bg-slate-900/85 hover:bg-slate-900 text-white text-[11px] rounded-md font-medium shadow-xs cursor-pointer transition-colors"
                     >
                       Change Photo
                     </button>
@@ -261,7 +260,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      <span className="text-xs font-bold text-slate-800">
+                      <span className="text-xs font-bold text-slate-900">
                         Manual Plan Image Loaded (డ్రాయింగ్ అందింది)
                       </span>
                     </div>
@@ -294,14 +293,14 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                     <div className="space-y-2">
                       <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-900 flex items-center justify-between">
                         <span className="font-semibold">
-                          ✨ AI successfully identified {editableData.propertyType || 'Plot'} dimensions & road!
+                          AI successfully identified {editableData.propertyType || 'Plot'} dimensions & road
                         </span>
                         <span className="font-bold text-emerald-800">
                           {editableData.roadLayoutType || 'Road Identified'}
                         </span>
                       </div>
                       {editableData.summaryNotes && (
-                        <p className="text-xs text-slate-600 italic bg-slate-50 p-2 rounded border border-slate-200">
+                        <p className="text-xs text-slate-600 italic bg-[#F8FAFC] p-2.5 rounded-lg border border-slate-200">
                           "{editableData.summaryNotes}"
                         </p>
                       )}
@@ -313,10 +312,10 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
           </div>
 
           {/* Quick Demo Test Section: Try Hand-Drawn Samples */}
-          <div className="space-y-2 pt-1 border-t border-slate-100">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-rose-600" />
+          <div className="bg-white p-4 rounded-xl border border-slate-200/90 space-y-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-rose-700" />
                 చేతితో గీసిన డ్రాయింగ్ నమూనాలు (Try Sample Hand-Drawn Sketches)
               </span>
               <span className="text-[11px] text-slate-500">
@@ -330,16 +329,16 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                   key={sample.id}
                   type="button"
                   onClick={() => handleSelectSample(sample)}
-                  className={`p-3 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer ${
+                  className={`p-3 rounded-xl border text-left flex items-start gap-3 transition-colors cursor-pointer ${
                     selectedSampleId === sample.id
-                      ? 'border-rose-500 bg-rose-50/50 shadow-xs ring-2 ring-rose-300/40'
-                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                      ? 'border-rose-700 bg-rose-50/40 ring-2 ring-rose-700/15'
+                      : 'border-slate-200 bg-[#F8FAFC] hover:border-slate-300 hover:bg-white'
                   }`}
                 >
                   <img
                     src={sample.dataUrl}
                     alt={sample.title}
-                    className="w-16 h-16 object-contain rounded bg-amber-50/40 border border-slate-200 shrink-0 p-1"
+                    className="w-16 h-16 object-contain rounded-lg bg-white border border-slate-200 shrink-0 p-1"
                   />
                   <div className="space-y-0.5">
                     <div className="text-xs font-bold text-slate-900">{sample.teluguTitle}</div>
@@ -353,8 +352,8 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
 
           {/* Extracted Data Review & Fine-Tune Table */}
           {editableData && (
-            <div className="space-y-4 pt-3 border-t border-slate-200 animate-fade-in">
-              <div className="flex items-center justify-between">
+            <div className="bg-white p-4 rounded-xl border border-slate-200/90 space-y-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] animate-fade-in">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <Compass className="w-4 h-4 text-rose-700" />
                   <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
@@ -368,10 +367,10 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
 
               {/* 4 Sides Measurements & Boundary Names Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-800">
                     <span>NORTH (ఉత్తరం)</span>
-                    <span className="text-[10px] text-slate-500">కొలత</span>
+                    <span className="text-[10px] text-slate-500 font-medium">కొలత</span>
                   </div>
                   <input
                     type="text"
@@ -380,7 +379,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                       setEditableData({ ...editableData, northDim: e.target.value })
                     }
                     placeholder="e.g. 40'-0&quot;"
-                    className="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded font-mono text-slate-900 focus:ring-1 focus:ring-rose-500"
+                    className="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded-md font-mono tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   />
                   <div className="text-[10px] text-slate-500 font-semibold">హద్దు (Boundary):</div>
                   <input
@@ -390,14 +389,14 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                       setEditableData({ ...editableData, northBoundary: e.target.value })
                     }
                     placeholder="e.g. Plot No. 24"
-                    className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded text-slate-800"
+                    className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   />
                 </div>
 
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-800">
                     <span>SOUTH (దక్షిణం)</span>
-                    <span className="text-[10px] text-slate-500">కొలత</span>
+                    <span className="text-[10px] text-slate-500 font-medium">కొలత</span>
                   </div>
                   <input
                     type="text"
@@ -406,7 +405,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                       setEditableData({ ...editableData, southDim: e.target.value })
                     }
                     placeholder="e.g. 40'-0&quot;"
-                    className="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded font-mono text-slate-900 focus:ring-1 focus:ring-rose-500"
+                    className="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded-md font-mono tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   />
                   <div className="text-[10px] text-slate-500 font-semibold">హద్దు (Boundary):</div>
                   <input
@@ -416,14 +415,14 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                       setEditableData({ ...editableData, southBoundary: e.target.value })
                     }
                     placeholder="e.g. 30'-0&quot; Wide Road"
-                    className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded text-slate-800"
+                    className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   />
                 </div>
 
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-800">
                     <span>EAST (తూర్పు)</span>
-                    <span className="text-[10px] text-slate-500">కొలత</span>
+                    <span className="text-[10px] text-slate-500 font-medium">కొలత</span>
                   </div>
                   <input
                     type="text"
@@ -432,7 +431,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                       setEditableData({ ...editableData, eastDim: e.target.value })
                     }
                     placeholder="e.g. 60'-0&quot;"
-                    className="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded font-mono text-slate-900 focus:ring-1 focus:ring-rose-500"
+                    className="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded-md font-mono tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   />
                   <div className="text-[10px] text-slate-500 font-semibold">హద్దు (Boundary):</div>
                   <input
@@ -442,14 +441,14 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                       setEditableData({ ...editableData, eastBoundary: e.target.value })
                     }
                     placeholder="e.g. Plot No. 12"
-                    className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded text-slate-800"
+                    className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   />
                 </div>
 
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-800">
                     <span>WEST (పడమర)</span>
-                    <span className="text-[10px] text-slate-500">కొలత</span>
+                    <span className="text-[10px] text-slate-500 font-medium">కొలత</span>
                   </div>
                   <input
                     type="text"
@@ -458,7 +457,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                       setEditableData({ ...editableData, westDim: e.target.value })
                     }
                     placeholder="e.g. 60'-0&quot;"
-                    className="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded font-mono text-slate-900 focus:ring-1 focus:ring-rose-500"
+                    className="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded-md font-mono tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   />
                   <div className="text-[10px] text-slate-500 font-semibold">హద్దు (Boundary):</div>
                   <input
@@ -468,13 +467,13 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                       setEditableData({ ...editableData, westBoundary: e.target.value })
                     }
                     placeholder="e.g. Neighbour's Land"
-                    className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded text-slate-800"
+                    className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   />
                 </div>
               </div>
 
               {/* Property Identifiers: Property Type, Plot, Survey, House No & Area */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 bg-[#F8FAFC] p-3 rounded-xl border border-slate-200">
                 <div>
                   <span className="text-[11px] font-semibold text-slate-600">Property Type (రకం)</span>
                   <select
@@ -482,7 +481,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                     onChange={(e) =>
                       setEditableData({ ...editableData, propertyType: e.target.value })
                     }
-                    className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded font-medium text-slate-900 mt-0.5"
+                    className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md font-medium text-slate-900 mt-1 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   >
                     <option value="Demolished House">Demolished House (కూల్చిన ఇల్లు)</option>
                     <option value="Part Open Place">Part Open Place</option>
@@ -501,7 +500,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                       setEditableData({ ...editableData, plotNo: e.target.value })
                     }
                     placeholder="e.g. 69 or 50 & 69"
-                    className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded font-medium text-slate-900 mt-0.5"
+                    className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md font-medium text-slate-900 mt-1 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   />
                 </div>
                 <div>
@@ -513,7 +512,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                       setEditableData({ ...editableData, surveyNo: e.target.value })
                     }
                     placeholder="e.g. 508/B"
-                    className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded font-medium text-slate-900 mt-0.5"
+                    className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md font-medium text-slate-900 mt-1 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   />
                 </div>
                 <div>
@@ -525,7 +524,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                       setEditableData({ ...editableData, houseNo: e.target.value })
                     }
                     placeholder="e.g. 6-5-48/2"
-                    className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded font-medium text-slate-900 mt-0.5"
+                    className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md font-medium text-slate-900 mt-1 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   />
                 </div>
                 <div>
@@ -537,14 +536,14 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                       setEditableData({ ...editableData, areaSqYards: e.target.value ? parseFloat(e.target.value) : '' })
                     }
                     placeholder="e.g. 112.00"
-                    className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded font-medium text-slate-900 mt-0.5"
+                    className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md font-medium tabular-nums text-slate-900 mt-1 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   />
                 </div>
               </div>
 
               {/* Road & Layout Details */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
+                <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200 space-y-1">
                   <span className="text-[11px] font-semibold text-slate-600">Road Width</span>
                   <input
                     type="text"
@@ -552,13 +551,13 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                     onChange={(e) =>
                       setEditableData({ ...editableData, roadWidth: e.target.value })
                     }
-                    className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded font-medium text-slate-900"
+                    className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md font-medium font-mono tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   />
                 </div>
 
-                <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
+                <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200 space-y-1">
                   <span className="text-[11px] font-semibold text-slate-600">Road Sides</span>
-                  <div className="flex gap-1">
+                  <div className="flex gap-1.5">
                     {(['North', 'South', 'East', 'West'] as const).map((side) => {
                       const isSelected = editableData.roadSides?.includes(side);
                       return (
@@ -572,10 +571,10 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                               : [...current, side];
                             setEditableData({ ...editableData, roadSides: updated });
                           }}
-                          className={`flex-1 py-1 text-[10px] font-bold rounded cursor-pointer transition-all ${
+                          className={`flex-1 py-1.5 text-[10px] font-bold rounded-md cursor-pointer transition-colors ${
                             isSelected
-                              ? 'bg-rose-700 text-white'
-                              : 'bg-white text-slate-600 border border-slate-200'
+                              ? 'bg-slate-900 text-white'
+                              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                           }`}
                         >
                           {side[0]}
@@ -585,14 +584,14 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                   </div>
                 </div>
 
-                <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
+                <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200 space-y-1">
                   <span className="text-[11px] font-semibold text-slate-600">Road Layout</span>
                   <select
                     value={editableData.roadLayoutType || 'One Side Road'}
                     onChange={(e) =>
                       setEditableData({ ...editableData, roadLayoutType: e.target.value })
                     }
-                    className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded font-medium text-slate-900"
+                    className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700"
                   >
                     <option value="One Side Road">One Side Road (సింగిల్ రోడ్డు)</option>
                     <option value="Two Side Road / Corner">Two Side / Corner (కార్నర్)</option>
@@ -606,12 +605,12 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
 
               {/* If House is detected */}
               {editableData.house?.enabled && (
-                <div className="p-3 bg-amber-50/60 border border-amber-200 rounded-xl space-y-2">
+                <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
                     <Building2 className="w-4 h-4 text-amber-700" />
                     House Structure Detected in Sketch (ఇంటి నిర్మాణం గుర్తించబడింది)
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
                     <div>
                       <span className="text-[10px] text-amber-800">Width:</span>
                       <div className="font-bold">{editableData.house.widthFeet} Feet</div>
@@ -636,7 +635,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-6 py-4 bg-white border-t border-slate-200/90 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-slate-600">
             <Layers className="w-4 h-4 text-slate-400" />
             <span>
@@ -648,7 +647,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 rounded-lg cursor-pointer transition-all"
+              className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors"
             >
               Cancel (రద్దు చేయండి)
             </button>
@@ -658,10 +657,10 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
               id="btn-apply-manual-sketch"
               onClick={handleApply}
               disabled={!editableData}
-              className={`inline-flex items-center gap-2 px-5 py-2 text-xs font-bold uppercase tracking-wider rounded-lg shadow-sm transition-all ${
+              className={`inline-flex items-center gap-2 px-5 py-2 text-xs font-bold uppercase tracking-wider rounded-lg shadow-xs transition-colors ${
                 editableData
-                  ? 'bg-rose-700 hover:bg-rose-800 text-white cursor-pointer shadow-rose-700/20'
-                  : 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                  ? 'bg-rose-700 hover:bg-rose-800 text-white cursor-pointer'
+                  : 'bg-slate-200 text-slate-400 cursor-not-allowed'
               }`}
             >
               <Sparkles className="w-4 h-4" />

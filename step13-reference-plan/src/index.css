@@ -1,5 +1,51 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Mandali", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #f4f5f7;
+    color: #0f172a;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
 @media print {
   @page {
     size: A4 portrait;
@@ -99,6 +145,7 @@
 }
 
 
+
 /* Workspace controls only. Printable plan descendants retain their own styles. */
 @media screen {
   .guided-plan-workspace {
@@ -138,3 +185,10 @@
   .guided-plan-workspace *, .guided-plan-workspace *::before, .guided-plan-workspace *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
 }
 
+
+@media screen {
+  .guided-plan-workspace > header h1 { color:#fff !important; }
+  .guided-plan-workspace > header > div > div:last-child { flex-wrap:wrap; }
+}
+
+@media print { #printable-plan-document { min-width:0 !important; width:100% !important; } }

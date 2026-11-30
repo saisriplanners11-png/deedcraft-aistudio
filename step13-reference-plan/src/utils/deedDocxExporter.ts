@@ -150,15 +150,20 @@ export async function downloadWord2007DeedDocx(doc: PlanDocument, elementToCaptu
         }),
       ],
     }),
-    new Paragraph({
-      spacing: { after: 160 },
-      children: [
-        new TextRun({
-          text: executantText.toUpperCase(),
-          size: 20,
-        }),
-      ],
-    }),
+    ...executantText
+      .toUpperCase()
+      .split('\n')
+      .map((line, i, arr) =>
+        new Paragraph({
+          spacing: { after: i === arr.length - 1 ? 160 : 60 },
+          children: [
+            new TextRun({
+              text: line,
+              size: 20,
+            }),
+          ],
+        })
+      ),
 
     // Claimants
     new Paragraph({
@@ -171,15 +176,20 @@ export async function downloadWord2007DeedDocx(doc: PlanDocument, elementToCaptu
         }),
       ],
     }),
-    new Paragraph({
-      spacing: { after: 240 },
-      children: [
-        new TextRun({
-          text: claimantText.toUpperCase(),
-          size: 20,
-        }),
-      ],
-    }),
+    ...claimantText
+      .toUpperCase()
+      .split('\n')
+      .map((line, i, arr) =>
+        new Paragraph({
+          spacing: { after: i === arr.length - 1 ? 240 : 60 },
+          children: [
+            new TextRun({
+              text: line,
+              size: 20,
+            }),
+          ],
+        })
+      ),
   ];
 
   // If image was captured, embed high-res plan

@@ -86,7 +86,7 @@ export const DigitalPlanSvg: React.FC<DigitalPlanSvgProps> = ({
 
   // Convert client mouse event to SVG coordinate space
   const getSvgCoordinates = useCallback(
-    (event: React.MouseEvent | MouseEvent) => {
+    (event: React.MouseEvent<Element> | MouseEvent) => {
       const svg = activeSvgRef.current;
       if (!svg) return { x: 0, y: 0 };
       const ctm = svg.getScreenCTM();
@@ -119,7 +119,7 @@ export const DigitalPlanSvg: React.FC<DigitalPlanSvgProps> = ({
     setBuildingInitPos({ x: b.x, y: b.y });
   };
 
-  const handleSvgMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+  const handleSvgMouseMove = (e: React.MouseEvent<Element>) => {
     if (draggingPointId && onUpdatePoint) {
       const coords = getSvgCoordinates(e);
       // Clamp coordinates within viewBox

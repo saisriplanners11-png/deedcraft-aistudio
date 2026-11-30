@@ -158,3 +158,13 @@
 .applications-back {
   @apply inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-sm font-semibold hover:bg-slate-100 focus-visible:outline-2;
 }
+
+/* Release scrolling constraints when printing nested sidebar workspace content. */
+@media print {
+  .applications-main, .applications-content {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    width: 210mm !important;
+  }
+}

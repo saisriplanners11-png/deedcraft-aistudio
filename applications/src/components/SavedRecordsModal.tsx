@@ -8,7 +8,7 @@ import {
   Trash2,
   ArrowLeft,
 } from 'lucide-react';
-import { FormType, RecordStatus, SavedRecord } from '../types/forms';
+import { CcCopyFormData, FormType, getRecordFormLabel, RecordStatus, SavedRecord } from '../types/forms';
 
 interface SavedRecordsModalProps {
   isOpen: boolean;
@@ -20,8 +20,10 @@ interface SavedRecordsModalProps {
   onOpenReports: () => void;
 }
 
-const FORM_LABELS: Record<FormType, string> = {
-  ccCopy: 'CC / Personal Search',
+const FILTER_LABELS: Record<string, string> = {
+  all: 'All Forms',
+  ccCopy: 'Certified Copy',
+  personalSearch: 'Personal Search',
   mvOpen: 'MV Open Plot',
   mvHouse: 'MV House',
   ec: 'EC Application',
@@ -47,19 +49,39 @@ export const SavedRecordsModal: React.FC<SavedRecordsModalProps> = ({
   onOpenReports,
 }) => {
   const [query, setQuery] = useState('');
-  const [filterType, setFilterType] = useState<'all' | FormType>('all');
+  const [filterType, setFilterType] = useState<
+    'all' | FormType | 'personalSearch'
+  >('all');
   const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   if (!isOpen) return null;
 
   const filtered = records.filter((rec) => {
-    const matchesType = filterType === 'all' || rec.formType === filterType;
+    let matchesType = true;
+    if (filterType !== 'all') {
+      if (filterType === 'ccCopy') {
+        if (rec.formType !== 'ccCopy') matchesType = false;
+        else {
+          const d = rec.data as CcCopyFormData;
+          if (d?.applicationType === 'PERSONAL SEARCH') matchesType = false;
+        }
+      } else if (filterType === 'personalSearch') {
+        if (rec.formType !== 'ccCopy') matchesType = false;
+        else {
+          const d = rec.data as CcCopyFormData;
+          if (d?.applicationType !== 'PERSONAL SEARCH') matchesType = false;
+        }
+      } else {
+        matchesType = rec.formType === filterType;
+      }
+    }
+    const formLabel = getRecordFormLabel(rec);
     const matchesQuery =
       !query.trim() ||
       rec.title.toLowerCase().includes(query.toLowerCase()) ||
       rec.applicantName.toLowerCase().includes(query.toLowerCase()) ||
       rec.mobileNo.toLowerCase().includes(query.toLowerCase()) ||
-      FORM_LABELS[rec.formType].toLowerCase().includes(query.toLowerCase());
+      formLabel.toLowerCase().includes(query.toLowerCase());
     return matchesType && matchesQuery;
   });
 
@@ -145,22 +167,30 @@ export const SavedRecordsModal: React.FC<SavedRecordsModalProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {(['all', 'ccCopy', 'mvOpen', 'mvHouse', 'ec', 'indent'] as const).map(
-              (type) => (
-                <button
-                  key={type}
-                  type="button"
-                  onClick={() => setFilterType(type)}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                    filterType === type
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {type === 'all' ? 'All Forms' : FORM_LABELS[type]}
-                </button>
-              )
-            )}
+            {(
+              [
+                'all',
+                'ccCopy',
+                'personalSearch',
+                'mvOpen',
+                'mvHouse',
+                'ec',
+                'indent',
+              ] as const
+            ).map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => setFilterType(type)}
+                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  filterType === type
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {FILTER_LABELS[type]}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -194,7 +224,7 @@ export const SavedRecordsModal: React.FC<SavedRecordsModalProps> = ({
                         {badge.label}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span>{FORM_LABELS[rec.formType]}</span>
+                      <span>{getRecordFormLabel(rec)}</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums">
                         {new Date(rec.updatedAt).toLocaleString()}

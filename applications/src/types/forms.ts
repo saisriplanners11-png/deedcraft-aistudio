@@ -536,13 +536,14 @@ export function extractRecordMeta(
       const applicantOnly =
         extractApplicantOnlyName(d.fromNameAddress) ||
         extractApplicantOnlyName(d.claimantNameAddress);
+      const appTitle =
+        d.applicationType === 'PERSONAL SEARCH'
+          ? 'Personal Search Application'
+          : 'Certified Copy Application';
       return {
         applicantName: applicantOnly,
         mobileNo: d.mobileNo.trim(),
-        defaultTitle:
-          fullDesc ||
-          applicantOnly ||
-          'Certified Copy Application',
+        defaultTitle: fullDesc || applicantOnly || appTitle,
       };
     }
     case 'mvOpen': {
@@ -636,6 +637,30 @@ export function extractRecordMeta(
           (d.valueOfStamps ? `Stamp Indent Rs.${d.valueOfStamps}/-` : 'Stamp Indent'),
       };
     }
+  }
+}
+
+export function getRecordFormLabel(rec: {
+  formType: FormType;
+  data: AllFormsState[FormType];
+}): string {
+  if (rec.formType === 'ccCopy') {
+    const d = rec.data as CcCopyFormData;
+    return d?.applicationType === 'PERSONAL SEARCH'
+      ? 'Personal Search'
+      : 'Certified Copy';
+  }
+  switch (rec.formType) {
+    case 'mvOpen':
+      return 'MV Open Plot';
+    case 'mvHouse':
+      return 'MV House';
+    case 'ec':
+      return 'EC Application';
+    case 'indent':
+      return 'Stamp Indent';
+    default:
+      return 'Application';
   }
 }
 

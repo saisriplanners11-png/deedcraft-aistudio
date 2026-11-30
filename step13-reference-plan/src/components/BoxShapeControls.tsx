@@ -92,22 +92,22 @@ export const BoxShapeControls: React.FC<BoxShapeControlsProps> = ({
   };
 
   return (
-    <div className={`rounded-lg border border-slate-200 ${compact ? 'bg-white p-2.5 space-y-2' : 'bg-slate-50 p-3.5 rounded-xl space-y-3'}`}>
+    <div className={`rounded-xl border border-slate-200/90 ${compact ? 'bg-white p-2.5 space-y-2' : 'bg-[#F8FAFC] p-3.5 space-y-3'}`}>
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Sliders className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-          <span className="text-[11px] font-bold text-slate-800">
+          <Sliders className="w-3.5 h-3.5 text-rose-700 shrink-0" />
+          <span className="text-[11px] font-semibold text-slate-800">
             Box Shape: Straight / Cross (బాక్స్ స్ట్రెయిట్ / క్రాస్ అడ్జస్ట్):
           </span>
         </div>
         <div className="flex items-center gap-1.5">
           <span
-            className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+            className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${
               isStraight
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                 : isCrossActive
-                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                ? 'bg-rose-50 text-rose-800 border-rose-200'
                 : 'bg-slate-100 text-slate-700 border-slate-200'
             }`}
           >
@@ -117,7 +117,7 @@ export const BoxShapeControls: React.FC<BoxShapeControlsProps> = ({
             type="button"
             onClick={setAuto}
             title="Reset Box Shape to Auto"
-            className="text-[10px] font-semibold text-slate-600 hover:text-slate-900 bg-white px-1.5 py-0.5 rounded border border-slate-200 hover:bg-slate-100 flex items-center gap-0.5 cursor-pointer"
+            className="text-[10px] font-semibold text-slate-600 hover:text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 hover:bg-slate-100 flex items-center gap-1 cursor-pointer transition-colors"
           >
             <RotateCcw className="w-2.5 h-2.5" />
             Reset
@@ -130,9 +130,9 @@ export const BoxShapeControls: React.FC<BoxShapeControlsProps> = ({
         <button
           type="button"
           onClick={setAuto}
-          className={`px-2 py-1.5 rounded-md text-[10.5px] font-bold border transition-colors cursor-pointer text-center ${
+          className={`px-2 py-1.5 rounded-md text-[10.5px] font-semibold border transition-colors cursor-pointer text-center ${
             mode === 'auto' && !isCrossActive
-              ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+              ? 'bg-slate-900 text-white border-slate-900'
               : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
           }`}
           title="కొలతల ప్రకారం సహజమైన ఆకారం (Exact measurements centered)"
@@ -142,10 +142,10 @@ export const BoxShapeControls: React.FC<BoxShapeControlsProps> = ({
         <button
           type="button"
           onClick={setStraight}
-          className={`px-2 py-1.5 rounded-md text-[10.5px] font-bold border transition-colors cursor-pointer text-center ${
+          className={`px-2 py-1.5 rounded-md text-[10.5px] font-semibold border transition-colors cursor-pointer text-center ${
             isStraight
-              ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50 hover:border-emerald-300'
+              ? 'bg-slate-900 text-white border-slate-900'
+              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
           }`}
           title="కొలతలు వేరుగా ఉన్నా బాక్స్ స్ట్రెయిట్ 90° దీర్ఘచతురస్రాకారంలో ఉంటుంది"
         >
@@ -154,10 +154,10 @@ export const BoxShapeControls: React.FC<BoxShapeControlsProps> = ({
         <button
           type="button"
           onClick={() => setCrossPreset(-40)}
-          className={`px-2 py-1.5 rounded-md text-[10.5px] font-bold border transition-colors cursor-pointer text-center ${
+          className={`px-2 py-1.5 rounded-md text-[10.5px] font-semibold border transition-colors cursor-pointer text-center ${
             !isStraight && skewX < 0
-              ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50 hover:border-indigo-300'
+              ? 'bg-rose-700 text-white border-rose-700'
+              : 'bg-white text-slate-700 border-slate-200 hover:bg-rose-50/60 hover:border-rose-200'
           }`}
           title="బాక్స్ ఎడమవైపుకు క్రాస్ (Cross Left)"
         >
@@ -166,10 +166,10 @@ export const BoxShapeControls: React.FC<BoxShapeControlsProps> = ({
         <button
           type="button"
           onClick={() => setCrossPreset(40)}
-          className={`px-2 py-1.5 rounded-md text-[10.5px] font-bold border transition-colors cursor-pointer text-center ${
+          className={`px-2 py-1.5 rounded-md text-[10.5px] font-semibold border transition-colors cursor-pointer text-center ${
             !isStraight && skewX > 0
-              ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50 hover:border-indigo-300'
+              ? 'bg-rose-700 text-white border-rose-700'
+              : 'bg-white text-slate-700 border-slate-200 hover:bg-rose-50/60 hover:border-rose-200'
           }`}
           title="బాక్స్ కుడివైపుకు క్రాస్ (Cross Right)"
         >
@@ -178,9 +178,9 @@ export const BoxShapeControls: React.FC<BoxShapeControlsProps> = ({
       </div>
 
       {/* Multi-Select Straight Sides (West, East, North, South can all be toggled independently) */}
-      <div className="bg-slate-50/90 p-2 rounded-lg border border-slate-200 space-y-1.5">
+      <div className="bg-slate-50/80 p-2 rounded-lg border border-slate-200/90 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[10px] font-bold text-slate-700">
+          <span className="text-[10px] font-semibold text-slate-700">
             Straight Sides (Multi-Select — ఒకేసారి ఒకటి కంటే ఎక్కువ ఎంచుకోవచ్చు):
           </span>
           {anySideStraight && (
@@ -207,16 +207,16 @@ export const BoxShapeControls: React.FC<BoxShapeControlsProps> = ({
                 key={key}
                 type="button"
                 onClick={() => toggleStraightSide(key)}
-                className={`px-2 py-1 rounded-md text-[10px] font-bold border flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                className={`px-2 py-1 rounded-md text-[10px] font-semibold border flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                   isActive
-                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50 hover:border-indigo-300'
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
                 <span
                   className={`w-3 h-3 rounded-xs border flex items-center justify-center ${
                     isActive
-                      ? 'bg-white border-white text-indigo-600'
+                      ? 'bg-rose-600 border-rose-600 text-white'
                       : 'bg-slate-50 border-slate-300 text-transparent'
                   }`}
                 >
@@ -252,9 +252,9 @@ export const BoxShapeControls: React.FC<BoxShapeControlsProps> = ({
                 boxSkewX: nextSkewX,
               });
             }}
-            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-700"
           />
-          <span className="text-[10px] font-mono font-bold text-indigo-700 w-9 text-right">
+          <span className="text-[10px] font-mono font-semibold text-slate-800 tabular-nums w-9 text-right">
             {skewX > 0 ? `+${skewX}` : skewX}
           </span>
         </div>
@@ -280,9 +280,9 @@ export const BoxShapeControls: React.FC<BoxShapeControlsProps> = ({
                 boxSkewY: nextSkewY,
               });
             }}
-            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-700"
           />
-          <span className="text-[10px] font-mono font-bold text-indigo-700 w-9 text-right">
+          <span className="text-[10px] font-mono font-semibold text-slate-800 tabular-nums w-9 text-right">
             {skewY > 0 ? `+${skewY}` : skewY}
           </span>
         </div>

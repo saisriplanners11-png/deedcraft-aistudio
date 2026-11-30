@@ -12,8 +12,10 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import {
+  CcCopyFormData,
   extractApplicantOnlyName,
   FormType,
+  getRecordFormLabel,
   normalizeDateToDDMMYYYY,
   RecordStatus,
   SavedRecord,
@@ -105,7 +107,7 @@ export const StatusReportView: React.FC<StatusReportViewProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | RecordStatus>('all');
-  const [formFilter, setFormFilter] = useState<'all' | FormType>('all');
+  const [formFilter, setFormFilter] = useState<'all' | FormType | 'personalSearch'>('all');
   const [editingRecord, setEditingRecord] = useState<SavedRecord | null>(null);
   const [editDraft, setEditDraft] = useState({
     title: '',
@@ -150,14 +152,27 @@ export const StatusReportView: React.FC<StatusReportViewProps> = ({
     const q = searchQuery.trim().toLowerCase();
     return records.filter((rec) => {
       if (statusFilter !== 'all' && rec.status !== statusFilter) return false;
-      if (formFilter !== 'all' && rec.formType !== formFilter) return false;
+      if (formFilter !== 'all') {
+        if (formFilter === 'ccCopy') {
+          if (rec.formType !== 'ccCopy') return false;
+          const d = rec.data as CcCopyFormData;
+          if (d?.applicationType === 'PERSONAL SEARCH') return false;
+        } else if (formFilter === 'personalSearch') {
+          if (rec.formType !== 'ccCopy') return false;
+          const d = rec.data as CcCopyFormData;
+          if (d?.applicationType !== 'PERSONAL SEARCH') return false;
+        } else {
+          if (rec.formType !== formFilter) return false;
+        }
+      }
       if (!q) return true;
+      const formLabel = getRecordFormLabel(rec).toLowerCase();
       return (
         rec.title.toLowerCase().includes(q) ||
         rec.applicantName.toLowerCase().includes(q) ||
         rec.mobileNo.toLowerCase().includes(q) ||
         rec.notes.toLowerCase().includes(q) ||
-        FORM_LABELS[rec.formType].toLowerCase().includes(q)
+        formLabel.includes(q)
       );
     });
   }, [records, searchQuery, statusFilter, formFilter]);
@@ -209,7 +224,7 @@ export const StatusReportView: React.FC<StatusReportViewProps> = ({
       const balance = Math.max(0, fee - paid);
       return [
         rec.title,
-        FORM_LABELS[rec.formType],
+        getRecordFormLabel(rec),
         extractApplicantOnlyName(rec.applicantName),
         rec.mobileNo,
         STATUS_META[rec.status].label,
@@ -383,12 +398,13 @@ export const StatusReportView: React.FC<StatusReportViewProps> = ({
 
             <select
               value={formFilter}
-              onChange={(e) => setFormFilter(e.target.value as 'all' | FormType)}
+              onChange={(e) => setFormFilter(e.target.value as 'all' | FormType | 'personalSearch')}
               aria-label="Filter by form type"
               className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-slate-900 focus:outline-none"
             >
               <option value="all">All Form Types</option>
-              <option value="ccCopy">Certified Copy / PS</option>
+              <option value="ccCopy">Certified Copy</option>
+              <option value="personalSearch">Personal Search</option>
               <option value="mvOpen">MV Open Plot</option>
               <option value="mvHouse">MV House</option>
               <option value="ec">EC Application</option>
@@ -470,7 +486,7 @@ export const StatusReportView: React.FC<StatusReportViewProps> = ({
                         </td>
 
                         <td className="py-3 px-4 align-top text-xs text-slate-700 whitespace-nowrap">
-                          {FORM_LABELS[rec.formType]}
+                          {getRecordFormLabel(rec)}
                         </td>
 
                         <td className="py-3 px-4 align-top max-w-[220px]">
@@ -578,6 +594,7 @@ export const StatusReportView: React.FC<StatusReportViewProps> = ({
               <button
                 type="button"
                 onClick={() => setEditingRecord(null)}
+                aria-label="Back from editing entry"
                 className="applications-back"
               >
                 <ArrowLeft size={16} aria-hidden="true" /> Back

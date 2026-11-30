@@ -1,6 +1,6 @@
 import React from 'react';
 import { BoundaryDimensions, PropertyDetails, HouseDetails } from '../types';
-import { formatDimensionDisplay, getRoadLabelForSide, parseDimensionToNumber, getUprightAngle, parseDimension, isRoadSegment, sanitizeRoadBoundaryString } from '../utils/dimensionUtils';
+import { formatDimensionDisplay, getRoadLabelForSide, parseDimensionToNumber, getUprightAngle, parseDimension, isRoadSegment, sanitizeRoadBoundaryString, isExplicitZeroDimension } from '../utils/dimensionUtils';
 import { translateBoundaryForSketch, toTeluguText } from '../utils/teluguTranslation';
 
 interface PropertySketchProps {
@@ -68,6 +68,12 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
   const rawPlotTextScale = boundaries.plotTextScale ?? boundaries.multiPlot?.textScale ?? 100;
   const plotTextScaleFactor = Math.max(0.4, Math.min(2.5, rawPlotTextScale / 100));
 
+  const rawHouseBadgeScale = boundaries.houseBadgeScale ?? rawPlotTextScale;
+  const houseBadgeScaleFactor = Math.max(0.4, Math.min(2.5, rawHouseBadgeScale / 100));
+
+  const rawHouseMapScale = boundaries.houseMapScale ?? boundaries.houseScale ?? 100;
+  const houseMapScaleFactor = Math.max(0.3, Math.min(2.5, rawHouseMapScale / 100));
+
   const getBoundaryLines = (text: string, maxLenPx: number): string[] => {
     if (!text) return [];
     const charWidth = 6.0 * boundaryScaleFactor; // Approx for 11px uppercase bold tracking-wide scaled
@@ -121,16 +127,33 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
 
   // Raw or normalized values - parsed safely with full support for feet-inches like 68'-0"
   const isMeters = boundaries.dimensionUnit === 'Metres';
-  const nVal = parseDimensionToNumber(northDim.raw || northDim.normalized, isMeters, 40);
-  const sVal = parseDimensionToNumber(southDim.raw || southDim.normalized, isMeters, 40);
-  const eVal = parseDimensionToNumber(eastDim.raw || eastDim.normalized, isMeters, 60);
-  const wVal = parseDimensionToNumber(westDim.raw || westDim.normalized, isMeters, 60);
+  const isTriangleFork = boundaries.plotGeometryType === 'triangle-fork' || Boolean(boundaries.triangleFork?.enabled);
+  const nIsZero = isTriangleFork && isExplicitZeroDimension(northDim);
+  const sIsZero = isTriangleFork && isExplicitZeroDimension(southDim);
+  const eIsZero = isTriangleFork && isExplicitZeroDimension(eastDim);
+  const wIsZero = isTriangleFork && isExplicitZeroDimension(westDim);
 
-  // Check active road sides
-  const hasNorthRoad = roadSides.includes('North') || isRoadSegment(rawNorthBoundary) || isRoadSegment(northBoundary) || Boolean(boundaries.northSegments?.some(s => isRoadSegment(s.name)));
-  const hasSouthRoad = roadSides.includes('South') || isRoadSegment(rawSouthBoundary) || isRoadSegment(southBoundary) || Boolean(boundaries.southSegments?.some(s => isRoadSegment(s.name)));
-  const hasEastRoad = roadSides.includes('East') || isRoadSegment(rawEastBoundary) || isRoadSegment(eastBoundary) || Boolean(boundaries.eastSegments?.some(s => isRoadSegment(s.name)));
-  const hasWestRoad = roadSides.includes('West') || isRoadSegment(rawWestBoundary) || isRoadSegment(westBoundary) || Boolean(boundaries.westSegments?.some(s => isRoadSegment(s.name)));
+  const triangleApexSide: 'west' | 'east' | 'north' | 'south' =
+    nIsZero ? 'north' :
+    sIsZero ? 'south' :
+    eIsZero ? 'east' :
+    'west';
+
+  const showNorthEdge = !(isTriangleFork && triangleApexSide === 'north');
+  const showSouthEdge = !(isTriangleFork && triangleApexSide === 'south');
+  const showEastEdge = !(isTriangleFork && triangleApexSide === 'east');
+  const showWestEdge = !(isTriangleFork && triangleApexSide === 'west');
+
+  const nVal = (isTriangleFork && nIsZero) ? 0 : parseDimensionToNumber(northDim.raw || northDim.normalized, isMeters, 40);
+  const sVal = (isTriangleFork && sIsZero) ? 0 : parseDimensionToNumber(southDim.raw || southDim.normalized, isMeters, 40);
+  const eVal = (isTriangleFork && eIsZero) ? 0 : parseDimensionToNumber(eastDim.raw || eastDim.normalized, isMeters, 60);
+  const wVal = (isTriangleFork && wIsZero) ? 0 : parseDimensionToNumber(westDim.raw || westDim.normalized, isMeters, 60);
+
+  // Check active road sides (collapsed 0-corner side never shows a road strip)
+  const hasNorthRoad = showNorthEdge && (roadSides.includes('North') || isRoadSegment(rawNorthBoundary) || isRoadSegment(northBoundary) || Boolean(boundaries.northSegments?.some(s => isRoadSegment(s.name))));
+  const hasSouthRoad = showSouthEdge && (roadSides.includes('South') || isRoadSegment(rawSouthBoundary) || isRoadSegment(southBoundary) || Boolean(boundaries.southSegments?.some(s => isRoadSegment(s.name))));
+  const hasEastRoad = showEastEdge && (roadSides.includes('East') || isRoadSegment(rawEastBoundary) || isRoadSegment(eastBoundary) || Boolean(boundaries.eastSegments?.some(s => isRoadSegment(s.name))));
+  const hasWestRoad = showWestEdge && (roadSides.includes('West') || isRoadSegment(rawWestBoundary) || isRoadSegment(westBoundary) || Boolean(boundaries.westSegments?.some(s => isRoadSegment(s.name))));
 
   const isTJunction = roadLayoutType === 'T-Junction';
   const effectiveTJunctionSide = tJunctionSide || (hasSouthRoad ? 'South' : hasNorthRoad ? 'North' : hasEastRoad ? 'East' : 'West');
@@ -152,8 +175,77 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
   const availableW = viewBoxWidth - leftMargin - rightMargin;
   const availableH = baseViewBoxHeight - topMargin - bottomMargin;
 
-  const maxDimW = Math.max(nVal, sVal, 10);
-  const maxDimH = Math.max(eVal, wVal, 10);
+  // Pre-compute raw unit triangle geometry when Triangular Fork mode is active
+  const rawTri = (() => {
+    const solveApexAlongBase = (base: number, side1: number, side2: number) => {
+      const b = Math.max(base, 1);
+      const s1 = Math.max(side1, 1);
+      const s2 = Math.max(side2, 1);
+      if (s1 + s2 > b + 0.01 && s1 + b > s2 + 0.01 && s2 + b > s1 + 0.01) {
+        const proj = (b * b + s1 * s1 - s2 * s2) / (2 * b);
+        const alt = Math.sqrt(Math.max(0.01, s1 * s1 - proj * proj));
+        return { proj, alt };
+      }
+      const alt = Math.max(b * 0.55, ((s1 + s2) / 2) * 0.85);
+      const diffRatio = Math.max(-0.35, Math.min(0.35, (s1 - s2) / Math.max(1, s1 + s2)));
+      const proj = b * (0.5 + diffRatio);
+      return { proj, alt };
+    };
+
+    let pA = { x: 0, y: 0 };
+    let pB = { x: 40, y: 0 };
+    let pC = { x: 40, y: 60 };
+    let pD = { x: 0, y: 60 };
+
+    if (triangleApexSide === 'west') {
+      const base = Math.max(eVal, 10);
+      const { proj: yApex, alt: triW } = solveApexAlongBase(base, nVal, sVal);
+      pA = { x: 0, y: yApex };
+      pD = { x: 0, y: yApex };
+      pB = { x: triW, y: 0 };
+      pC = { x: triW, y: base };
+    } else if (triangleApexSide === 'east') {
+      const base = Math.max(wVal, 10);
+      const { proj: yApex, alt: triW } = solveApexAlongBase(base, nVal, sVal);
+      pA = { x: 0, y: 0 };
+      pD = { x: 0, y: base };
+      pB = { x: triW, y: yApex };
+      pC = { x: triW, y: yApex };
+    } else if (triangleApexSide === 'north') {
+      const base = Math.max(sVal, 10);
+      const { proj: xApex, alt: triH } = solveApexAlongBase(base, wVal, eVal);
+      pA = { x: xApex, y: 0 };
+      pB = { x: xApex, y: 0 };
+      pD = { x: 0, y: triH };
+      pC = { x: base, y: triH };
+    } else {
+      // south apex (D === C)
+      const base = Math.max(nVal, 10);
+      const { proj: xApex, alt: triH } = solveApexAlongBase(base, wVal, eVal);
+      pA = { x: 0, y: 0 };
+      pB = { x: base, y: 0 };
+      pD = { x: xApex, y: triH };
+      pC = { x: xApex, y: triH };
+    }
+
+    const minX = Math.min(pA.x, pB.x, pC.x, pD.x);
+    const maxX = Math.max(pA.x, pB.x, pC.x, pD.x);
+    const minY = Math.min(pA.y, pB.y, pC.y, pD.y);
+    const maxY = Math.max(pA.y, pB.y, pC.y, pD.y);
+    return {
+      pA,
+      pB,
+      pC,
+      pD,
+      width: Math.max(maxX - minX, 10),
+      height: Math.max(maxY - minY, 10),
+      midX: (minX + maxX) / 2,
+      midY: (minY + maxY) / 2,
+    };
+  })();
+
+  const maxDimW = isTriangleFork ? rawTri.width : Math.max(nVal, sVal, 10);
+  const maxDimH = isTriangleFork ? rawTri.height : Math.max(eVal, wVal, 10);
 
   // Proportional scale factor auto-fitting to exact plot dimensions, handling rotation
   const isRotated90 = (mapRot === 90 || mapRot === 270);
@@ -185,15 +277,6 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
   // B = NE (top-right)
   // C = SE (bottom-right)
   // D = SW (bottom-left)
-  const isTriangleFork = boundaries.plotGeometryType === 'triangle-fork' || boundaries.triangleFork?.enabled;
-
-  const apexX = centerX - scaledNW * 0.45;
-  const apexY = centerY;
-  const topRightX = centerX + scaledNW * 0.38;
-  const topRightY = centerY - scaledEH * 0.45;
-  const bottomRightX = centerX + scaledNW * 0.38;
-  const bottomRightY = centerY + scaledEH * 0.45;
-
   const boxMode = boundaries.boxShapeMode || 'auto';
   const straightWest = boxMode === 'straight' || (boundaries.boxStraightSides?.west ?? (boundaries.boxAlignH === 'west-straight'));
   const straightEast = boxMode === 'straight' || (boundaries.boxStraightSides?.east ?? (boundaries.boxAlignH === 'east-straight'));
@@ -273,20 +356,274 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
     rectCy = centerY + scaledEH / 2 + skewY / 2;
   }
 
-  const ax = isTriangleFork ? apexX : rectAx;
-  const ay = isTriangleFork ? apexY : rectAy;
+  // Apply Box Shape: Straight / Cross adjustments to Triangular Fork vertices too
+  const triAdjusted = (() => {
+    let txA = centerX + (rawTri.pA.x - rawTri.midX) * scale;
+    let tyA = centerY + (rawTri.pA.y - rawTri.midY) * scale;
+    let txB = centerX + (rawTri.pB.x - rawTri.midX) * scale;
+    let tyB = centerY + (rawTri.pB.y - rawTri.midY) * scale;
+    let txC = centerX + (rawTri.pC.x - rawTri.midX) * scale;
+    let tyC = centerY + (rawTri.pC.y - rawTri.midY) * scale;
+    let txD = centerX + (rawTri.pD.x - rawTri.midX) * scale;
+    let tyD = centerY + (rawTri.pD.y - rawTri.midY) * scale;
 
-  const bx = isTriangleFork ? topRightX : rectBx;
-  const by = isTriangleFork ? topRightY : rectBy;
+    const effSkewX = skewX * 0.65;
+    const effSkewY = skewY * 0.65;
 
-  const cx = isTriangleFork ? bottomRightX : rectCx;
-  const cy = isTriangleFork ? bottomRightY : rectCy;
+    if (triangleApexSide === 'west') {
+      if (boxMode === 'straight') {
+        const mx = (txB + txC) / 2;
+        txB = mx;
+        txC = mx;
+        tyA = (tyB + tyC) / 2;
+        tyD = tyA;
+      } else {
+        if (straightEast) {
+          const mx = (txB + txC) / 2;
+          txB = mx;
+          txC = mx;
+        }
+        if (straightNorth && straightSouth) {
+          tyA = (tyB + tyC) / 2;
+          tyD = tyA;
+        } else if (straightNorth) {
+          tyA = tyB;
+          tyD = tyB;
+        } else if (straightSouth) {
+          tyA = tyC;
+          tyD = tyC;
+        } else if (straightWest) {
+          tyA = (tyB + tyC) / 2;
+          tyD = tyA;
+        }
 
-  const dx = isTriangleFork ? apexX : rectDx;
-  const dy = isTriangleFork ? apexY : rectDy;
+        if (effSkewX !== 0) {
+          if (!straightEast) {
+            txB += effSkewX / 2;
+            txC -= effSkewX / 2;
+          } else {
+            txA -= effSkewX / 2;
+            txD = txA;
+          }
+        }
+        if (effSkewY !== 0) {
+          tyA -= effSkewY / 2;
+          tyD = tyA;
+          tyB += effSkewY / 2;
+          tyC += effSkewY / 2;
+        }
+      }
+      // Keep West apex strictly to the left of East base and B above C
+      const minBaseX = Math.min(txB, txC);
+      if (txA > minBaseX - 20) {
+        txA = minBaseX - 20;
+        txD = txA;
+      }
+      if (tyB > tyC - 20) {
+        const midBC = (tyB + tyC) / 2;
+        tyB = midBC - 10;
+        tyC = midBC + 10;
+      }
+    } else if (triangleApexSide === 'east') {
+      if (boxMode === 'straight') {
+        const mx = (txA + txD) / 2;
+        txA = mx;
+        txD = mx;
+        tyB = (tyA + tyD) / 2;
+        tyC = tyB;
+      } else {
+        if (straightWest) {
+          const mx = (txA + txD) / 2;
+          txA = mx;
+          txD = mx;
+        }
+        if (straightNorth && straightSouth) {
+          tyB = (tyA + tyD) / 2;
+          tyC = tyB;
+        } else if (straightNorth) {
+          tyB = tyA;
+          tyC = tyA;
+        } else if (straightSouth) {
+          tyB = tyD;
+          tyC = tyD;
+        } else if (straightEast) {
+          tyB = (tyA + tyD) / 2;
+          tyC = tyB;
+        }
+
+        if (effSkewX !== 0) {
+          if (!straightWest) {
+            txA += effSkewX / 2;
+            txD -= effSkewX / 2;
+          } else {
+            txB += effSkewX / 2;
+            txC = txB;
+          }
+        }
+        if (effSkewY !== 0) {
+          tyA -= effSkewY / 2;
+          tyD -= effSkewY / 2;
+          tyB += effSkewY / 2;
+          tyC = tyB;
+        }
+      }
+      const maxBaseX = Math.max(txA, txD);
+      if (txB < maxBaseX + 20) {
+        txB = maxBaseX + 20;
+        txC = txB;
+      }
+      if (tyA > tyD - 20) {
+        const midAD = (tyA + tyD) / 2;
+        tyA = midAD - 10;
+        tyD = midAD + 10;
+      }
+    } else if (triangleApexSide === 'north') {
+      if (boxMode === 'straight') {
+        const my = (tyD + tyC) / 2;
+        tyD = my;
+        tyC = my;
+        txA = (txD + txC) / 2;
+        txB = txA;
+      } else {
+        if (straightSouth) {
+          const my = (tyD + tyC) / 2;
+          tyD = my;
+          tyC = my;
+        }
+        if (straightWest && straightEast) {
+          txA = (txD + txC) / 2;
+          txB = txA;
+        } else if (straightWest) {
+          txA = txD;
+          txB = txD;
+        } else if (straightEast) {
+          txA = txC;
+          txB = txC;
+        } else if (straightNorth) {
+          txA = (txD + txC) / 2;
+          txB = txA;
+        }
+
+        if (effSkewX !== 0) {
+          txA += effSkewX / 2;
+          txB = txA;
+          txD -= effSkewX / 2;
+          txC -= effSkewX / 2;
+        }
+        if (effSkewY !== 0) {
+          if (!straightSouth) {
+            tyD -= effSkewY / 2;
+            tyC += effSkewY / 2;
+          } else {
+            tyA -= effSkewY / 2;
+            tyB = tyA;
+          }
+        }
+      }
+      const minBaseY = Math.min(tyD, tyC);
+      if (tyA > minBaseY - 20) {
+        tyA = minBaseY - 20;
+        tyB = tyA;
+      }
+      if (txD > txC - 20) {
+        const midDC = (txD + txC) / 2;
+        txD = midDC - 10;
+        txC = midDC + 10;
+      }
+    } else {
+      // south apex (D === C)
+      if (boxMode === 'straight') {
+        const my = (tyA + tyB) / 2;
+        tyA = my;
+        tyB = my;
+        txD = (txA + txB) / 2;
+        txC = txD;
+      } else {
+        if (straightNorth) {
+          const my = (tyA + tyB) / 2;
+          tyA = my;
+          tyB = my;
+        }
+        if (straightWest && straightEast) {
+          txD = (txA + txB) / 2;
+          txC = txD;
+        } else if (straightWest) {
+          txD = txA;
+          txC = txA;
+        } else if (straightEast) {
+          txD = txB;
+          txC = txB;
+        } else if (straightSouth) {
+          txD = (txA + txB) / 2;
+          txC = txD;
+        }
+
+        if (effSkewX !== 0) {
+          txA += effSkewX / 2;
+          txB += effSkewX / 2;
+          txD -= effSkewX / 2;
+          txC = txD;
+        }
+        if (effSkewY !== 0) {
+          if (!straightNorth) {
+            tyA -= effSkewY / 2;
+            tyB += effSkewY / 2;
+          } else {
+            tyD += effSkewY / 2;
+            tyC = tyD;
+          }
+        }
+      }
+      const maxBaseY = Math.max(tyA, tyB);
+      if (tyD < maxBaseY + 20) {
+        tyD = maxBaseY + 20;
+        tyC = tyD;
+      }
+      if (txA > txB - 20) {
+        const midAB = (txA + txB) / 2;
+        txA = midAB - 10;
+        txB = midAB + 10;
+      }
+    }
+
+    // Re-center bounding box around (centerX, centerY) so skewed triangles remain centered in canvas
+    const minX = Math.min(txA, txB, txC, txD);
+    const maxX = Math.max(txA, txB, txC, txD);
+    const minYTri = Math.min(tyA, tyB, tyC, tyD);
+    const maxYTri = Math.max(tyA, tyB, tyC, tyD);
+    const shiftX = centerX - (minX + maxX) / 2;
+    const shiftY = centerY - (minYTri + maxYTri) / 2;
+
+    return {
+      ax: txA + shiftX,
+      ay: tyA + shiftY,
+      bx: txB + shiftX,
+      by: tyB + shiftY,
+      cx: txC + shiftX,
+      cy: tyC + shiftY,
+      dx: txD + shiftX,
+      dy: tyD + shiftY,
+    };
+  })();
+
+  const ax = isTriangleFork ? triAdjusted.ax : rectAx;
+  const ay = isTriangleFork ? triAdjusted.ay : rectAy;
+
+  const bx = isTriangleFork ? triAdjusted.bx : rectBx;
+  const by = isTriangleFork ? triAdjusted.by : rectBy;
+
+  const cx = isTriangleFork ? triAdjusted.cx : rectCx;
+  const cy = isTriangleFork ? triAdjusted.cy : rectCy;
+
+  const dx = isTriangleFork ? triAdjusted.dx : rectDx;
+  const dy = isTriangleFork ? triAdjusted.dy : rectDy;
 
   const polygonPoints = isTriangleFork
-    ? `${ax},${ay} ${bx},${by} ${cx},${cy}`
+    ? (triangleApexSide === 'east'
+        ? `${ax},${ay} ${bx},${by} ${dx},${dy}`
+        : triangleApexSide === 'north'
+          ? `${ax},${ay} ${cx},${cy} ${dx},${dy}`
+          : `${ax},${ay} ${bx},${by} ${cx},${cy}`)
     : `${ax},${ay} ${bx},${by} ${cx},${cy} ${dx},${dy}`;
 
 
@@ -336,8 +673,8 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
   const invSlopeBC = (cy !== by) ? (cx - bx) / (cy - by) : 0;
 
   // Minimum plot width and height for house geometry
-  const minPlotW = Math.min(scaledNW, scaledSW);
-  const minPlotH = Math.min(scaledEH, scaledWH);
+  const minPlotW = isTriangleFork ? (rawTri.width * scale * 0.55) : Math.min(scaledNW, scaledSW);
+  const minPlotH = isTriangleFork ? (rawTri.height * scale * 0.55) : Math.min(scaledEH, scaledWH);
 
   // Format dimensions for display
   const nText = formatDimensionDisplay(northDim, boundaries.dimensionUnit) || `${nVal}'`;
@@ -357,16 +694,20 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
     return parseDimensionToNumber(val, isMetersVal, fallback);
   };
 
-  const avgPlotW = (nVal + sVal) / 2;
-  const avgPlotL = (eVal + wVal) / 2;
+  const avgPlotW = isTriangleFork ? (Math.max(nVal, sVal) * 0.65 || 40) : (nVal + sVal) / 2;
+  const avgPlotL = isTriangleFork ? (Math.max(eVal, wVal) * 0.65 || 40) : (eVal + wVal) / 2;
 
   // Plot midpoints and span in SVG pixels
   const plotNorthY = (ay + by) / 2;
   const plotSouthY = (cy + dy) / 2;
   const plotWestX = (ax + dx) / 2;
   const plotEastX = (bx + cx) / 2;
-  const plotSpanW = Math.max(30, plotEastX - plotWestX);
-  const plotSpanH = Math.max(30, plotSouthY - plotNorthY);
+  const triBoxMinX = Math.min(ax, bx, cx, dx);
+  const triBoxMaxX = Math.max(ax, bx, cx, dx);
+  const triBoxMinY = Math.min(ay, by, cy, dy);
+  const triBoxMaxY = Math.max(ay, by, cy, dy);
+  const plotSpanW = isTriangleFork ? Math.max(30, triBoxMaxX - triBoxMinX) : Math.max(30, plotEastX - plotWestX);
+  const plotSpanH = isTriangleFork ? Math.max(30, triBoxMaxY - triBoxMinY) : Math.max(30, plotSouthY - plotNorthY);
 
   // Exact boundary edge coordinates for any given point on the plot polygon
   const getNorthBoundaryY = (x: number): number => {
@@ -403,10 +744,10 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
 
   // Keep house safely inside plot boundary edges with minimum clearance
   const BOUNDARY_PADDING = Math.min(14, Math.max(8, Math.min(plotSpanW, plotSpanH) * 0.05));
-  const safeMinX = Math.max(ax, dx) + BOUNDARY_PADDING;
-  const safeMaxX = Math.min(bx, cx) - BOUNDARY_PADDING;
-  const safeMinY = Math.max(ay, by) + BOUNDARY_PADDING;
-  const safeMaxY = Math.min(dy, cy) - BOUNDARY_PADDING;
+  const safeMinX = (isTriangleFork ? triBoxMinX + plotSpanW * 0.15 : Math.max(ax, dx)) + BOUNDARY_PADDING;
+  const safeMaxX = (isTriangleFork ? triBoxMaxX - plotSpanW * 0.15 : Math.min(bx, cx)) - BOUNDARY_PADDING;
+  const safeMinY = (isTriangleFork ? triBoxMinY + plotSpanH * 0.15 : Math.max(ay, by)) + BOUNDARY_PADDING;
+  const safeMaxY = (isTriangleFork ? triBoxMaxY - plotSpanH * 0.15 : Math.min(dy, cy)) - BOUNDARY_PADDING;
   const availW = Math.max(30, safeMaxX - safeMinX);
   const availH = Math.max(30, safeMaxY - safeMinY);
 
@@ -480,7 +821,7 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
     const houseLFeet = (houseEFeet + houseWDimFeet) / 2;
 
     const houseStructure = (houseData.structureType || houseData.roofType || 'R.C.C. Roof House').toUpperCase();
-    
+
     // Omit generic Structure-1, Structure-2, House 1, House 2, Main House etc. - show roof/structure type directly
     const isGenericStructureName = (str?: string): boolean => {
       if (!str) return true;
@@ -494,9 +835,9 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
     const sbWestFt = houseData.setbackWest ? parseDimensionValue(houseData.setbackWest, isMeters, -1) : -1;
     const sbEastFt = houseData.setbackEast ? parseDimensionValue(houseData.setbackEast, isMeters, -1) : -1;
 
-    // EXACT GIVEN DIMENSIONS IN SVG PIXELS (ACCURATE TO USER'S GIVEN MEASUREMENTS)
-    const exactHousePxW = houseWFeet * scale;
-    const exactHousePxH = houseLFeet * scale;
+    // EXACT GIVEN DIMENSIONS IN SVG PIXELS (ACCURATE TO USER'S GIVEN MEASUREMENTS, SCALED BY HOUSE MAP SCALE)
+    const exactHousePxW = houseWFeet * scale * houseMapScaleFactor;
+    const exactHousePxH = houseLFeet * scale * houseMapScaleFactor;
 
     let hx1: number;
     let hx2: number;
@@ -966,8 +1307,8 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
       <svg
         viewBox={`0 ${minY} ${viewBoxWidth} ${effectiveBoxHeight}`}
         className={`w-full h-auto max-w-full overflow-visible bg-transparent transition-[aspect-ratio] duration-200 ${
-          isPrintMode 
-            ? 'border-0 print:border-none shadow-none print:shadow-none' 
+          isPrintMode
+            ? 'border-0 print:border-none shadow-none print:shadow-none'
             : 'border border-slate-300 print:border-none shadow-xs print:shadow-none'
         }`}
         style={{ aspectRatio: `${viewBoxWidth} / ${effectiveBoxHeight}`, overflow: 'visible' }}
@@ -1052,7 +1393,7 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
                     <circle cx="0" cy="0" r="28" fill="#ffffff" stroke="#000000" strokeWidth="1.8" />
                     <circle cx="0" cy="0" r="24.5" fill="none" stroke="#000000" strokeWidth="0.8" />
                     <circle cx="0" cy="0" r="23" fill="none" stroke="#64748b" strokeWidth="0.5" strokeDasharray="1.5 1.5" />
-                    
+
                     {/* Cardinal & Intermediate Ticks */}
                     <line x1="0" y1="-24.5" x2="0" y2="-20.5" stroke="#000000" strokeWidth="1.5" />
                     <line x1="0" y1="24.5" x2="0" y2="20.5" stroke="#000000" strokeWidth="1.5" />
@@ -1113,7 +1454,7 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
                     {/* Outer frame circle */}
                     <circle cx="0" cy="0" r="28" fill="#ffffff" stroke="#000000" strokeWidth="1.5" />
                     <circle cx="0" cy="0" r="25" fill="none" stroke="#cbd5e1" strokeWidth="0.8" />
-                    
+
                     {/* Arrow Shaft */}
                     <line x1="0" y1="21" x2="0" y2="-12" stroke="#000000" strokeWidth="2" />
                     <line x1="-7" y1="21" x2="7" y2="21" stroke="#000000" strokeWidth="1.5" />
@@ -1173,7 +1514,7 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
                   <circle cx="0" cy="0" r="28" fill="#ffffff" stroke="#000000" strokeWidth="1.8" />
                   <circle cx="0" cy="0" r="24.5" fill="none" stroke="#000000" strokeWidth="0.8" />
                   <circle cx="0" cy="0" r="23" fill="none" stroke="#000000" strokeWidth="0.4" strokeDasharray="1 1.5" />
-                  
+
                   {/* Cardinal Ticks */}
                   <line x1="0" y1="-24.5" x2="0" y2="-20.5" stroke="#000000" strokeWidth="1.6" />
                   <line x1="0" y1="24.5" x2="0" y2="20.5" stroke="#000000" strokeWidth="1.6" />
@@ -2963,14 +3304,14 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
                 baseFontSize = 8.5;
               }
 
-              // Auto-fit scale factor strictly constrained so the badge NEVER crosses dimensions or walls
+              // Auto-fit scale factor baseline (100%) - user houseBadgeScaleFactor scales smoothly via SVG transform
               const spanScale = Math.min(1.0, (allowedRoofSpan - 2) / naturalBadgeW);
               const crossScale = Math.min(1.0, (allowedRoofCross - 2) / naturalBadgeH);
               const autoFitScale = Math.min(spanScale, crossScale);
 
-              const badgeW = Math.min(allowedRoofSpan - 2, Math.max(14, naturalBadgeW * autoFitScale * plotTextScaleFactor));
-              const badgeH = Math.min(allowedRoofCross - 2, Math.max(8, naturalBadgeH * autoFitScale * plotTextScaleFactor));
-              const finalFontSize = Math.max(4.0, Math.min(baseFontSize * 1.8, baseFontSize * autoFitScale * plotTextScaleFactor));
+              const badgeW = Math.min(allowedRoofSpan - 2, Math.max(14, naturalBadgeW * autoFitScale));
+              const badgeH = Math.min(allowedRoofCross - 2, Math.max(8, naturalBadgeH * autoFitScale));
+              const finalFontSize = Math.max(4.0, Math.min(baseFontSize * 1.8, baseFontSize * autoFitScale));
 
               const isIrregularHouse = Math.abs(h.houseNFeet - h.houseSFeet) > 0.05 || Math.abs(h.houseEFeet - h.houseWDimFeet) > 0.05;
               const maxHWFt = Math.max(h.houseNFeet, h.houseSFeet, 0.1);
@@ -3077,7 +3418,7 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
                   {safeAvailW >= 14 && safeAvailH >= 8 && (
                     <g
                       id={`house-roof-badge-${idx}`}
-                      transform={`translate(${safeMidX}, ${safeMidY}) rotate(${roofAngle})`}
+                      transform={`translate(${safeMidX}, ${safeMidY}) rotate(${roofAngle}) scale(${houseBadgeScaleFactor})`}
                     >
                       <rect
                         x={-badgeW / 2}
@@ -3526,7 +3867,7 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
           const ratio = boundaries.dualPlot.dividerRatio ?? 0.5;
           const divW = { x: ax + (dx - ax) * ratio, y: ay + (dy - ay) * ratio };
           const divE = { x: bx + (cx - bx) * ratio, y: by + (cy - by) * ratio };
-          
+
           const midTopX = (ax + bx + divW.x + divE.x) / 4;
           const midTopY = (ay + by + divW.y + divE.y) / 4;
           const midBottomX = (dx + cx + divW.x + divE.x) / 4;
@@ -3975,8 +4316,8 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
 
           // Measure snug text width based on whichever text matter is longer
           const plotNoEstimatedW = showPlotNo ? Math.round(plotNoText.length * 7.1) : 0;
-          const areaEstimatedW = isDemolishedHouse 
-            ? Math.round('DEMOLISHED HOUSE'.length * 7.1) 
+          const areaEstimatedW = isDemolishedHouse
+            ? Math.round('DEMOLISHED HOUSE'.length * 7.1)
             : Math.round(areaUnderRegnText.length * 5.3);
           const maxTextW = Math.max(plotNoEstimatedW, areaEstimatedW);
 
@@ -4004,10 +4345,17 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
               ? false
               : (!fitsHorizontally && availablePlotHeight > availablePlotWidth);
 
+          const badgeCenterX = isTriangleFork
+            ? (triangleApexSide === 'east' ? (ax + bx + dx) / 3 : triangleApexSide === 'north' ? (ax + cx + dx) / 3 : (ax + bx + cx) / 3)
+            : centerX;
+          const badgeCenterY = isTriangleFork
+            ? (triangleApexSide === 'east' ? (ay + by + dy) / 3 : triangleApexSide === 'north' ? (ay + cy + dy) / 3 : (ay + by + cy) / 3)
+            : centerY;
+
           return (
             <g
               id="plot-center-area-under-regn"
-              transform={`translate(${centerX}, ${centerY}) rotate(${getUprightAngle(isVerticalBadge ? -90 : 0, mapRot)}) scale(${plotTextScale})`}
+              transform={`translate(${badgeCenterX}, ${badgeCenterY}) rotate(${getUprightAngle(isVerticalBadge ? -90 : 0, mapRot)}) scale(${plotTextScale})`}
             >
               <rect
                 x={-badgeW / 2}
@@ -4154,12 +4502,18 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
 
           // Helper to check if a point is strictly inside the plot polygon
           const isPointStrictlyInsidePlot = (px: number, py: number): boolean => {
-            const vs = [
-              { x: ax, y: ay },
-              { x: bx, y: by },
-              { x: cx, y: cy },
-              { x: dx, y: dy },
-            ];
+            const vs = isTriangleFork
+              ? (triangleApexSide === 'east'
+                  ? [{ x: ax, y: ay }, { x: bx, y: by }, { x: dx, y: dy }]
+                  : triangleApexSide === 'north'
+                    ? [{ x: ax, y: ay }, { x: cx, y: cy }, { x: dx, y: dy }]
+                    : [{ x: ax, y: ay }, { x: bx, y: by }, { x: cx, y: cy }])
+              : [
+                  { x: ax, y: ay },
+                  { x: bx, y: by },
+                  { x: cx, y: cy },
+                  { x: dx, y: dy },
+                ];
             let inside = false;
             for (let i = 0, j = vs.length - 1; i < vs.length; j = i++) {
               const xi = vs[i].x, yi = vs[i].y;
@@ -4511,6 +4865,7 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
           return (
             <>
               {/* NORTH DIMENSION & BOUNDARY */}
+              {showNorthEdge && lenAB > 1 && (
               <g id="north-dim-and-boundary">
                 {boundaries.northSegments && boundaries.northSegments.length > 0 ? (
                   (() => {
@@ -4633,8 +4988,10 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
                   </>
                 )}
               </g>
+              )}
 
               {/* SOUTH DIMENSION & BOUNDARY */}
+              {showSouthEdge && lenDC > 1 && (
               <g id="south-dim-and-boundary">
                 {boundaries.southSegments && boundaries.southSegments.length > 0 ? (
                   (() => {
@@ -4757,8 +5114,10 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
                   </>
                 )}
               </g>
+              )}
 
               {/* WEST DIMENSION & BOUNDARY */}
+              {showWestEdge && lenAD > 1 && (
               <g id="west-dim-and-boundary">
                 {boundaries.westSegments && boundaries.westSegments.length > 0 ? (
                   (() => {
@@ -4880,8 +5239,10 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
                   </>
                 )}
               </g>
+              )}
 
               {/* EAST DIMENSION & BOUNDARY */}
+              {showEastEdge && lenBC > 1 && (
               <g id="east-dim-and-boundary">
                 {boundaries.eastSegments && boundaries.eastSegments.length > 0 ? (
                   (() => {
@@ -5003,6 +5364,7 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
                   </>
                 )}
               </g>
+              )}
             </>
           );
         })()}

@@ -1,4 +1,4 @@
-export type PropertyType = 
+export type PropertyType =
   | 'Open Place'
   | 'House'
   | 'Plot'
@@ -16,7 +16,7 @@ export type RoadSideOption = 'North' | 'South' | 'East' | 'West' | 'None';
 export type RoadContinuitySide = 'both' | 'left' | 'right' | 'none';
 export type VerticalRoadContinuitySide = 'both' | 'top' | 'bottom' | 'none';
 
-export type RoadLayoutType = 
+export type RoadLayoutType =
   | 'One Side Road'
   | 'Two Side Road / Corner'
   | 'Three Side Road'
@@ -122,7 +122,7 @@ export interface HouseDetails {
   structureType?: string; // e.g. 'R.C.C. Building', 'Ground Floor House', 'G+1 Building'
   roofType?: string;
   plinthPrefix?: string; // e.g. 'R.C.C.'
-  plinthAreaSqFt?: number | string;
+  plinthAreaSqFt?: number | '';
   plinthAreaSqMtrs?: number | '';
   plinthAreaSqYds?: number | '';
   showMeasurements?: boolean;
@@ -132,15 +132,15 @@ export interface HouseDetails {
   setbackEast?: string;
   setbackWest?: string;
   houseAuthority?: string; // e.g. 'Municipal Council House No.', 'Gram Panchayat House No.'
-  position?: 
-    | 'center' 
-    | 'north' 
-    | 'south' 
-    | 'east' 
-    | 'west' 
-    | 'north-west' 
-    | 'north-east' 
-    | 'south-west' 
+  position?:
+    | 'center'
+    | 'north'
+    | 'south'
+    | 'east'
+    | 'west'
+    | 'north-west'
+    | 'north-east'
+    | 'south-west'
     | 'south-east'
     | 'attached-north'
     | 'attached-south'
@@ -163,16 +163,16 @@ export interface PropertyDetails {
   plotNo?: string;
   houseNo?: string;
   houseAuthority?: string;
-  locationTemplateType?: 
-    | 'bearing_and_plot' 
-    | 'bearing_only' 
-    | 'plot_only' 
+  locationTemplateType?:
+    | 'bearing_and_plot'
+    | 'bearing_only'
+    | 'plot_only'
     | 'survey_only'
-    | 'near_hno' 
-    | 'near_adjacent_hno' 
-    | 'adjacent_hno' 
-    | 'opp_hno' 
-    | 'beside_hno' 
+    | 'near_hno'
+    | 'near_adjacent_hno'
+    | 'adjacent_hno'
+    | 'opp_hno'
+    | 'beside_hno'
     | 'part_open_place_hno'
     | 'demolished_house_hno'
     | 'custom';
@@ -185,6 +185,16 @@ export interface PropertyDetails {
   houses?: HouseDetails[];
 }
 
+export interface GpaPersonDetails {
+  name: string;
+  relation?: string;
+  relativeName?: string;
+  age?: string;
+  address?: string;
+  capacity?: string;
+  regNo?: string;
+}
+
 export interface PartyDetails {
   name: string;
   relation: string; // S/o, W/o, D/o, C/o, Rep. by
@@ -192,7 +202,22 @@ export interface PartyDetails {
   age: string;
   occupation: string;
   address: string;
-  partyType?: 'individual' | 'gpa_attorney' | 'minor_guardian' | 'company' | 'society' | 'firm';
+  partyType?:
+    | 'individual'
+    | 'minor'
+    | 'firm'
+    | 'society'
+    | 'company'
+    | 'others_huf'
+    | 'guardian'
+    | 'confirming_party'
+    | 'consenting_party'
+    | 'legal_heir'
+    | 'principal'
+    | 'attorney'
+    | 'gpa_attorney'
+    | 'minor_guardian';
+  sharePercentage?: string;
   representativeType?: string;
   representativeName?: string;
   representativeRelation?: string;
@@ -201,12 +226,20 @@ export interface PartyDetails {
   representativeOccupation?: string;
   representativeAddress?: string;
   gpaDocDetails?: string;
+  additionalPrincipals?: GpaPersonDetails[];
+  additionalAttorneys?: GpaPersonDetails[];
+  additionalMinors?: GpaPersonDetails[];
+  additionalGuardians?: GpaPersonDetails[];
+  additionalEntities?: GpaPersonDetails[];
+  additionalRepresentatives?: GpaPersonDetails[];
   companyRegNo?: string;
+  additionalDetails?: string;
 }
 
 export interface BoundaryDimensions {
   deedMatterScale?: number;
   partiesScale?: number;
+  houseLabelScale?: number;
   northBoundary: string;
   northDim: DimensionValue;
   southBoundary: string;
@@ -266,6 +299,9 @@ export interface BoundaryDimensions {
   dimensionScale?: number; // 50-200% Dimensions measurement scaling (default 100)
   roadScale?: number; // 50-200% Road width & road stripe scaling (default 100)
   plotTextScale?: number; // 50-200% Plot inner text scale (Plot No., Area Under Regn, House labels) (default 100)
+  houseBadgeScale?: number; // 40-250% House roof/structure badge scale (default 100)
+  houseMapScale?: number; // 40-220% House map / structure scaling (default 100)
+  houseScale?: number; // Alias for houseMapScale (default 100)
   documentFont?: string; // Font family for document text & printing ('Times New Roman' | 'Sree Krushnadevaraya' | 'Tenali Ramakrishna' | 'Mandali')
   documentLanguage?: 'en' | 'te'; // Document language ('en' for English, 'te' for Telugu)
   autoAlignBoundariesWithMap?: boolean; // Auto-align boundaries and dimensions with map rotation

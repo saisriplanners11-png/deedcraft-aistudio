@@ -1,25 +1,25 @@
 import { accountStore, session } from '../../account';
+import { capturePlan } from './utils/capturePlan';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { capturePlan } from './utils/capturePlan';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { PlanDocument, ValidationIssue } from './types';
 import { calculateSqMtrs, validatePlanDocument, generateLegalDescription, rotateBoundariesByQuarterTurns } from './utils/dimensionUtils';
 import { PropertyDetailsForm } from './components/PropertyDetailsForm';
-import { PartiesForm } from './components/PartiesForm';
+import { PartiesForm, PARTY_TYPE_OPTIONS } from './components/PartiesForm';
 import { BoundariesForm } from './components/BoundariesForm';
 import { PropertySketch } from './components/PropertySketch';
 import { BoxShapeControls } from './components/BoxShapeControls';
 import { PlanPreview } from './components/PlanPreview';
-import { SavedPlansModal } from './components/SavedPlansModal';
+import { SavedPlansModal, SAMPLE_TEMPLATES } from './components/SavedPlansModal';
 import { ManualSketchUploadModal } from './components/ManualSketchUploadModal';
 import { SketchVerificationWorkspace } from './components/SketchVerificationWorkspace';
 import { StructuredGeometryPlan } from './types/sketchGeometry';
 import { calculatePolygonMetrics } from './utils/geometryEngine';
-import { ExtractedSketchData, applyExtractedDataToPlan } from './services/sketchAiService';
+import { ExtractedSketchData, applyExtractedDataToPlan, hasExtractedPartyData } from './services/sketchAiService';
 import { planStorageService } from './services/planStorageService';
 import { saveAs } from 'file-saver';
 import {
@@ -58,6 +58,7 @@ import {
   ChevronRight,
   Check,
   Download,
+  Home,
 } from 'lucide-react';
 
 const INITIAL_BLANK_PLAN: PlanDocument = {
@@ -215,6 +216,19 @@ export default function App() {
   const [useSaleDeedFormat, setUseSaleDeedFormat] = useState<boolean>(false);
   const [autoAlignBoundariesWithMap, setAutoAlignBoundariesWithMap] = useState<boolean>(true);
   const [copiedLegalText, setCopiedLegalText] = useState(false);
+  const [activeEditorSketchTab, setActiveEditorSketchTab] = useState<
+    | 'none'
+    | 'sync-style'
+    | 'map-rotation'
+    | 'north-symbol'
+    | 'move-map'
+    | 'box-shape'
+    | 'map-scale'
+    | 'house-scale'
+    | 'deed-scale'
+    | 'badge-scale'
+    | 'all'
+  >('map-rotation');
 
   // Apply digitized structured geometry to registration deed document
   const handleApplyDigitizedGeometryToDeed = (geoPlan: StructuredGeometryPlan) => {
@@ -497,46 +511,44 @@ export default function App() {
   };
 
   return (
-    <div data-theme={workspaceTheme} className="guided-plan-workspace min-h-screen bg-slate-100 text-slate-900 flex flex-col font-sans">
+    <div data-theme={workspaceTheme} className="guided-plan-workspace min-h-screen bg-[#F4F5F7] text-slate-900 flex flex-col font-sans">
       {workspaceSaveStatus && <p role="status">{workspaceSaveStatus}</p>}
       {/* Top Application Bar */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs print:hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-black shadow-xs">
-              <Compass className="w-6 h-6 text-rose-500" />
+      <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-40 shadow-[0_1px_2px_rgba(15,23,42,0.03)] print:hidden">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-[0_1px_2px_rgba(15,23,42,0.12)]">
+              <Compass className="w-5 h-5 text-rose-400" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-black tracking-tight text-slate-900">
-                  PROPERTY REGISTRATION PLAN & SKETCH
-                </h1>
-              </div>
-              <p className="text-[11px] text-slate-500 font-medium">
-                Technical Cadastral Property Sketch & Registration Document Drafter
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-900 truncate">
+                PROPERTY REGISTRATION PLAN & SKETCH
+              </h1>
+              <p className="text-[11px] text-slate-500 font-medium truncate">
+                Cadastral Survey Sketch & Registration Deed Drafting Studio
               </p>
             </div>
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2 shrink-0 overflow-x-auto">
             <button
               type="button"
               id="btn-app-upload-sketch-top"
               onClick={() => setIsManualUploadOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 cursor-pointer transition-all shadow-2xs"
+              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-rose-800 bg-rose-50/90 hover:bg-rose-100 rounded-lg border border-rose-200/90 cursor-pointer transition-colors duration-150 whitespace-nowrap shrink-0"
               title="చేతితో గీసిన స్కెచ్ ఫోటో లేదా PDF అప్‌లోడ్ చేసి ఆటోమేటిక్ డ్రాయింగ్ పొందండి"
             >
-              <Camera className="w-3.5 h-3.5 text-rose-600" />
+              <Camera className="w-3.5 h-3.5 text-rose-700 shrink-0" />
               <span>Upload Sketch</span>
             </button>
 
             <label
               htmlFor="app-header-open-plan-file"
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 rounded-lg border border-slate-200 cursor-pointer transition-all shadow-2xs"
+              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 rounded-lg border border-slate-200/90 cursor-pointer transition-colors duration-150 shadow-[0_1px_2px_rgba(15,23,42,0.03)] whitespace-nowrap shrink-0"
               title="గతంలో డౌన్‌లోడ్ చేసుకున్న ఎడిటబుల్ ప్లాన్ ఫైల్ (.plan.json) ను ఓపెన్ చేసి ఎడిట్ చేయండి"
             >
-              <FolderOpen className="w-3.5 h-3.5 text-emerald-600" />
+              <FolderOpen className="w-3.5 h-3.5 text-slate-500 shrink-0" />
               <span>Open Plan</span>
               <input
                 type="file"
@@ -574,10 +586,10 @@ export default function App() {
                 setLibraryInitialTab('saved');
                 setIsLibraryOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 rounded-lg border border-slate-200 cursor-pointer transition-all"
+              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 rounded-lg border border-slate-200/90 cursor-pointer transition-colors duration-150 shadow-[0_1px_2px_rgba(15,23,42,0.03)] whitespace-nowrap shrink-0 tabular-nums"
               title="View all saved plans and templates"
             >
-              <FolderOpen className="w-4 h-4 text-slate-500" />
+              <Database className="w-3.5 h-3.5 text-slate-500 shrink-0" />
               <span>Saved ({savedPlansCount})</span>
             </button>
 
@@ -585,9 +597,9 @@ export default function App() {
               type="button"
               id="btn-app-new"
               onClick={handleNewPlan}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 rounded-lg border border-slate-200 cursor-pointer transition-all"
+              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 rounded-lg border border-slate-200/90 cursor-pointer transition-colors duration-150 shadow-[0_1px_2px_rgba(15,23,42,0.03)] whitespace-nowrap shrink-0"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+              <RotateCcw className="w-3.5 h-3.5 text-slate-500 shrink-0" />
               <span>New Plan</span>
             </button>
           </div>
@@ -603,7 +615,7 @@ export default function App() {
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 print:p-0 print:m-0 print:max-w-none print:w-full">
+      <main className={`flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 print:p-0 print:m-0 print:max-w-none print:w-full ${viewMode === 'preview' ? 'max-w-[1440px]' : 'max-w-7xl'}`}>
         {appMode === 'sketch-digitizer' ? (
           /* ================= SKETCH DIGITIZER & ACCURATE RECONSTRUCTION WORKSPACE ================= */
           <SketchVerificationWorkspace
@@ -618,6 +630,10 @@ export default function App() {
             onEdit={() => setViewMode('editor')}
             onSave={handleSavePlan}
             onNewPlan={handleNewPlan}
+            onLoadPlan={(loadedPlan) => {
+              setDoc(loadedPlan);
+              showToast('✅ ఎడిటబుల్ ప్లాన్ విజయవంతంగా లోడ్ చేయబడింది! (Plan Loaded Successfully)');
+            }}
             onUpdateBoundaries={(newBoundaries) => setDoc({ ...doc, boundaries: newBoundaries })}
             onUpdateProperty={(newProperty) => setDoc({ ...doc, property: newProperty })}
           />
@@ -625,21 +641,21 @@ export default function App() {
           /* ================= EDITOR MODE ================= */
           <div className="space-y-6">
             {/* View Mode Option Selector & Navigation */}
-            <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-white p-3 sm:px-4 sm:py-3 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider hidden sm:inline">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden sm:inline">
                   ఫామ్ ఆప్షన్ (View Option):
                 </span>
-                <div className="inline-flex p-1 bg-slate-100 rounded-lg border border-slate-200">
+                <div className="inline-flex p-1 bg-slate-100/90 rounded-lg border border-slate-200/80">
                   <button
                     type="button"
                     onClick={() => {
                       setSectionFlowMode('step-by-step');
                       if (activeTab === 'all') setActiveTab('property');
                     }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors duration-150 cursor-pointer ${
                       sectionFlowMode === 'step-by-step'
-                        ? 'bg-rose-700 text-white shadow-xs'
+                        ? 'bg-slate-900 text-white shadow-[0_1px_2px_rgba(15,23,42,0.12)]'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -652,9 +668,9 @@ export default function App() {
                       setSectionFlowMode('all');
                       setActiveTab('all');
                     }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors duration-150 cursor-pointer ${
                       sectionFlowMode === 'all'
-                        ? 'bg-slate-900 text-white shadow-xs'
+                        ? 'bg-slate-900 text-white shadow-[0_1px_2px_rgba(15,23,42,0.12)]'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -667,13 +683,13 @@ export default function App() {
               {/* Status Indicator */}
               <div className="flex items-center gap-2">
                 {errors.length > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold bg-rose-50 text-rose-700 rounded-md border border-rose-200">
-                    <AlertCircle className="w-3.5 h-3.5" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold bg-rose-50 text-rose-800 rounded-md border border-rose-200/90 tabular-nums">
+                    <AlertCircle className="w-3.5 h-3.5 text-rose-700" />
                     {errors.length} Required Field{errors.length > 1 ? 's' : ''} Missing
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold bg-emerald-50 text-emerald-700 rounded-md border border-emerald-200">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold bg-emerald-50 text-emerald-800 rounded-md border border-emerald-200/90">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                     Plan Validated
                   </span>
                 )}
@@ -682,104 +698,104 @@ export default function App() {
 
             {/* Stepper Navigation bar when in Step-by-Step Mode */}
             {sectionFlowMode === 'step-by-step' && (
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
+              <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-rose-100 text-rose-800">
-                      గైడెడ్ విడతలవారీ నమోదు (Step-by-Step)
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-800">
+                      Step {activeTab === 'parties' ? 2 : activeTab === 'boundaries' ? 3 : 1} of 3
                     </span>
-                    <span className="text-xs font-bold text-slate-800">
-                      Step {activeTab === 'parties' ? 2 : activeTab === 'boundaries' ? 3 : 1} of 3:
-                      {activeTab === 'property' && ' 🏢 ఆస్తి వివరాలు & విస్తీర్ణం (Property Details)'}
-                      {activeTab === 'parties' && ' 👥 విక్రేత & కొనుగోలుదారు వివరాలు (Executant & Claimant)'}
-                      {activeTab === 'boundaries' && ' 🧭 సరిహద్దులు, రోడ్లు & CAD స్కెచ్ (Boundaries & Sketch)'}
+                    <span className="text-slate-300">·</span>
+                    <span className="text-xs font-semibold text-slate-800">
+                      {activeTab === 'property' && 'ఆస్తి వివరాలు & విస్తీర్ణం (Property Details)'}
+                      {activeTab === 'parties' && 'విక్రేత & కొనుగోలుదారు వివరాలు (Executant & Claimant)'}
+                      {activeTab === 'boundaries' && 'సరిహద్దులు, రోడ్లు & CAD స్కెచ్ (Boundaries & Sketch)'}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-xs">
                     <span className="text-slate-500 font-medium">పురోగతి:</span>
-                    <div className="w-24 sm:w-36 bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-200">
+                    <div className="w-24 sm:w-36 bg-slate-100 h-1.5 rounded-full overflow-hidden border border-slate-200/80">
                       <div
-                        className="bg-rose-600 h-full transition-all duration-300 rounded-full"
+                        className="bg-rose-700 h-full transition-all duration-300 rounded-full"
                         style={{
                           width: activeTab === 'property' ? '33%' : activeTab === 'parties' ? '66%' : '100%',
                         }}
                       />
                     </div>
-                    <span className="font-bold text-rose-700 font-mono">
+                    <span className="font-semibold text-slate-800 font-mono tabular-nums">
                       {activeTab === 'property' ? '33%' : activeTab === 'parties' ? '66%' : '100%'}
                     </span>
                   </div>
                 </div>
 
                 {/* 3 Step Navigation Buttons */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setActiveTab('property')}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between ${
+                    className={`p-3 rounded-lg border text-left transition-colors duration-150 cursor-pointer flex items-center justify-between ${
                       activeTab === 'property'
-                        ? 'bg-rose-50/70 border-rose-400 ring-2 ring-rose-500/20 shadow-xs'
-                        : 'bg-slate-50 hover:bg-slate-100 border-slate-200'
+                        ? 'bg-rose-50/50 border-rose-700/50 ring-1 ring-rose-700/15'
+                        : 'bg-slate-50/70 hover:bg-slate-100/80 border-slate-200/90'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
-                      <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                        activeTab === 'property' ? 'bg-rose-700 text-white' : 'bg-slate-200 text-slate-700'
+                      <span className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold tabular-nums ${
+                        activeTab === 'property' ? 'bg-rose-700 text-white' : 'bg-slate-200/90 text-slate-700'
                       }`}>
                         1
                       </span>
                       <div>
-                        <div className="text-xs font-bold text-slate-900">Property Details</div>
-                        <div className="text-[10px] text-slate-500">ఆస్తి వివరాలు & సర్వే నెం</div>
+                        <div className="text-xs font-semibold text-slate-900">Property Details</div>
+                        <div className="text-[10.5px] text-slate-500">ఆస్తి వివరాలు & సర్వే నెం</div>
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                    <ChevronRight className={`w-4 h-4 ${activeTab === 'property' ? 'text-rose-700' : 'text-slate-400'}`} />
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setActiveTab('parties')}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between ${
+                    className={`p-3 rounded-lg border text-left transition-colors duration-150 cursor-pointer flex items-center justify-between ${
                       activeTab === 'parties'
-                        ? 'bg-rose-50/70 border-rose-400 ring-2 ring-rose-500/20 shadow-xs'
-                        : 'bg-slate-50 hover:bg-slate-100 border-slate-200'
+                        ? 'bg-rose-50/50 border-rose-700/50 ring-1 ring-rose-700/15'
+                        : 'bg-slate-50/70 hover:bg-slate-100/80 border-slate-200/90'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
-                      <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                        activeTab === 'parties' ? 'bg-rose-700 text-white' : 'bg-slate-200 text-slate-700'
+                      <span className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold tabular-nums ${
+                        activeTab === 'parties' ? 'bg-rose-700 text-white' : 'bg-slate-200/90 text-slate-700'
                       }`}>
                         2
                       </span>
                       <div>
-                        <div className="text-xs font-bold text-slate-900">Parties (పార్టీలు)</div>
-                        <div className="text-[10px] text-slate-500">విక్రేత & కొనుగోలుదారు</div>
+                        <div className="text-xs font-semibold text-slate-900">Parties (పార్టీలు)</div>
+                        <div className="text-[10.5px] text-slate-500">విక్రేత & కొనుగోలుదారు</div>
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                    <ChevronRight className={`w-4 h-4 ${activeTab === 'parties' ? 'text-rose-700' : 'text-slate-400'}`} />
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setActiveTab('boundaries')}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between ${
+                    className={`p-3 rounded-lg border text-left transition-colors duration-150 cursor-pointer flex items-center justify-between ${
                       activeTab === 'boundaries'
-                        ? 'bg-rose-50/70 border-rose-400 ring-2 ring-rose-500/20 shadow-xs'
-                        : 'bg-slate-50 hover:bg-slate-100 border-slate-200'
+                        ? 'bg-rose-50/50 border-rose-700/50 ring-1 ring-rose-700/15'
+                        : 'bg-slate-50/70 hover:bg-slate-100/80 border-slate-200/90'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
-                      <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                        activeTab === 'boundaries' ? 'bg-rose-700 text-white' : 'bg-slate-200 text-slate-700'
+                      <span className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold tabular-nums ${
+                        activeTab === 'boundaries' ? 'bg-rose-700 text-white' : 'bg-slate-200/90 text-slate-700'
                       }`}>
                         3
                       </span>
                       <div>
-                        <div className="text-xs font-bold text-slate-900">Boundaries & Sketch</div>
-                        <div className="text-[10px] text-slate-500">సరిహద్దులు & కొలతలు</div>
+                        <div className="text-xs font-semibold text-slate-900">Boundaries & Sketch</div>
+                        <div className="text-[10.5px] text-slate-500">సరిహద్దులు & కొలతలు</div>
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                    <ChevronRight className={`w-4 h-4 ${activeTab === 'boundaries' ? 'text-rose-700' : 'text-slate-400'}`} />
                   </button>
                 </div>
               </div>
@@ -804,9 +820,12 @@ export default function App() {
                           const housePart = updatedPlan.property.houseNo ? ` | H.No: ${updatedPlan.property.houseNo}` : '';
                           const plotPart = updatedPlan.property.plotNo ? ` | Plot: ${updatedPlan.property.plotNo}` : '';
                           const syPart = updatedPlan.property.surveyNo ? ` | Sy: ${updatedPlan.property.surveyNo}` : '';
-                          const execCount = updatedPlan.executant.filter((e) => e && (e.name || e.relativeName)).length;
-                          const claimCount = updatedPlan.claimant.filter((c) => c && (c.name || c.relativeName)).length;
-                          const partiesPart = execCount > 0 || claimCount > 0 ? ` | ${execCount} Executant(s), ${claimCount} Claimant(s)` : '';
+                          const execList = updatedPlan.executant.filter((e) => hasExtractedPartyData(e));
+                          const claimList = updatedPlan.claimant.filter((c) => hasExtractedPartyData(c));
+                          const execCount = execList.length;
+                          const claimCount = claimList.length;
+                          const execTypes = Array.from(new Set(execList.map((e) => PARTY_TYPE_OPTIONS.find((o) => o.value === e.partyType)?.label || e.partyType || 'Individual'))).join(', ');
+                          const partiesPart = execCount > 0 || claimCount > 0 ? ` | ${execCount} Executant(s)${execTypes ? ` [${execTypes}]` : ''}, ${claimCount} Claimant(s)` : '';
                           showToast(`డాక్యుమెంట్ నుండి వివరాలు విజయవంతంగా ఆటో-ఫిల్ అయ్యాయి!${housePart}${plotPart}${syPart}${partiesPart}`);
                         }}
                       />
@@ -823,9 +842,10 @@ export default function App() {
                         onApplyExtractedData={(extracted) => {
                           const updatedPlan = applyExtractedDataToPlan(doc, extracted);
                           setDoc(updatedPlan);
-                          const execCount = updatedPlan.executant.filter((e) => e && (e.name || e.relativeName)).length;
-                          const claimCount = updatedPlan.claimant.filter((c) => c && (c.name || c.relativeName)).length;
-                          showToast(`డాక్యుమెంట్ నుండి ${execCount} Executants & ${claimCount} Claimants ఆటో-ఫిల్ అయ్యాయి! (All Parties Extracted)`);
+                          const execList = updatedPlan.executant.filter((e) => hasExtractedPartyData(e));
+                          const claimList = updatedPlan.claimant.filter((c) => hasExtractedPartyData(c));
+                          const execTypes = Array.from(new Set(execList.map((e) => PARTY_TYPE_OPTIONS.find((o) => o.value === e.partyType)?.label || e.partyType || 'Individual'))).join(', ');
+                          showToast(`డాక్యుమెంట్ నుండి ${execList.length} Executants${execTypes ? ` (${execTypes})` : ''} & ${claimList.length} Claimants ఆటో-ఫిల్ అయ్యాయి!`);
                         }}
                       />
                     )}
@@ -839,7 +859,7 @@ export default function App() {
                     )}
 
                     {/* Step Navigation Controls (Previous / Next / Finish) */}
-                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+                    <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-center justify-between gap-3">
                       <button
                         type="button"
                         disabled={activeTab === 'property'}
@@ -847,10 +867,10 @@ export default function App() {
                           if (activeTab === 'parties') setActiveTab('property');
                           if (activeTab === 'boundaries') setActiveTab('parties');
                         }}
-                        className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                        className={`inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-xs font-semibold transition-colors duration-150 ${
                           activeTab === 'property'
-                            ? 'opacity-40 cursor-not-allowed bg-slate-100 text-slate-400'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer'
+                            ? 'opacity-40 cursor-not-allowed bg-slate-100 text-slate-400 border border-slate-200'
+                            : 'bg-white hover:bg-slate-50 text-slate-800 border border-slate-200/90 cursor-pointer'
                         }`}
                       >
                         <ArrowLeft className="w-4 h-4" />
@@ -862,7 +882,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setActiveTab('parties')}
-                            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg text-xs font-bold bg-rose-700 hover:bg-rose-800 text-white shadow-xs cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
+                            className="inline-flex items-center gap-1.5 h-9 px-5 rounded-lg text-xs font-semibold bg-rose-700 hover:bg-rose-800 text-white shadow-[0_1px_2px_rgba(15,23,42,0.1)] cursor-pointer transition-colors duration-150"
                           >
                             <span>తదుపరి: 2. పార్టీల వివరాలు (Next: Parties)</span>
                             <ArrowRight className="w-4 h-4" />
@@ -873,7 +893,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setActiveTab('boundaries')}
-                            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg text-xs font-bold bg-rose-700 hover:bg-rose-800 text-white shadow-xs cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
+                            className="inline-flex items-center gap-1.5 h-9 px-5 rounded-lg text-xs font-semibold bg-rose-700 hover:bg-rose-800 text-white shadow-[0_1px_2px_rgba(15,23,42,0.1)] cursor-pointer transition-colors duration-150"
                           >
                             <span>తదుపరి: 3. సరిహద్దులు & స్కెచ్ (Next: Boundaries)</span>
                             <ArrowRight className="w-4 h-4" />
@@ -884,9 +904,9 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setViewMode('preview')}
-                            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
+                            className="inline-flex items-center gap-1.5 h-9 px-5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-[0_1px_2px_rgba(15,23,42,0.12)] cursor-pointer transition-colors duration-150"
                           >
-                            <Eye className="w-4 h-4" />
+                            <Eye className="w-4 h-4 text-rose-400" />
                             <span>పూర్తి రిజిస్ట్రేషన్ ప్లాన్ ప్రివ్యూ చూడండి (Finish & View Plan)</span>
                             <ArrowRight className="w-4 h-4" />
                           </button>
@@ -895,12 +915,12 @@ export default function App() {
                     </div>
                   </>
                 ) : (
-                  /* All Sections View with Section Header Badges */
+                  /* All Sections View with Section Header Dividers */
                   <>
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold shadow-xs">
-                        <span className="flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px] font-extrabold">
+                      <div className="flex items-center justify-between px-4 py-2.5 bg-white text-slate-900 rounded-xl border border-slate-200/90 border-l-4 border-l-slate-900 text-xs font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                        <span className="flex items-center gap-2.5">
+                          <span className="w-5 h-5 rounded-md bg-rose-700 text-white flex items-center justify-center text-[10px] font-bold tabular-nums">
                             1
                           </span>
                           <span>దశ 1: ఆస్తి వివరాలు & కొలతలు (Property Details)</span>
@@ -911,7 +931,7 @@ export default function App() {
                             setSectionFlowMode('step-by-step');
                             setActiveTab('property');
                           }}
-                          className="text-[11px] text-rose-300 hover:text-white underline cursor-pointer"
+                          className="text-[11px] font-semibold text-rose-700 hover:text-rose-800 hover:underline cursor-pointer"
                         >
                           ఈ దశ మాత్రమే చూడండి (Focus Step 1)
                         </button>
@@ -927,18 +947,21 @@ export default function App() {
                           const housePart = updatedPlan.property.houseNo ? ` | H.No: ${updatedPlan.property.houseNo}` : '';
                           const plotPart = updatedPlan.property.plotNo ? ` | Plot: ${updatedPlan.property.plotNo}` : '';
                           const syPart = updatedPlan.property.surveyNo ? ` | Sy: ${updatedPlan.property.surveyNo}` : '';
-                          const execCount = updatedPlan.executant.filter((e) => e && (e.name || e.relativeName)).length;
-                          const claimCount = updatedPlan.claimant.filter((c) => c && (c.name || c.relativeName)).length;
-                          const partiesPart = execCount > 0 || claimCount > 0 ? ` | ${execCount} Executant(s), ${claimCount} Claimant(s)` : '';
+                          const execList = updatedPlan.executant.filter((e) => hasExtractedPartyData(e));
+                          const claimList = updatedPlan.claimant.filter((c) => hasExtractedPartyData(c));
+                          const execCount = execList.length;
+                          const claimCount = claimList.length;
+                          const execTypes = Array.from(new Set(execList.map((e) => PARTY_TYPE_OPTIONS.find((o) => o.value === e.partyType)?.label || e.partyType || 'Individual'))).join(', ');
+                          const partiesPart = execCount > 0 || claimCount > 0 ? ` | ${execCount} Executant(s)${execTypes ? ` [${execTypes}]` : ''}, ${claimCount} Claimant(s)` : '';
                           showToast(`డాక్యుమెంట్ నుండి వివరాలు విజయవంతంగా ఆటో-ఫిల్ అయ్యాయి!${housePart}${plotPart}${syPart}${partiesPart}`);
                         }}
                       />
                     </div>
 
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold shadow-xs">
-                        <span className="flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px] font-extrabold">
+                      <div className="flex items-center justify-between px-4 py-2.5 bg-white text-slate-900 rounded-xl border border-slate-200/90 border-l-4 border-l-slate-900 text-xs font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                        <span className="flex items-center gap-2.5">
+                          <span className="w-5 h-5 rounded-md bg-rose-700 text-white flex items-center justify-center text-[10px] font-bold tabular-nums">
                             2
                           </span>
                           <span>దశ 2: విక్రేత & కొనుగోలుదారు వివరాలు (Executant / Claimant)</span>
@@ -949,7 +972,7 @@ export default function App() {
                             setSectionFlowMode('step-by-step');
                             setActiveTab('parties');
                           }}
-                          className="text-[11px] text-rose-300 hover:text-white underline cursor-pointer"
+                          className="text-[11px] font-semibold text-rose-700 hover:text-rose-800 hover:underline cursor-pointer"
                         >
                           ఈ దశ మాత్రమే చూడండి (Focus Step 2)
                         </button>
@@ -964,17 +987,18 @@ export default function App() {
                         onApplyExtractedData={(extracted) => {
                           const updatedPlan = applyExtractedDataToPlan(doc, extracted);
                           setDoc(updatedPlan);
-                          const execCount = updatedPlan.executant.filter((e) => e && (e.name || e.relativeName)).length;
-                          const claimCount = updatedPlan.claimant.filter((c) => c && (c.name || c.relativeName)).length;
-                          showToast(`డాక్యుమెంట్ నుండి ${execCount} Executants & ${claimCount} Claimants ఆటో-ఫిల్ అయ్యాయి! (All Parties Extracted)`);
+                          const execList = updatedPlan.executant.filter((e) => hasExtractedPartyData(e));
+                          const claimList = updatedPlan.claimant.filter((c) => hasExtractedPartyData(c));
+                          const execTypes = Array.from(new Set(execList.map((e) => PARTY_TYPE_OPTIONS.find((o) => o.value === e.partyType)?.label || e.partyType || 'Individual'))).join(', ');
+                          showToast(`డాక్యుమెంట్ నుండి ${execList.length} Executants${execTypes ? ` (${execTypes})` : ''} & ${claimList.length} Claimants ఆటో-ఫిల్ అయ్యాయి!`);
                         }}
                       />
                     </div>
 
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold shadow-xs">
-                        <span className="flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px] font-extrabold">
+                      <div className="flex items-center justify-between px-4 py-2.5 bg-white text-slate-900 rounded-xl border border-slate-200/90 border-l-4 border-l-slate-900 text-xs font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                        <span className="flex items-center gap-2.5">
+                          <span className="w-5 h-5 rounded-md bg-rose-700 text-white flex items-center justify-center text-[10px] font-bold tabular-nums">
                             3
                           </span>
                           <span>దశ 3: సరిహద్దులు, రోడ్లు & ఆటో CAD స్కెచ్ (Boundaries & Dimensions)</span>
@@ -985,7 +1009,7 @@ export default function App() {
                             setSectionFlowMode('step-by-step');
                             setActiveTab('boundaries');
                           }}
-                          className="text-[11px] text-rose-300 hover:text-white underline cursor-pointer"
+                          className="text-[11px] font-semibold text-rose-700 hover:text-rose-800 hover:underline cursor-pointer"
                         >
                           ఈ దశ మాత్రమే చూడండి (Focus Step 3)
                         </button>
@@ -998,7 +1022,7 @@ export default function App() {
                     </div>
 
                     {/* Bottom Button to View Final Plan Preview & Quick Editable Download */}
-                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+                    <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -1012,19 +1036,19 @@ export default function App() {
                             saveAs(blob, fileName);
                             showToast('✅ ఎడిటబుల్ ప్లాన్ ఫైల్ (.plan.json) డౌన్‌లోడ్ అయ్యింది!');
                           }}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 cursor-pointer transition-all shadow-2xs"
+                          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 cursor-pointer transition-colors duration-150"
                           title="ఈ ప్లాన్‌ను ఎడిటబుల్ ఫైల్ (.plan.json) గా డౌన్‌లోడ్ చేయండి"
                         >
-                          <Download className="w-4 h-4 text-emerald-600" />
+                          <Download className="w-4 h-4 text-slate-500" />
                           <span>Download Editable Plan (.json)</span>
                         </button>
                       </div>
                       <button
                         type="button"
                         onClick={() => setViewMode('preview')}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-xs cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
+                        className="inline-flex items-center gap-2 h-9 px-5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-[0_1px_2px_rgba(15,23,42,0.12)] cursor-pointer transition-colors duration-150"
                       >
-                        <Eye className="w-4 h-4 text-amber-400" />
+                        <Eye className="w-4 h-4 text-rose-400" />
                         <span>పూర్తి ప్లాన్ ప్రివ్యూ & వర్డ్ / CAD డౌన్‌లోడ్ (Proceed to Plan Preview) →</span>
                       </button>
                     </div>
@@ -1033,49 +1057,41 @@ export default function App() {
               </div>
 
               {/* Right Column: Live Property Sketch & Summary */}
-              <div className="xl:col-span-5 space-y-6 xl:sticky xl:top-24">
+              <div className="xl:col-span-5 space-y-6 xl:sticky xl:top-20">
                 {/* Live Sketch Card */}
                 <div
                   id="live-sketch-panel"
-                  className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-4"
+                  className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 space-y-4"
                 >
                   <div className="flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 gap-2">
                     <div className="flex items-center gap-2.5">
-                      <div className="p-2 bg-slate-100 text-slate-800 rounded-lg">
+                      <div className="p-2 bg-slate-100 text-slate-800 rounded-lg border border-slate-200/70">
                         <Layers className="w-4 h-4 text-rose-700" />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-bold text-slate-900">Automatic Property Sketch</h3>
-                          <span className="px-2 py-0.5 text-[9px] font-bold bg-rose-100 text-rose-800 rounded-full uppercase">
-                            CAD Vector
-                          </span>
-                        </div>
+                        <h3 className="text-sm font-bold text-slate-900 tracking-tight">Automatic Property Sketch</h3>
                         <p className="text-[11px] text-slate-500">
-                          Proportional 4-edge plot with exact dimensions, road & North arrow
+                          Cadastral Vector · Proportional 4-edge plot with exact dimensions & North arrow
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                       <button
                         type="button"
                         id="btn-upload-manual-sketch-card"
                         onClick={() => setIsManualUploadOpen(true)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white text-xs font-bold rounded-lg shadow-xs cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
+                        className="inline-flex items-center gap-1.5 h-8 px-3 bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold rounded-lg cursor-pointer transition-colors duration-150"
                         title="చేతితో గీసిన స్కెచ్ ఫోటో లేదా PDF అప్‌లోడ్ చేయండి"
                       >
                         <Camera className="w-3.5 h-3.5 text-rose-100" />
                         <span>Upload Handwritten Sketch</span>
-                        <span className="bg-rose-900/50 text-[9px] px-1.5 py-0.2 rounded text-rose-100 font-semibold uppercase">
-                          AI
-                        </span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setViewMode('preview')}
-                        className="text-xs font-bold text-rose-700 hover:text-rose-800 hover:underline cursor-pointer"
+                        className="text-xs font-semibold text-slate-700 hover:text-rose-700 hover:underline cursor-pointer"
                       >
                         Full Plan →
                       </button>
@@ -1140,97 +1156,164 @@ export default function App() {
 
                   {/* SVG Sketch Display */}
                   <div className="w-full">
-                    {/* Map Controls: Rotation & Scaling */}
-                    <div className="mb-3 bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3">
-                      {/* Top Row: Sync Option, Auto-Align Option & Font Style */}
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <label
-                          htmlFor="sync-north-checkbox"
-                          className={`flex items-center gap-2 text-[11px] font-medium px-3 py-1.5 rounded-lg border cursor-pointer select-none transition-colors ${
-                            syncNorthWithMap
-                              ? 'bg-rose-50 text-rose-800 border-rose-300 font-semibold shadow-2xs'
-                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    {/* Map Controls: Selectable Option Tabs */}
+                    <div className="mb-3 bg-[#F8FAFC] p-3 rounded-xl border border-slate-200/90 space-y-2.5">
+                      {/* Header & Show All Toggle */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-200/80">
+                        <span className="text-[11px] font-semibold text-slate-800 flex items-center gap-1.5">
+                          <Sliders className="w-3.5 h-3.5 text-rose-700" />
+                          Sketch Options (సెలెక్ట్ చేసిన ఆప్షన్ మాత్రమే కనిపిస్తుంది):
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setActiveEditorSketchTab((prev) => (prev === 'all' ? 'none' : 'all'))}
+                          className={`px-2 py-0.5 text-[10px] font-semibold rounded border cursor-pointer transition-colors duration-150 ${
+                            activeEditorSketchTab === 'all'
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                           }`}
                         >
-                          <input
-                            type="checkbox"
-                            id="sync-north-checkbox"
-                            checked={syncNorthWithMap}
-                            onChange={(e) => handleToggleSyncNorth(e.target.checked)}
-                            className="rounded text-rose-600 focus:ring-rose-500 w-3.5 h-3.5 cursor-pointer"
-                          />
-                          Sync North with Map (మ్యాప్‌తో పాటు కంపాస్ స్టాండర్డ్ డైరెక్షన్‌లో తిరుగును)
-                        </label>
-
-                        <label
-                          htmlFor="auto-align-boundaries-checkbox"
-                          title="మ్యాప్ రొటేషన్ చేసినప్పుడు బౌండరీలు మరియు కొలతలు ఆటోమేటిక్‌గా అలైన్ అవుతాయి"
-                          className={`flex items-center gap-2 text-[11px] font-medium px-3 py-1.5 rounded-lg border cursor-pointer select-none transition-colors ${
-                            autoAlignBoundariesWithMap
-                              ? 'bg-blue-50 text-blue-800 border-blue-300 font-semibold'
-                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            id="auto-align-boundaries-checkbox"
-                            checked={autoAlignBoundariesWithMap}
-                            onChange={(e) => setAutoAlignBoundariesWithMap(e.target.checked)}
-                            className="rounded text-blue-600 focus:ring-blue-500 w-3.5 h-3.5 cursor-pointer"
-                          />
-                          Auto-Align Boundaries & Dims (బౌండరీలు & కొలతలు ఆటో-అలైన్)
-                        </label>
-
-                        {/* Boundaries & House Measurements Font Style (Bold కాకుండా) */}
-                        <div className="flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] shadow-2xs ml-auto">
-                          <span className="text-slate-500 font-medium mr-1">Style:</span>
-                          <button
-                            type="button"
-                            onClick={() => handleBoundaryFontWeightChange('normal')}
-                            className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-                              (doc.boundaries.boundaryFontWeight || 'normal') === 'normal'
-                                ? 'bg-emerald-600 text-white font-semibold shadow-2xs'
-                                : 'text-slate-600 hover:bg-slate-100'
-                            }`}
-                            title="బౌండరీలు మరియు హౌస్ కొలతలు Bold కాకుండా సాధారణ వెయిట్‌తో కనిపిస్తాయి"
-                          >
-                            ✓ Normal (Bold కాకుండా)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleBoundaryFontWeightChange('bold')}
-                            className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-                              doc.boundaries.boundaryFontWeight === 'bold'
-                                ? 'bg-slate-800 text-white font-semibold shadow-2xs'
-                                : 'text-slate-600 hover:bg-slate-100'
-                            }`}
-                          >
-                            Bold
-                          </button>
-                        </div>
+                          {activeEditorSketchTab === 'all' ? 'Collapse All' : 'Show All'}
+                        </button>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-                        {/* Map Rotation */}
-                        <div className="flex flex-col gap-1.5 bg-white p-2 rounded-lg border border-slate-200 shadow-2xs">
+                      {/* Ordered Selectable Option Buttons */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        {[
+                          { id: 'sync-style', label: 'Sync & Style', badge: (doc.boundaries.boundaryFontWeight || 'normal') === 'bold' ? 'Bold' : 'Normal' },
+                          { id: 'map-rotation', label: 'Map Rotation', badge: `${doc.boundaries.mapRotation || 0}°` },
+                          { id: 'north-symbol', label: 'North Symbol', badge: `${doc.boundaries.northRotation || 0}°` },
+                          { id: 'move-map', label: 'Move Map', badge: `${doc.boundaries.mapOffsetX || 0},${doc.boundaries.mapOffsetY || 0}` },
+                          { id: 'box-shape', label: 'Box Shape', badge: (doc.boundaries.boxShapeMode || 'auto').toUpperCase() },
+                          { id: 'map-scale', label: 'Map Scale', badge: `${doc.boundaries.sketchScale ?? 100}%` },
+                          { id: 'house-scale', label: 'House Map Scale', badge: `${doc.boundaries.houseMapScale ?? doc.boundaries.houseScale ?? 100}%` },
+                          { id: 'deed-scale', label: 'Deed Text', badge: `${doc.boundaries.deedMatterScale ?? doc.boundaries.textScale ?? 100}%` },
+                          { id: 'badge-scale', label: 'Plot & House Badge', badge: `${doc.boundaries.plotTextScale ?? 100}%` },
+                        ].map((opt) => {
+                          const isActive = activeEditorSketchTab === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                setActiveEditorSketchTab((prev) => (prev === opt.id ? 'none' : (opt.id as typeof activeEditorSketchTab)))
+                              }
+                              className={`px-2 py-1.5 rounded-lg border text-left transition-colors duration-150 cursor-pointer flex items-center justify-between gap-1 ${
+                                isActive
+                                  ? 'bg-slate-900 text-white border-slate-900 font-semibold'
+                                  : 'bg-white hover:bg-slate-100/80 text-slate-700 border-slate-200/90 font-medium'
+                              }`}
+                            >
+                              <span className="text-[10px] truncate">{opt.label}</span>
+                              <span
+                                className={`text-[9px] px-1 py-0.5 rounded font-mono tabular-nums shrink-0 ${
+                                  isActive ? 'bg-rose-700 text-white' : 'bg-slate-50 text-slate-600 border border-slate-200'
+                                }`}
+                              >
+                                {opt.badge}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {activeEditorSketchTab === 'none' && (
+                        <div className="text-center py-1.5 text-[10.5px] text-slate-500 bg-white rounded-lg border border-dashed border-slate-200">
+                          పైన ఉన్న ఆప్షన్లలో ఒక ఆప్షన్‌ను సెలెక్ట్ చేయండి — ఆ ఆప్షన్ ఇక్కడ ఓపెన్ అవుతుంది.
+                        </div>
+                      )}
+
+                      {/* Top Row: Sync Option, Auto-Align Option & Font Style */}
+                      {(activeEditorSketchTab === 'sync-style' || activeEditorSketchTab === 'all') && (
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <label
+                            htmlFor="sync-north-checkbox"
+                            className={`flex items-center gap-2 text-[11px] font-medium px-3 py-1.5 rounded-lg border cursor-pointer select-none transition-colors ${
+                              syncNorthWithMap
+                                ? 'bg-rose-50/70 text-rose-800 border-rose-200 font-semibold'
+                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              id="sync-north-checkbox"
+                              checked={syncNorthWithMap}
+                              onChange={(e) => handleToggleSyncNorth(e.target.checked)}
+                              className="rounded accent-rose-700 w-3.5 h-3.5 cursor-pointer"
+                            />
+                            Sync North with Map (మ్యాప్‌తో పాటు కంపాస్ స్టాండర్డ్ డైరెక్షన్‌లో తిరుగును)
+                          </label>
+
+                          <label
+                            htmlFor="auto-align-boundaries-checkbox"
+                            title="మ్యాప్ రొటేషన్ చేసినప్పుడు బౌండరీలు మరియు కొలతలు ఆటోమేటిక్‌గా అలైన్ అవుతాయి"
+                            className={`flex items-center gap-2 text-[11px] font-medium px-3 py-1.5 rounded-lg border cursor-pointer select-none transition-colors ${
+                              autoAlignBoundariesWithMap
+                                ? 'bg-slate-900 text-white border-slate-900 font-semibold'
+                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              id="auto-align-boundaries-checkbox"
+                              checked={autoAlignBoundariesWithMap}
+                              onChange={(e) => setAutoAlignBoundariesWithMap(e.target.checked)}
+                              className="rounded accent-rose-700 w-3.5 h-3.5 cursor-pointer"
+                            />
+                            Auto-Align Boundaries & Dims (బౌండరీలు & కొలతలు ఆటో-అలైన్)
+                          </label>
+
+                          {/* Boundaries & House Measurements Font Style (Bold కాకుండా) */}
+                          <div className="flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] ml-auto">
+                            <span className="text-slate-500 font-medium mr-1">Style:</span>
+                            <button
+                              type="button"
+                              onClick={() => handleBoundaryFontWeightChange('normal')}
+                              className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                                (doc.boundaries.boundaryFontWeight || 'normal') === 'normal'
+                                  ? 'bg-slate-900 text-white font-semibold'
+                                  : 'text-slate-600 hover:bg-slate-100'
+                              }`}
+                              title="బౌండరీలు మరియు హౌస్ కొలతలు Bold కాకుండా సాధారణ వెయిట్‌తో కనిపిస్తాయి"
+                            >
+                              Normal (సాధారణ)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleBoundaryFontWeightChange('bold')}
+                              className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                                doc.boundaries.boundaryFontWeight === 'bold'
+                                  ? 'bg-rose-700 text-white font-semibold'
+                                  : 'text-slate-600 hover:bg-slate-100'
+                              }`}
+                            >
+                              Bold
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Map Rotation */}
+                      {(activeEditorSketchTab === 'map-rotation' || activeEditorSketchTab === 'all') && (
+                        <div className="flex flex-col gap-1.5 bg-white p-2.5 rounded-lg border border-slate-200/90">
                           <div className="flex items-center justify-between">
                             <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
-                              <RotateCw className="w-3 h-3 text-rose-600" />
+                              <RotateCw className="w-3 h-3 text-rose-700" />
                               Map Rotation:
                             </label>
-                            <span className="text-[11px] font-extrabold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                            <span className="text-[11px] font-bold text-rose-700 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
                               {doc.boundaries.mapRotation || 0}°
                             </span>
                           </div>
-                          <input 
-                            type="range" 
-                            min="0" 
-                            max="359" 
+                          <input
+                            type="range"
+                            min="0"
+                            max="359"
                             value={doc.boundaries.mapRotation || 0}
                             onChange={(e) => handleMapRotation(parseInt(e.target.value, 10))}
-                            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
+                            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-700"
                           />
-                          <div className="flex items-center justify-between gap-1 text-[9px]">
+                          <div className="flex items-center justify-between gap-1 text-[9.5px]">
                             {[
                               { label: '0°', deg: 0, title: 'Standard North Up (0°)' },
                               { label: '90°', deg: 90, title: '90° Standard Direction' },
@@ -1246,9 +1329,9 @@ export default function App() {
                                   type="button"
                                   title={title}
                                   onClick={() => handleMapRotation(deg === 360 ? 0 : deg)}
-                                  className={`px-1.5 py-0.5 rounded font-semibold cursor-pointer border ${
+                                  className={`px-2 py-0.5 rounded font-semibold cursor-pointer border tabular-nums ${
                                     isSelected
-                                      ? 'bg-rose-600 text-white border-rose-600'
+                                      ? 'bg-rose-700 text-white border-rose-700'
                                       : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                                   }`}
                                 >
@@ -1260,28 +1343,29 @@ export default function App() {
                               type="button"
                               onClick={handleAlignBoundariesToCurrentRotation}
                               title="Align Boundaries & Dimensions with current Map rotation"
-                              className="px-1.5 py-0.5 rounded font-bold cursor-pointer border bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300 flex items-center gap-0.5 ml-auto"
+                              className="px-2 py-0.5 rounded font-semibold cursor-pointer border bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200 flex items-center gap-1 ml-auto"
                             >
-                              <RefreshCw className="w-2.5 h-2.5 text-amber-600" />
+                              <RefreshCw className="w-2.5 h-2.5 text-amber-700" />
                               Align
                             </button>
                           </div>
                         </div>
+                      )}
 
-                        {/* North Rotation & Symbol Style */}
-                        <div className="flex flex-col gap-1.5 bg-white p-2 rounded-lg border border-slate-200 shadow-2xs">
+                      {/* North Rotation & Symbol Style */}
+                      {(activeEditorSketchTab === 'north-symbol' || activeEditorSketchTab === 'all') && (
+                        <div className="flex flex-col gap-1.5 bg-white p-2.5 rounded-lg border border-slate-200/90">
                           <div className="flex items-center justify-between">
                             <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
-                              <Compass className="w-3 h-3 text-blue-600" />
+                              <Compass className="w-3 h-3 text-slate-700" />
                               North Symbol & Rotation:
                             </label>
-                            <span className="text-[11px] font-extrabold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
+                            <span className="text-[11px] font-bold text-slate-800 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
                               {doc.boundaries.northRotation || 0}°
                             </span>
                           </div>
 
-                          {/* North Symbol Style Selector */}
-                          <div className="grid grid-cols-4 gap-1 text-[9.5px]">
+                          <div className="grid grid-cols-4 gap-1 text-[10px]">
                             {[
                               { id: 'cadastral', label: 'డీడ్ సర్వే' },
                               { id: 'compass', label: 'కంపాస్' },
@@ -1308,15 +1392,15 @@ export default function App() {
                             })}
                           </div>
 
-                          <input 
-                            type="range" 
-                            min="0" 
-                            max="359" 
+                          <input
+                            type="range"
+                            min="0"
+                            max="359"
                             value={doc.boundaries.northRotation || 0}
                             onChange={(e) => handleNorthRotation(parseInt(e.target.value, 10))}
-                            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
                           />
-                          <div className="flex items-center justify-between gap-1 text-[9px]">
+                          <div className="flex items-center justify-between gap-1 text-[9.5px]">
                             {[
                               { label: 'N (0°)', deg: 0 },
                               { label: 'E (90°)', deg: 90 },
@@ -1332,9 +1416,9 @@ export default function App() {
                                   key={deg}
                                   type="button"
                                   onClick={() => handleNorthRotation(targetDeg)}
-                                  className={`px-1.5 py-0.5 rounded font-semibold cursor-pointer border ${
+                                  className={`px-2 py-0.5 rounded font-semibold cursor-pointer border tabular-nums ${
                                     isSelected
-                                      ? 'bg-blue-600 text-white border-blue-600'
+                                      ? 'bg-slate-900 text-white border-slate-900'
                                       : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                                   }`}
                                 >
@@ -1344,230 +1428,379 @@ export default function App() {
                             })}
                           </div>
                         </div>
+                      )}
 
-                        {/* Map Scale */}
-                        <div className="flex flex-col gap-1.5 bg-white p-2 rounded-lg border border-slate-200 shadow-2xs">
+                      {/* Move Map Position (Left / Right / Top / Bottom) */}
+                      {(activeEditorSketchTab === 'move-map' || activeEditorSketchTab === 'all') && (
+                        <div className="bg-white p-2.5 rounded-lg border border-slate-200/90 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-2">
+                            <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                              <Move className="w-3.5 h-3.5 text-slate-700" />
+                              Move Map (మ్యాప్ మూవ్):
+                            </label>
+                            <span className="text-[10.5px] font-bold text-slate-800 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
+                              X: {doc.boundaries.mapOffsetX || 0}, Y: {doc.boundaries.mapOffsetY || 0}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDoc({
+                                  ...doc,
+                                  boundaries: {
+                                    ...doc.boundaries,
+                                    mapOffsetX: Math.max(-250, (doc.boundaries.mapOffsetX || 0) - 10),
+                                  },
+                                })
+                              }
+                              title="Move Map Left (ఎడమవైపుకు జరపండి)"
+                              className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <ArrowLeft className="w-3 h-3" />
+                              Left
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDoc({
+                                  ...doc,
+                                  boundaries: {
+                                    ...doc.boundaries,
+                                    mapOffsetY: Math.max(-250, (doc.boundaries.mapOffsetY || 0) - 10),
+                                  },
+                                })
+                              }
+                              title="Move Map Top / Up (పైకి జరపండి)"
+                              className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <ArrowUp className="w-3 h-3" />
+                              Top
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDoc({
+                                  ...doc,
+                                  boundaries: {
+                                    ...doc.boundaries,
+                                    mapOffsetY: Math.min(250, (doc.boundaries.mapOffsetY || 0) + 10),
+                                  },
+                                })
+                              }
+                              title="Move Map Bottom / Down (కిందికి జరపండి)"
+                              className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <ArrowDown className="w-3 h-3" />
+                              Bottom
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDoc({
+                                  ...doc,
+                                  boundaries: {
+                                    ...doc.boundaries,
+                                    mapOffsetX: Math.min(250, (doc.boundaries.mapOffsetX || 0) + 10),
+                                  },
+                                })
+                              }
+                              title="Move Map Right (కుడివైపుకు జరపండి)"
+                              className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              Right
+                              <ArrowRight className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDoc({
+                                  ...doc,
+                                  boundaries: {
+                                    ...doc.boundaries,
+                                    mapOffsetX: 0,
+                                    mapOffsetY: 0,
+                                  },
+                                })
+                              }
+                              title="Center Map Position (మ్యాప్ స్థానాన్ని రీసెట్ చేయండి)"
+                              className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 text-[10.5px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              Center
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[220px]">
+                            <div className="flex items-center gap-1.5 flex-1 min-w-[100px]">
+                              <span className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">L ↔ R:</span>
+                              <input
+                                type="range"
+                                min="-250"
+                                max="250"
+                                step="5"
+                                value={doc.boundaries.mapOffsetX || 0}
+                                onChange={(e) =>
+                                  setDoc({
+                                    ...doc,
+                                    boundaries: { ...doc.boundaries, mapOffsetX: parseInt(e.target.value, 10) },
+                                  })
+                                }
+                                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
+                              />
+                            </div>
+                            <div className="flex items-center gap-1.5 flex-1 min-w-[100px]">
+                              <span className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">T ↕ B:</span>
+                              <input
+                                type="range"
+                                min="-250"
+                                max="250"
+                                step="5"
+                                value={doc.boundaries.mapOffsetY || 0}
+                                onChange={(e) =>
+                                  setDoc({
+                                    ...doc,
+                                    boundaries: { ...doc.boundaries, mapOffsetY: parseInt(e.target.value, 10) },
+                                  })
+                                }
+                                className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Plot Box Straight / Cross Adjustment Controls */}
+                      {(activeEditorSketchTab === 'box-shape' || activeEditorSketchTab === 'all') && (
+                        <BoxShapeControls
+                          boundaries={doc.boundaries}
+                          onChange={(updatedBoundaries) => setDoc({ ...doc, boundaries: updatedBoundaries })}
+                          compact
+                        />
+                      )}
+
+                      {/* Map Scale */}
+                      {(activeEditorSketchTab === 'map-scale' || activeEditorSketchTab === 'all') && (
+                        <div className="flex flex-col gap-1.5 bg-white p-2.5 rounded-lg border border-slate-200/90">
                           <div className="flex items-center justify-between">
                             <label className="text-[11px] font-bold text-slate-700">Map Scale:</label>
-                            <span className="text-[11px] font-extrabold text-slate-800 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                            <span className="text-[11px] font-bold text-slate-800 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
                               {doc.boundaries.sketchScale ?? 100}%
                             </span>
                           </div>
-                          <input 
-                            type="range" 
-                            min="50" 
-                            max="150" 
+                          <input
+                            type="range"
+                            min="50"
+                            max="150"
                             step="1"
                             value={doc.boundaries.sketchScale ?? 100}
                             onChange={(e) => setDoc({ ...doc, boundaries: { ...doc.boundaries, sketchScale: parseInt(e.target.value, 10) } })}
-                            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
+                            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-700"
                           />
                           <div className="flex justify-end pt-0.5">
                             <button
                               type="button"
                               onClick={() => setDoc({ ...doc, boundaries: { ...doc.boundaries, sketchScale: 100 } })}
-                              className="text-[9px] text-slate-500 hover:text-slate-800"
+                              className="text-[9.5px] text-slate-500 hover:text-slate-800 cursor-pointer"
                             >
                               Reset (100%)
                             </button>
                           </div>
                         </div>
+                      )}
 
-                        {/* Text Scale */}
-                        <div className="flex flex-col gap-1.5 bg-white p-2 rounded-lg border border-slate-200 shadow-2xs">
+                      {/* House Map Scale */}
+                      {(activeEditorSketchTab === 'house-scale' || activeEditorSketchTab === 'all') && (
+                        <div className="flex flex-col gap-1.5 bg-white p-2.5 rounded-lg border border-slate-200/90">
+                          <div className="flex items-center justify-between">
+                            <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+                              <Home className="w-3 h-3 text-rose-700" />
+                              House Map Scaling (ఇంటి మ్యాప్ సైజు):
+                            </label>
+                            <span className="text-[11px] font-bold text-rose-700 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
+                              {doc.boundaries.houseMapScale ?? doc.boundaries.houseScale ?? 100}%
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min="40"
+                            max="220"
+                            step="5"
+                            value={doc.boundaries.houseMapScale ?? doc.boundaries.houseScale ?? 100}
+                            onChange={(e) => {
+                              const val = parseInt(e.target.value, 10);
+                              setDoc({
+                                ...doc,
+                                boundaries: { ...doc.boundaries, houseMapScale: val, houseScale: val },
+                              });
+                            }}
+                            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-700"
+                          />
+                          <div className="flex items-center justify-between text-[9.5px]">
+                            <div className="flex items-center gap-1">
+                              {[50, 75, 100, 125, 150, 180].map((v) => (
+                                <button
+                                  key={v}
+                                  type="button"
+                                  onClick={() =>
+                                    setDoc({
+                                      ...doc,
+                                      boundaries: { ...doc.boundaries, houseMapScale: v, houseScale: v },
+                                    })
+                                  }
+                                  className={`px-1.5 py-0.5 rounded border cursor-pointer tabular-nums ${
+                                    (doc.boundaries.houseMapScale ?? doc.boundaries.houseScale ?? 100) === v
+                                      ? 'bg-rose-700 text-white border-rose-700 font-bold'
+                                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:text-slate-900'
+                                  }`}
+                                >
+                                  {v}%
+                                </button>
+                              ))}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDoc({
+                                  ...doc,
+                                  boundaries: { ...doc.boundaries, houseMapScale: 100, houseScale: 100 },
+                                })
+                              }
+                              className="text-slate-500 hover:text-slate-800 cursor-pointer"
+                            >
+                              Reset (100%)
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Deed Text Scale */}
+                      {(activeEditorSketchTab === 'deed-scale' || activeEditorSketchTab === 'all') && (
+                        <div className="flex flex-col gap-1.5 bg-white p-2.5 rounded-lg border border-slate-200/90">
                           <div className="flex items-center justify-between">
                             <label className="text-[11px] font-bold text-slate-700">Deed Text Scale:</label>
-                            <span className="text-[11px] font-extrabold text-slate-800 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                            <span className="text-[11px] font-bold text-slate-800 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
                               {doc.boundaries.deedMatterScale ?? doc.boundaries.textScale ?? 100}%
                             </span>
                           </div>
-                          <input 
-                            type="range" 
-                            min="50" 
-                            max="160" 
+                          <input
+                            type="range"
+                            min="50"
+                            max="160"
                             step="2"
                             value={doc.boundaries.deedMatterScale ?? doc.boundaries.textScale ?? 100}
                             onChange={(e) => {
                               const val = parseInt(e.target.value, 10);
-                              setDoc({ 
-                                ...doc, 
-                                boundaries: { 
-                                  ...doc.boundaries, 
+                              setDoc({
+                                ...doc,
+                                boundaries: {
+                                  ...doc.boundaries,
                                   textScale: val,
                                   deedMatterScale: val,
-                                  partiesScale: doc.boundaries.partiesScale ?? val
-                                } 
+                                  partiesScale: doc.boundaries.partiesScale ?? val,
+                                },
                               });
                             }}
-                            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
+                            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
                           />
                           <div className="flex justify-end pt-0.5">
                             <button
                               type="button"
-                              onClick={() => setDoc({ 
-                                ...doc, 
-                                boundaries: { 
-                                  ...doc.boundaries, 
-                                  textScale: 100,
-                                  deedMatterScale: 100,
-                                  partiesScale: 100
-                                } 
-                              })}
-                              className="text-[9px] text-slate-500 hover:text-slate-800"
+                              onClick={() =>
+                                setDoc({
+                                  ...doc,
+                                  boundaries: {
+                                    ...doc.boundaries,
+                                    textScale: 100,
+                                    deedMatterScale: 100,
+                                    partiesScale: 100,
+                                  },
+                                })
+                              }
+                              className="text-[9.5px] text-slate-500 hover:text-slate-800 cursor-pointer"
                             >
                               Reset (100%)
                             </button>
                           </div>
                         </div>
-                      </div>
+                      )}
 
-                      {/* Move Map Position (Left / Right / Top / Bottom) */}
-                      <div className="bg-white p-2.5 rounded-lg border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                          <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                            <Move className="w-3.5 h-3.5 text-emerald-600" />
-                            Move Map (మ్యాప్ మూవ్):
-                          </label>
-                          <span className="text-[10.5px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-mono">
-                            X: {doc.boundaries.mapOffsetX || 0}, Y: {doc.boundaries.mapOffsetY || 0}
-                          </span>
-                        </div>
-
-                        {/* Directional Buttons: Left, Top, Center/Reset, Bottom, Right */}
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() =>
+                      {/* Unified Plot & House Badge Scaling Control */}
+                      {(activeEditorSketchTab === 'badge-scale' || activeEditorSketchTab === 'all') && (
+                        <div className="flex flex-col gap-1.5 bg-white p-2.5 rounded-lg border border-slate-200/90">
+                          <div className="flex items-center justify-between">
+                            <label className="text-[11px] font-bold text-slate-700">
+                              Plot & House Badge Scale (ప్లాట్ & ఇంటి బ్యాడ్జ్ సైజు):
+                            </label>
+                            <span className="text-[11px] font-bold text-rose-700 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
+                              {doc.boundaries.plotTextScale ?? 100}%
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min="40"
+                            max="250"
+                            step="5"
+                            value={doc.boundaries.plotTextScale ?? 100}
+                            onChange={(e) => {
+                              const val = parseInt(e.target.value, 10);
                               setDoc({
                                 ...doc,
                                 boundaries: {
                                   ...doc.boundaries,
-                                  mapOffsetX: Math.max(-250, (doc.boundaries.mapOffsetX || 0) - 10),
+                                  plotTextScale: val,
+                                  houseBadgeScale: val,
                                 },
-                              })
-                            }
-                            title="Move Map Left (ఎడమవైపుకు జరపండి)"
-                            className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            <ArrowLeft className="w-3 h-3" />
-                            Left
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDoc({
-                                ...doc,
-                                boundaries: {
-                                  ...doc.boundaries,
-                                  mapOffsetY: Math.max(-250, (doc.boundaries.mapOffsetY || 0) - 10),
-                                },
-                              })
-                            }
-                            title="Move Map Top / Up (పైకి జరపండి)"
-                            className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            <ArrowUp className="w-3 h-3" />
-                            Top
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDoc({
-                                ...doc,
-                                boundaries: {
-                                  ...doc.boundaries,
-                                  mapOffsetY: Math.min(250, (doc.boundaries.mapOffsetY || 0) + 10),
-                                },
-                              })
-                            }
-                            title="Move Map Bottom / Down (కిందికి జరపండి)"
-                            className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            <ArrowDown className="w-3 h-3" />
-                            Bottom
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDoc({
-                                ...doc,
-                                boundaries: {
-                                  ...doc.boundaries,
-                                  mapOffsetX: Math.min(250, (doc.boundaries.mapOffsetX || 0) + 10),
-                                },
-                              })
-                            }
-                            title="Move Map Right (కుడివైపుకు జరపండి)"
-                            className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            Right
-                            <ArrowRight className="w-3 h-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDoc({
-                                ...doc,
-                                boundaries: {
-                                  ...doc.boundaries,
-                                  mapOffsetX: 0,
-                                  mapOffsetY: 0,
-                                },
-                              })
-                            }
-                            title="Center Map Position (మ్యాప్ స్థానాన్ని రీసెట్ చేయండి)"
-                            className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 text-[10.5px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                            Center
-                          </button>
-                        </div>
-
-                        {/* Smooth X / Y Sliders */}
-                        <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[220px]">
-                          <div className="flex items-center gap-1.5 flex-1 min-w-[100px]">
-                            <span className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">L ↔ R:</span>
-                            <input
-                              type="range"
-                              min="-250"
-                              max="250"
-                              step="5"
-                              value={doc.boundaries.mapOffsetX || 0}
-                              onChange={(e) =>
+                              });
+                            }}
+                            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-700"
+                          />
+                          <div className="flex items-center justify-between text-[9.5px]">
+                            <div className="flex items-center gap-1.5">
+                              {[60, 80, 100, 130, 160].map((v) => (
+                                <button
+                                  key={v}
+                                  type="button"
+                                  onClick={() =>
+                                    setDoc({
+                                      ...doc,
+                                      boundaries: {
+                                        ...doc.boundaries,
+                                        plotTextScale: v,
+                                        houseBadgeScale: v,
+                                      },
+                                    })
+                                  }
+                                  className={`px-1.5 py-0.5 rounded border cursor-pointer tabular-nums ${
+                                    (doc.boundaries.plotTextScale ?? 100) === v
+                                      ? 'bg-rose-700 text-white border-rose-700 font-bold'
+                                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:text-slate-900'
+                                  }`}
+                                >
+                                  {v}%
+                                </button>
+                              ))}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
                                 setDoc({
                                   ...doc,
-                                  boundaries: { ...doc.boundaries, mapOffsetX: parseInt(e.target.value, 10) },
+                                  boundaries: {
+                                    ...doc.boundaries,
+                                    plotTextScale: 100,
+                                    houseBadgeScale: 100,
+                                  },
                                 })
                               }
-                              className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
-                            />
-                          </div>
-                          <div className="flex items-center gap-1.5 flex-1 min-w-[100px]">
-                            <span className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">T ↕ B:</span>
-                            <input
-                              type="range"
-                              min="-250"
-                              max="250"
-                              step="5"
-                              value={doc.boundaries.mapOffsetY || 0}
-                              onChange={(e) =>
-                                setDoc({
-                                  ...doc,
-                                  boundaries: { ...doc.boundaries, mapOffsetY: parseInt(e.target.value, 10) },
-                                })
-                              }
-                              className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
-                            />
+                              className="text-slate-500 hover:text-slate-800 cursor-pointer"
+                            >
+                              Reset (100%)
+                            </button>
                           </div>
                         </div>
-                      </div>
-
-                      {/* Plot Box Straight / Cross Adjustment Controls */}
-                      <BoxShapeControls
-                        boundaries={doc.boundaries}
-                        onChange={(updatedBoundaries) => setDoc({ ...doc, boundaries: updatedBoundaries })}
-                        compact
-                      />
+                      )}
                     </div>
                     {sketchViewMode === 'side-by-side' && manualSketchImage ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
@@ -1639,23 +1872,23 @@ export default function App() {
                 </div>
 
                 {/* Live Output Legal Text Preview Card */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-3">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 uppercase tracking-wider block">
                         Legal Description Output Text
                       </span>
-                      <span className="text-[10px] bg-slate-900 text-white font-bold px-1.5 py-0.5 rounded tracking-wider uppercase">
-                        CAPITAL LETTERS
+                      <span className="text-[10.5px] text-slate-500 font-medium">
+                        Uppercase Deed Format · Auto-synced
                       </span>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <label className="flex items-center gap-1.5 text-[10px] font-bold text-slate-700 cursor-pointer">
+                    <div className="flex items-center gap-2.5">
+                      <label className="flex items-center gap-1.5 text-[10.5px] font-semibold text-slate-700 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={useSaleDeedFormat}
                           onChange={(e) => setUseSaleDeedFormat(e.target.checked)}
-                          className="rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                          className="rounded border-slate-300 text-rose-700 focus:ring-rose-700"
                         />
                         SALE DEED FORMAT
                       </label>
@@ -1673,13 +1906,13 @@ ${legalDesc.executantText} (Hereinafter called the "VENDOR/S") of the ONE PART.`
                           setCopiedLegalText(true);
                           setTimeout(() => setCopiedLegalText(false), 2000);
                         }}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-md border border-slate-200/80 transition-colors cursor-pointer"
                         title="Copy text in Capital Letters"
                       >
                         {copiedLegalText ? (
                           <>
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            <span className="text-emerald-700">COPIED</span>
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+                            <span className="text-emerald-800">COPIED</span>
                           </>
                         ) : (
                           <>
@@ -1688,7 +1921,6 @@ ${legalDesc.executantText} (Hereinafter called the "VENDOR/S") of the ONE PART.`
                           </>
                         )}
                       </button>
-                      <span className="text-[10px] text-slate-400 font-mono">Format 5</span>
                     </div>
                   </div>
 
@@ -1700,11 +1932,11 @@ ${legalDesc.executantText} (Hereinafter called the "VENDOR/S") of the ONE PART.`
                       {legalDesc.propertyDescription.toUpperCase()}
                     </p>
                     <div className="space-y-1 pt-2 border-t border-slate-200/70 text-[11px] text-slate-700 uppercase">
-                      <p>
+                      <p className="whitespace-pre-wrap">
                         <span className="font-bold text-slate-900">EXECUTANT/S: </span>
                         {legalDesc.executantText.toUpperCase()}
                       </p>
-                      <p>
+                      <p className="whitespace-pre-wrap">
                         <span className="font-bold text-slate-900">CLAIMANT/S: </span>
                         {legalDesc.claimantText.toUpperCase()}
                       </p>

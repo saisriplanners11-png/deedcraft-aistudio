@@ -355,6 +355,53 @@ export function toTeluguText(text: string): string {
   if (!text) return '';
   let str = text;
 
+  // Protect alphanumeric identifiers containing digits and letters/slashes/hyphens (e.g. 22/A, 10-2-1/B, 588/C)
+  const protectedTokens: string[] = [];
+  str = str.replace(/\b(?=[0-9A-Za-z/_\-]*[0-9])(?=[0-9A-Za-z/_\-]*[A-Za-z])[0-9A-Za-z/_\-]+\b/g, (match) => {
+    const idx = protectedTokens.length;
+    protectedTokens.push(match);
+    return `__PROT_TOKEN_${idx}__`;
+  });
+
+  // Protect legal party type and capacity phrases so they remain in English in the plan output
+  const PROTECTED_PARTY_KEYWORDS = [
+    'AS GENERAL POWER OF ATTORNEY (GPA) HOLDER / AGENT ON BEHALF OF PRINCIPAL SRI',
+    'AS GENERAL POWER OF ATTORNEY (GPA) HOLDER / AGENT',
+    'GENERAL POWER OF ATTORNEY (GPA) HOLDER / AGENT',
+    'AS GPA HOLDER / AGENT',
+    'GPA HOLDER / AGENT',
+    'AS CONFIRMING PARTY',
+    'CONFIRMING PARTY',
+    'AS CONSENTING PARTY',
+    'CONSENTING PARTY',
+    'AS PRINCIPAL OWNER',
+    'PRINCIPAL OWNER',
+    'AS LEGAL HEIR OF LATE',
+    'AS LEGAL HEIR',
+    'LEGAL HEIR',
+    'ACTING AS NATURAL GUARDIAN',
+    'AS NATURAL GUARDIAN',
+    'NATURAL GUARDIAN',
+    'COURT APPOINTED LEGAL GUARDIAN',
+    'COURT APPOINTED GUARDIAN',
+    'LEGAL GUARDIAN',
+    'MANAGING PARTNER',
+    'DESIGNATED PARTNER',
+    'MANAGING DIRECTOR',
+    'AUTHORIZED SIGNATORY',
+    'GENERAL SECRETARY',
+    'INDIVIDUAL',
+    'MINOR'
+  ];
+  for (const kw of PROTECTED_PARTY_KEYWORDS) {
+    const regex = new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi');
+    str = str.replace(regex, (match) => {
+      const idx = protectedTokens.length;
+      protectedTokens.push(match);
+      return `__PROT_TOKEN_${idx}__`;
+    });
+  }
+
   // 1. Structure & Building Types (R.C.C. -> ఆర్.సి.సి.)
   str = str.replace(/\bR\.?\s*C\.?\s*C\.?\s*BUILDING\b/gi, 'ఆర్.సి.సి. భవనము');
   str = str.replace(/\bR\.?\s*C\.?\s*C\.?\s*ROOF(?:\s*HOUSE)?\b/gi, 'ఆర్.సి.సి. భవనము');
@@ -493,6 +540,11 @@ export function toTeluguText(text: string): string {
   // 7. For any remaining isolated English words/names (e.g. person names, colonies), transliterate them
   str = str.replace(/[a-zA-Z]+/g, (match) => {
     return transliterateEnglishToTelugu(match);
+  });
+
+  // Restore protected tokens
+  protectedTokens.forEach((token, idx) => {
+    str = str.replace(new RegExp(`__PROT_TOKEN_${idx}__`, 'g'), token);
   });
 
   // Clean up any double periods or trailing punctuation artifacts

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { PropertyDetails, PropertyType, HouseDetails, BoundaryDimensions } from '../types';
 import { calculateSqMtrs, parseDimensionToNumber, formatDimensionDisplay } from '../utils/dimensionUtils';
 import { Calculator, Building, MapPin, Hash, Home, Ruler, Check, CheckSquare, Square, FileText, Sparkles, RefreshCw, Plus, Trash2, Layers, Upload, Loader2 } from 'lucide-react';
-import { parseDocumentFile } from '../services/sketchAiService';
+import { parseDocumentFile, hasExtractedPartyData } from '../services/sketchAiService';
 import { planDocumentInput } from '../../../plan-document-input';
 
 interface PropertyDetailsFormProps {
@@ -10,6 +10,7 @@ interface PropertyDetailsFormProps {
   onChange: (updated: PropertyDetails) => void;
   onCalculateArea?: () => void;
   boundaries?: BoundaryDimensions;
+  onUpdateBoundaries?: (updated: BoundaryDimensions) => void;
   onApplyExtractedData?: (extracted: any) => void;
 }
 
@@ -80,6 +81,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
   onChange,
   onCalculateArea,
   boundaries,
+  onUpdateBoundaries,
   onApplyExtractedData,
 }) => {
   const [autoAdjustFromSetbacks, setAutoAdjustFromSetbacks] = React.useState(false);
@@ -114,17 +116,17 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
       const input = await planDocumentInput(file, controller.signal);
       const extracted = await parseDocumentFile(input, 'property', controller.signal);
       if (controller.signal.aborted) return;
-      
+
       const rawExecs = extracted.executants || (Array.isArray(extracted.executant) ? extracted.executant : (extracted.executant ? [extracted.executant] : []));
       const rawClaims = extracted.claimants || (Array.isArray(extracted.claimant) ? extracted.claimant : (extracted.claimant ? [extracted.claimant] : []));
-      const validExecCount = rawExecs.filter(e => e && ((e.name && e.name.trim()) || (e.relativeName && e.relativeName.trim()))).length;
-      const validClaimCount = rawClaims.filter(c => c && ((c.name && c.name.trim()) || (c.relativeName && c.relativeName.trim()))).length;
+      const validExecCount = rawExecs.filter((e) => hasExtractedPartyData(e)).length;
+      const validClaimCount = rawClaims.filter((c) => hasExtractedPartyData(c)).length;
 
       const extractedPlinth = extracted.house?.plinthAreaSqFt || (extracted.houses && extracted.houses.length > 0 ? extracted.houses.reduce((s, h) => s + (h.plinthAreaSqFt || 0), 0) : undefined);
       const extractedStruct = extracted.house?.structureType || extracted.house?.plinthPrefix || (extracted.houses && extracted.houses[0]?.structureType);
 
       setExtractedInfo({
-        houseNo: extracted.houseNo,
+        houseNo: extracted.houseNo || (extracted.nearHNo ? extracted.nearHNo.match(/([0-9]+[-/][0-9]+(?:[-/][a-zA-Z0-9]+)?)/)?.[1] : undefined),
         plotNo: extracted.plotNo,
         surveyNo: extracted.surveyNo,
         areaSqYards: extracted.areaSqYards,
@@ -161,8 +163,8 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
       if (documentRead.current === controller) {
         documentRead.current = null;
         setIsUploadingDoc(false);
-        e.target.value = '';
       }
+      e.target.value = '';
     }
   };
   const isMeters = boundaries?.dimensionUnit === 'Metres';
@@ -222,14 +224,14 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
     });
   };
 
-  const isHouseLikeType = 
-    property.propertyType === 'House' || 
-    property.propertyType === 'Part Open Place' || 
+  const isHouseLikeType =
+    property.propertyType === 'House' ||
+    property.propertyType === 'Part Open Place' ||
     property.propertyType === 'Demolished House';
 
-  const isPlotType = 
-    property.propertyType === 'Plot' || 
-    property.propertyType === 'Open Plot' || 
+  const isPlotType =
+    property.propertyType === 'Plot' ||
+    property.propertyType === 'Open Plot' ||
     property.propertyType === 'Open Place';
 
   const computeBearingLocationString = (
@@ -357,7 +359,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
       });
       return;
     }
-    
+
     onChange({
       ...property,
       plotNo: val,
@@ -753,10 +755,10 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
   const isHouseActive = property.propertyType === 'House' || activeHousesList.length > 0;
 
   return (
-    <div id="section-property-details" className="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-6">
+    <div id="section-property-details" className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6 space-y-6">
       <div className="flex items-center justify-between pb-4 border-b border-slate-100">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-rose-50 text-rose-700 rounded-lg">
+          <div className="p-2.5 bg-slate-900 text-white rounded-lg">
             <Building className="w-5 h-5" />
           </div>
           <div>
@@ -803,26 +805,26 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
         </div>
 
         {/* Upload Deed / Document (Word, DOCX, DOC, PDF, Images) for Auto-Fill */}
-        <div className="space-y-1.5 md:col-span-3 bg-gradient-to-r from-rose-50/75 to-indigo-50/75 p-3.5 rounded-xl border border-rose-200 shadow-2xs">
-          <div className="flex items-center justify-between">
+        <div className="space-y-2 md:col-span-3 bg-[#F8FAFC] p-3.5 rounded-xl border border-slate-200/90">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <label className="block text-xs font-bold text-slate-900 flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-rose-600 animate-pulse" />
+              <Sparkles className="w-4 h-4 text-rose-700" />
               Upload Deed / Property Document (Word, DOCX, PDF, Scan Images) for Auto-Fill
             </label>
-            <span className="text-[10px] bg-rose-100 text-rose-800 font-bold px-2 py-0.5 rounded-full">
+            <span className="text-[10px] bg-white text-slate-700 font-semibold px-2 py-0.5 rounded-md border border-slate-200">
               AI Auto-Fill Engine
             </span>
           </div>
           <div className="flex items-center gap-2.5">
-            <label className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-dashed border-rose-300 rounded-lg cursor-pointer hover:bg-rose-50/50 transition-all text-xs font-semibold text-slate-700 shadow-2xs ${isUploadingDoc ? 'opacity-70 pointer-events-none' : ''}`}>
+            <label className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-dashed border-slate-300 hover:border-rose-700/60 rounded-lg cursor-pointer hover:bg-rose-50/30 transition-all text-xs font-semibold text-slate-700 ${isUploadingDoc ? 'opacity-70 pointer-events-none' : ''}`}>
               {isUploadingDoc ? (
                 <>
-                  <Loader2 className="w-4 h-4 text-rose-600 animate-spin" />
+                  <Loader2 className="w-4 h-4 text-rose-700 animate-spin" />
                   <span>Analyzing Document & Extracting House No, Boundaries & Measurements...</span>
                 </>
               ) : (
                 <>
-                  <Upload className="w-4 h-4 text-rose-600" />
+                  <Upload className="w-4 h-4 text-rose-700" />
                   <span>Choose Word (.doc, .docx), PDF, or Deed Image to Auto-Fill Plan</span>
                 </>
               )}
@@ -992,16 +994,16 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
 
       {/* ================= HOUSE MEASUREMENTS & SKETCH CONFIGURATION CARD ================= */}
       {isHouseActive && (
-        <div id="section-house-details" className="bg-rose-50/70 border-2 border-rose-300/80 rounded-xl p-5 space-y-4 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-rose-200">
+        <div id="section-house-details" className="bg-[#F8FAFC] border border-slate-200/90 rounded-xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/80">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 bg-rose-600 text-white rounded-lg shadow-xs">
+              <div className="p-2 bg-rose-700 text-white rounded-lg">
                 <Home className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-black text-slate-900 tracking-tight flex items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-900 tracking-tight flex items-center gap-2">
                   House Measurements & Sketch Drawing
-                  <span className="text-[10px] bg-rose-100 text-rose-800 font-bold px-2 py-0.5 rounded-full border border-rose-300">
+                  <span className="text-[10px] bg-white text-slate-700 font-semibold px-2 py-0.5 rounded-md border border-slate-200 tabular-nums">
                     {activeHousesList.length} {activeHousesList.length === 1 ? 'Structure' : 'Structures'}
                   </span>
                 </h3>
@@ -1014,11 +1016,11 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
 
           {/* Consolidated Plinth Area Summary if multiple structures */}
           {currentHouses.length > 1 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white/90 rounded-lg border border-rose-200 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white rounded-lg border border-slate-200/90 text-xs">
               <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-rose-600" />
+                <Layers className="w-4 h-4 text-rose-700" />
                 <span className="font-bold text-slate-700">Total Combined Plinth Area:</span>
-                <span className="font-mono font-black text-rose-800">
+                <span className="font-mono tabular-nums font-bold text-rose-700">
                   {currentHouses
                     .filter((h) => h.enabled !== false)
                     .reduce((sum, h) => {
@@ -1028,8 +1030,8 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                     .toFixed(2)}{' '}
                   Sq.Ft.
                 </span>
-                <span className="text-slate-400">|</span>
-                <span className="font-mono font-bold text-slate-600">
+                <span className="text-slate-300">|</span>
+                <span className="font-mono tabular-nums font-semibold text-slate-600">
                   {(
                     currentHouses
                       .filter((h) => h.enabled !== false)
@@ -1041,7 +1043,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                   Sq.Yards
                 </span>
               </div>
-              <span className="text-[11px] text-rose-700 font-semibold">
+              <span className="text-[11px] text-slate-600 font-semibold tabular-nums">
                 ({activeHousesList.length} of {currentHouses.length} structures active in sketch)
               </span>
             </div>
@@ -1056,25 +1058,25 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                   key={house.id || `house-card-${idx}`}
                   id={`house-card-${idx}`}
                   className={`bg-white rounded-xl border p-4 space-y-3.5 transition-all ${
-                    isEnabled ? 'border-rose-300 shadow-xs' : 'border-slate-200 opacity-60 bg-slate-50'
+                    isEnabled ? 'border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)]' : 'border-slate-200 opacity-60 bg-slate-50'
                   }`}
                 >
                   {/* Structure Item Header */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 text-xs font-black bg-rose-100 text-rose-800 rounded-md">
+                      <span className="px-2 py-0.5 text-xs font-bold bg-slate-900 text-white rounded-md tabular-nums">
                         #{idx + 1}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2.5">
                       {/* Enable/Disable Toggle */}
-                      <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-md cursor-pointer transition-colors">
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 px-2.5 py-1 rounded-md cursor-pointer transition-colors">
                         <input
                           type="checkbox"
                           checked={isEnabled}
                           onChange={(e) => handleHouseItemUpdate(idx, { enabled: e.target.checked })}
-                          className="rounded text-rose-600 w-3.5 h-3.5 cursor-pointer accent-rose-600"
+                          className="rounded accent-rose-700 w-3.5 h-3.5 cursor-pointer"
                         />
                         <span>Active in Drawing (డ్రాయింగ్‌లో చూపించు)</span>
                       </label>
@@ -1084,7 +1086,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                         <button
                           type="button"
                           onClick={() => handleRemoveHouse(idx)}
-                          className="p-1 text-slate-400 hover:text-rose-600 rounded hover:bg-rose-50 transition-colors cursor-pointer"
+                          className="p-1 text-slate-400 hover:text-rose-700 rounded hover:bg-rose-50 transition-colors cursor-pointer"
                           title="Remove this house structure"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1094,16 +1096,16 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                   </div>
 
                   {/* ================= DEDICATED STRUCTURE LOCATION (స్థానం) SECTION ================= */}
-                  <div className="p-3 bg-gradient-to-r from-rose-50 via-rose-50/60 to-amber-50/40 rounded-xl border border-rose-200 space-y-2.5">
+                  <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200/90 space-y-2.5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <div className="p-1.5 bg-rose-600 text-white rounded-md shadow-2xs">
+                        <div className="p-1.5 bg-slate-900 text-white rounded-md">
                           <MapPin className="w-3.5 h-3.5" />
                         </div>
                         <div>
-                          <label className="text-xs font-black text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
+                          <label className="text-xs font-bold text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
                             Structure #{idx + 1} Location (ప్లాట్‌లో ఇంటి స్థానం / పొజిషన్)
-                            <span className="text-[10px] bg-rose-600 text-white font-extrabold px-1.5 py-0.2 rounded uppercase">
+                            <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold px-1.5 py-0.2 rounded-md uppercase">
                               Enabled
                             </span>
                           </label>
@@ -1119,7 +1121,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                           id={`select-house-position-${idx}`}
                           value={house.position || (idx === 0 ? 'center' : 'attached-east')}
                           onChange={(e) => handleHouseItemUpdate(idx, { position: e.target.value as HouseDetails['position'] })}
-                          className="px-3 py-1.5 text-xs font-bold bg-white border-2 border-rose-400 rounded-lg text-slate-900 focus:ring-2 focus:ring-rose-500 shadow-2xs cursor-pointer"
+                          className="px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700 cursor-pointer"
                         >
                           {idx === 0 ? (
                             <>
@@ -1194,10 +1196,10 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                                 key={btn.id}
                                 type="button"
                                 onClick={() => handleHouseItemUpdate(idx, { position: btn.id as any })}
-                                className={`px-2 py-1.5 text-[11px] font-bold rounded-lg border transition-all text-center cursor-pointer ${
+                                className={`px-2 py-1.5 text-[11px] font-semibold rounded-lg border transition-all text-center cursor-pointer ${
                                   isCurrent
-                                    ? 'bg-rose-600 text-white border-rose-600 shadow-sm ring-2 ring-rose-300 font-black'
-                                    : 'bg-white hover:bg-rose-100/70 text-slate-700 border-slate-300 hover:border-rose-400'
+                                    ? 'bg-slate-900 text-white border-slate-900 shadow-xs font-bold'
+                                    : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
                                 }`}
                               >
                                 {btn.label}
@@ -1415,6 +1417,43 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                             className="w-full mt-1 px-2.5 py-1 text-xs font-semibold bg-white border border-rose-400 rounded focus:ring-1 focus:ring-rose-500 text-slate-900"
                           />
                         )}
+                        {boundaries && onUpdateBoundaries && (
+                          <div className="mt-1.5 pt-1.5 border-t border-slate-200/80 space-y-1">
+                            <div className="flex items-center justify-between text-[10px]">
+                              <span className="font-bold text-slate-600">
+                                Badge Scale (R.C.C. Building సైజు):
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono font-extrabold text-rose-700 bg-rose-50 px-1.5 py-0.2 rounded border border-rose-200">
+                                  {boundaries.houseLabelScale ?? 100}%
+                                </span>
+                                {(boundaries.houseLabelScale ?? 100) !== 100 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onUpdateBoundaries({ ...boundaries, houseLabelScale: 100 })}
+                                    className="text-[9px] text-slate-500 hover:text-slate-900 underline cursor-pointer"
+                                  >
+                                    Reset
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <input
+                              type="range"
+                              min="40"
+                              max="200"
+                              step="5"
+                              value={boundaries.houseLabelScale ?? 100}
+                              onChange={(e) =>
+                                onUpdateBoundaries({
+                                  ...boundaries,
+                                  houseLabelScale: parseInt(e.target.value, 10),
+                                })
+                              }
+                              className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
+                            />
+                          </div>
+                        )}
                       </div>
 
                       {/* Plinth Area */}
@@ -1432,7 +1471,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                               const val = e.target.value;
                               const num = parseFloat(val);
                               handleHouseItemUpdate(idx, {
-                                plinthAreaSqFt: isNaN(num) ? val : num,
+                                plinthAreaSqFt: isNaN(num) ? '' : num,
                                 plinthAreaSqYds: !isNaN(num) ? Math.round((num / 9) * 100) / 100 : '',
                               });
                             }}
@@ -1560,10 +1599,10 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
               type="button"
               id="btn-add-house-bottom"
               onClick={handleAddHouse}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold bg-white hover:bg-rose-50 text-rose-700 border-2 border-dashed border-rose-300 hover:border-rose-400 rounded-xl transition-all shadow-2xs cursor-pointer w-full justify-center"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-dashed border-slate-300 hover:border-rose-700/60 rounded-xl transition-all cursor-pointer w-full justify-center"
             >
-              <Plus className="w-4 h-4" />
-              + Add Another House / Out-House / Shed to Drawing (మరొక ఇల్లు లేదా షెడ్ జోడించండి)
+              <Plus className="w-4 h-4 text-rose-700" />
+              Add Another House / Out-House / Shed to Drawing (మరొక ఇల్లు లేదా షెడ్ జోడించండి)
             </button>
           </div>
         </div>
@@ -1573,23 +1612,23 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
       <div className="pt-2 border-t border-slate-100">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-            <MapPin className="w-3.5 h-3.5 text-rose-600" />
+            <MapPin className="w-3.5 h-3.5 text-rose-700" />
             Location & Identification Details
           </h3>
 
           {isPlotType && (
-            <div className="flex flex-wrap items-center gap-1.5 bg-blue-50 border border-blue-200 rounded-lg p-1.5">
-              <span className="text-[10px] font-bold text-blue-700 uppercase flex items-center gap-1 px-1">
-                <Sparkles className="w-3 h-3 text-blue-600" /> Plot Template:
+            <div className="flex flex-wrap items-center gap-1.5 bg-slate-100/80 border border-slate-200/90 rounded-lg p-1">
+              <span className="text-[10px] font-bold text-slate-600 uppercase flex items-center gap-1 px-1.5">
+                <Sparkles className="w-3 h-3 text-rose-700" /> Plot Template:
               </span>
               <button
                 type="button"
                 id="btn-template-plot-near-hno"
                 onClick={() => handleUpdatePlotTemplate('near_hno')}
-                className={`px-2.5 py-1 text-[11px] font-bold rounded cursor-pointer transition-all ${
+                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md cursor-pointer transition-all ${
                   property.locationTemplateType === 'near_hno' || !property.locationTemplateType
-                    ? 'bg-blue-700 text-white shadow-xs'
-                    : 'bg-white text-slate-700 hover:bg-blue-100'
+                    ? 'bg-slate-900 text-white shadow-xs font-bold'
+                    : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/60'
                 }`}
               >
                 Near H.No.
@@ -1598,10 +1637,10 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                 type="button"
                 id="btn-template-adjacent-hno"
                 onClick={() => handleUpdatePlotTemplate('adjacent_hno')}
-                className={`px-2.5 py-1 text-[11px] font-bold rounded cursor-pointer transition-all ${
+                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md cursor-pointer transition-all ${
                   property.locationTemplateType === 'adjacent_hno'
-                    ? 'bg-blue-700 text-white shadow-xs'
-                    : 'bg-white text-slate-700 hover:bg-blue-100'
+                    ? 'bg-slate-900 text-white shadow-xs font-bold'
+                    : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/60'
                 }`}
               >
                 Adjacent H.No.
@@ -1610,10 +1649,10 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                 type="button"
                 id="btn-template-opp-hno"
                 onClick={() => handleUpdatePlotTemplate('opp_hno')}
-                className={`px-2.5 py-1 text-[11px] font-bold rounded cursor-pointer transition-all ${
+                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md cursor-pointer transition-all ${
                   property.locationTemplateType === 'opp_hno'
-                    ? 'bg-blue-700 text-white shadow-xs'
-                    : 'bg-white text-slate-700 hover:bg-blue-100'
+                    ? 'bg-slate-900 text-white shadow-xs font-bold'
+                    : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/60'
                 }`}
               >
                 Opp. H.No.
@@ -1633,12 +1672,12 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                 </span>
               </label>
               {isHouseLikeType && property.surveyNo?.trim() && (
-                <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded">
+                <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded-md border border-rose-200/70">
                   Survey Active
                 </span>
               )}
               {isPlotType && property.surveyNo?.trim() && (
-                <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
+                <span className="text-[10px] font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded-md border border-slate-200">
                   Survey Active
                 </span>
               )}
@@ -1650,7 +1689,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                 placeholder={isPlotType ? "e.g. 848/B & 848/C or 124/A" : "e.g. 508/B or 124/A"}
                 value={property.surveyNo || ''}
                 onChange={(e) => handleSurveyNoChange(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 font-medium text-slate-800"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700 font-medium text-slate-800"
               />
             </div>
           </div>
@@ -1666,12 +1705,12 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                 </span>
               </label>
               {isHouseLikeType && property.plotNo?.trim() && (
-                <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded">
+                <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded-md border border-rose-200/70">
                   Plot Active
                 </span>
               )}
               {isPlotType && (
-                <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
+                <span className="text-[10px] font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded-md border border-slate-200">
                   Open Plot
                 </span>
               )}
@@ -1683,7 +1722,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                 placeholder={isPlotType ? "e.g. 25 or 12/Part" : "e.g. 45 or 12/Part"}
                 value={property.plotNo || ''}
                 onChange={(e) => handlePlotNoChange(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 font-medium text-slate-800"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700 font-medium text-slate-800"
               />
             </div>
           </div>
@@ -1767,7 +1806,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                     : 'Near/Adjacent H.No.'}{' '}
                   <span className="text-[10px] font-normal text-slate-500">(ల్యాండ్‌మార్క్ హౌస్ నెం.)</span>
                 </label>
-                <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
+                <span className="text-[10px] font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded-md border border-slate-200">
                   Plot Template
                 </span>
               </div>
@@ -1778,7 +1817,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                   placeholder="e.g. 9-7-8 or 12-108"
                   value={property.houseNo || ''}
                   onChange={(e) => handlePlotHNoChange(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-medium text-slate-900"
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700 font-medium text-slate-900"
                 />
               </div>
             </div>
@@ -1795,7 +1834,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                   placeholder="e.g. 3-45/1 or 12-108"
                   value={property.nearHNo}
                   onChange={(e) => onChange({ ...property, nearHNo: e.target.value })}
-                  className="w-full pl-9 pr-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 font-medium text-slate-800"
+                  className="w-full pl-9 pr-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700 font-medium text-slate-800"
                 />
               </div>
             </div>
@@ -1813,7 +1852,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
               placeholder="e.g. Thukkaraopally/Ganeshnagar or Sri Sai Nagar"
               value={property.locality}
               onChange={(e) => onChange({ ...property, locality: e.target.value })}
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 font-medium text-slate-800"
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700 font-medium text-slate-800"
             />
             <datalist id="locality-suggestions">
               {LOCALITY_SUGGESTIONS.map((s) => (
@@ -1834,7 +1873,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
               placeholder="e.g. Sircilla or Kompally"
               value={property.village}
               onChange={(e) => onChange({ ...property, village: e.target.value })}
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 font-medium text-slate-800"
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700 font-medium text-slate-800"
             />
             <datalist id="village-suggestions">
               {VILLAGE_SUGGESTIONS.map((s) => (
@@ -1855,7 +1894,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
               placeholder="e.g. Sircilla or Quthbullapur"
               value={property.mandal}
               onChange={(e) => onChange({ ...property, mandal: e.target.value })}
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 font-medium text-slate-800"
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700 font-medium text-slate-800"
             />
             <datalist id="mandal-suggestions">
               {MANDAL_SUGGESTIONS.map((s) => (
@@ -1876,7 +1915,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
               placeholder="e.g. Rajanna Sircilla or Medchal-Malkajgiri"
               value={property.district}
               onChange={(e) => onChange({ ...property, district: e.target.value })}
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 font-medium text-slate-800"
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-700/20 focus:border-rose-700 font-medium text-slate-800"
             />
             <datalist id="district-suggestions">
               {DISTRICT_SUGGESTIONS.map((s) => (
@@ -1887,17 +1926,17 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
         </div>
 
         {/* Live Identification Deed Template Preview */}
-        <div className="mt-4 p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+        <div className="mt-4 p-3.5 bg-[#F8FAFC] border border-slate-200/90 rounded-xl space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wide flex items-center gap-1.5">
-              <FileText className={`w-3.5 h-3.5 ${isPlotType ? 'text-blue-600' : 'text-rose-600'}`} />
+            <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+              <FileText className="w-3.5 h-3.5 text-rose-700" />
               {isPlotType ? 'Open Plot Legal Description Preview (ఓపెన్ ప్లాట్ లీగల్ డిస్క్రిప్షన్)' : 'Registration Deed Format Line (రిజిస్ట్రేషన్ దస్తావేజు టెంప్లేట్)'}
             </span>
             <span className="text-[10px] text-slate-400 font-mono">Auto-generated</span>
           </div>
           {isPlotType ? (
-            <div className="p-2.5 bg-white border border-blue-200 rounded-lg text-xs font-mono text-slate-800 leading-relaxed">
-              <span className="font-bold text-blue-700">
+            <div className="p-3 bg-white border border-slate-200/90 rounded-lg text-xs font-mono text-slate-800 leading-relaxed">
+              <span className="font-bold text-rose-700">
                 {property.propertyType === 'Open Place'
                   ? 'THE OPEN PLACE,'
                   : property.propertyType === 'Part Open Place'

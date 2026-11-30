@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  ClipboardList,
+  FileText,
   Eye,
   FileUp,
   FolderOpen,
@@ -66,8 +68,8 @@ const FORM_TABS: FormTabMeta[] = [
   {
     id: 'ccCopy',
     navLabel: 'Certified Copy',
-    fullTitle: 'CARD — Certified Copy / Personal Search Application',
-    subtitle: 'Search registration books and request certified copies or personal search',
+    fullTitle: 'CARD — Certified Copy Application',
+    subtitle: 'Search registration books and request certified copies',
   },
   {
     id: 'mvOpen',
@@ -983,89 +985,120 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      <p role="status">{draftStatus}</p>
-      {/* 3-Zone Top Bar Contract */}
-      <header className="no-print lg:sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-2 sm:px-6 flex flex-wrap items-center justify-between gap-x-5 gap-y-1">
-        <div className="flex items-center gap-3">
-          {workspaceView === 'report' ? (
-            <button type="button" onClick={() => setWorkspaceView('builder')} className="applications-back">
-              <ArrowLeft size={16} aria-hidden="true" /> Back
-            </button>
-          ) : (
-            <a href="/" className="applications-back">
-              <ArrowLeft size={16} aria-hidden="true" /> Back
-            </a>
-          )}
-          <span className="font-display text-lg font-bold tracking-tight">CARD Forms Studio</span>
+    <div className="applications-layout min-h-screen flex flex-col md:flex-row bg-slate-50 text-slate-900">
+      {/* Left-Side Vertical Sidebar */}
+      <aside className="applications-sidebar w-full md:w-64 bg-white border-r border-slate-200 flex flex-col shrink-0 no-print md:sticky top-0 md:h-screen overflow-y-auto">
+        <div className="p-6 border-b border-slate-200">
+          <a
+            href="#top"
+            onClick={(e) => {
+              e.preventDefault();
+              setWorkspaceView('builder');
+            }}
+            className="block text-lg font-bold tracking-tight text-slate-900 font-display"
+          >
+            CARD Forms Studio
+          </a>
+          <p className="text-xs text-slate-500 mt-0.5">Telangana Registration</p>
+          <a href="/" className="applications-back mt-3"><ArrowLeft size={16} aria-hidden="true" /> Back</a>
         </div>
 
-        <nav
-          aria-label="Primary Navigation"
-          className="order-last w-full lg:order-none lg:w-auto flex overflow-x-auto items-center gap-4 text-sm font-medium text-slate-600"
-        >
+        <nav aria-label="Primary Navigation" className="flex flex-wrap md:block flex-1 p-4 gap-1.5 md:space-y-1.5">
           <button
             type="button"
             onClick={() => setWorkspaceView('builder')}
-            className={`py-5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
               workspaceView === 'builder'
-                ? 'border-slate-900 text-slate-900 font-semibold'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'
+                ? 'bg-slate-900 text-white font-semibold shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
-            Form Builder
+            <FileText className="h-4 w-4 shrink-0" />
+            <span>Form Builder</span>
           </button>
 
           <button
             type="button"
             onClick={() => setWorkspaceView('report')}
-            className={`py-5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
               workspaceView === 'report'
-                ? 'border-slate-900 text-slate-900 font-semibold'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'
+                ? 'bg-slate-900 text-white font-semibold shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
-            Status Report ({savedRecords.length})
+            <div className="flex items-center gap-3">
+              <ClipboardList className="h-4 w-4 shrink-0" />
+              <span>Status Report</span>
+            </div>
+            <span
+              className={`text-xs px-2 py-0.5 rounded-full font-mono ${
+                workspaceView === 'report'
+                  ? 'bg-slate-800 text-slate-200'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {savedRecords.length}
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsSavedModalOpen(true)}
-            className="inline-block py-5 border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 transition-colors whitespace-nowrap shrink-0"
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
           >
-            Saved Entries
+            <FolderOpen className="h-4 w-4 shrink-0" />
+            <span>Saved Entries</span>
           </button>
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {workspaceView === 'report' && (
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              Print Report
-            </button>
-          )}
+        <div className="p-4 border-t border-slate-200">
+          <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
+            <p className="font-medium text-slate-700">Applications</p>
+            <p className="mt-0.5">Telangana SRO &amp; CARD System</p>
+          </div>
         </div>
-      </header>
+      </aside>
 
-      {workspaceView === 'report' ? (
-        <StatusReportView
-          records={savedRecords}
-          isLoading={recordsLoading}
-          error={recordsError}
-          onRetry={fetchRecords}
-          onUpdateRecord={handleUpdateRecord}
-          onDeleteRecord={handleDeleteRecord}
-          onClearAllRecords={handleClearAllRecords}
-          onOpenInBuilder={handleLoadSaved}
-        />
-      ) : (
-        <>
-          {/* Form Template Selector Strip */}
-          <div className="no-print bg-white border-b border-slate-200 px-6 py-2.5 overflow-x-auto">
+      {/* Main Content Area */}
+      <div className="applications-main flex-1 flex flex-col min-w-0 md:h-screen md:overflow-hidden">
+        <header className="no-print sticky top-0 z-30 bg-white border-b border-slate-200 px-6 h-16 flex items-center justify-between gap-4 shrink-0">
+          <div className="text-sm font-medium text-slate-700">
+            <p role="status" className="text-xs text-slate-500">{draftStatus}</p>
+            {workspaceView === 'builder'
+              ? 'Form Creation & AI Assistant Workspace'
+              : 'Application Status & Backend Reports'}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {workspaceView === 'report' && (
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Print Report
+              </button>
+            )}
+          </div>
+        </header>
+
+        <div className="applications-content flex-1 md:overflow-y-auto">
+          {workspaceView === 'report' ? (
+            <StatusReportView
+              records={savedRecords}
+              isLoading={recordsLoading}
+              error={recordsError}
+              onRetry={fetchRecords}
+              onUpdateRecord={handleUpdateRecord}
+              onDeleteRecord={handleDeleteRecord}
+              onClearAllRecords={handleClearAllRecords}
+              onOpenInBuilder={handleLoadSaved}
+            />
+          ) : (
+            <>
+              {/* Form Template Selector Strip */}
+              <div className="no-print bg-white border-b border-slate-200 px-6 py-2.5 overflow-x-auto">
             <div className="flex items-center gap-1.5 min-w-max">
               {(
                 [
@@ -1318,105 +1351,106 @@ export default function App() {
           </main>
         </>
       )}
-
-      {isPrintPreviewOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Print Preview"
-          className="no-print fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-[1px] flex flex-col"
-        >
-          <div className="bg-white border-b border-slate-200 px-6 py-3 space-y-3 shrink-0">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900">
-                  Print Preview — {activeMeta.navLabel}
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  {activeForm === 'indent'
-                    ? 'Half A4 Slip (210 × 148.5 mm)'
-                    : 'A4 Sheet (210 × 297 mm)'}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isSaveInlineOpen) {
-                      setIsSaveInlineOpen(false);
-                      return;
-                    }
-                    handleOpenSaveInline();
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    isSaveInlineOpen
-                      ? 'bg-slate-900 text-white'
-                      : 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
-                  }`}
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  <span>{activeRecordId ? 'Update Save' : 'Save'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePrint}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  <span>Print</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsPrintPreviewOpen(false);
-                    setIsSaveInlineOpen(false);
-                  }}
-                  aria-label="Back from print preview"
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <ArrowLeft size={14} aria-hidden="true" />
-                  <span>Back</span>
-                </button>
-              </div>
-            </div>
-
-            {isSaveInlineOpen && (
-              <div className="max-w-3xl ml-auto max-h-[55vh] overflow-y-auto">
-                {renderSaveInlinePanel()}
-              </div>
-            )}
-
-            {feedbackMessage && (
-              <div
-                role="status"
-                className="flex items-center gap-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2"
-              >
-                <Check className="h-3.5 w-3.5 shrink-0" />
-                <span>{feedbackMessage}</span>
-              </div>
-            )}
           </div>
+
+        {isPrintPreviewOpen && (
           <div
-            className="flex-1 overflow-auto p-6 flex justify-center items-start"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) {
-                setIsPrintPreviewOpen(false);
-                setIsSaveInlineOpen(false);
-              }
-            }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Print Preview"
+            className="no-print fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-[1px] flex flex-col"
           >
-            <div className="bg-white shadow-2xl border border-slate-300">
-              {activeForm === 'ccCopy' && <CcCopySheet data={formsState.ccCopy} />}
-              {activeForm === 'mvOpen' && <MvOpenSheet data={formsState.mvOpen} />}
-              {activeForm === 'mvHouse' && (
-                <MvHouseSheet data={formsState.mvHouse} />
+            <div className="bg-white border-b border-slate-200 px-6 py-3 space-y-3 shrink-0">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    Print Preview — {activeMeta.navLabel}
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    {activeForm === 'indent'
+                      ? 'Half A4 Slip (210 × 148.5 mm)'
+                      : 'A4 Sheet (210 × 297 mm)'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isSaveInlineOpen) {
+                        setIsSaveInlineOpen(false);
+                        return;
+                      }
+                      handleOpenSaveInline();
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      isSaveInlineOpen
+                        ? 'bg-slate-900 text-white'
+                        : 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    <span>{activeRecordId ? 'Update Save' : 'Save'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePrint}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    <span>Print</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsPrintPreviewOpen(false);
+                      setIsSaveInlineOpen(false);
+                    }}
+                    aria-label="Back from print preview"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <ArrowLeft size={14} aria-hidden="true" />
+                    <span>Back</span>
+                  </button>
+                </div>
+              </div>
+
+              {isSaveInlineOpen && (
+                <div className="max-w-3xl ml-auto max-h-[55vh] overflow-y-auto">
+                  {renderSaveInlinePanel()}
+                </div>
               )}
-              {activeForm === 'ec' && <EcSheet data={formsState.ec} />}
-              {activeForm === 'indent' && <IndentSheet data={formsState.indent} />}
+
+              {feedbackMessage && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2"
+                >
+                  <Check className="h-3.5 w-3.5 shrink-0" />
+                  <span>{feedbackMessage}</span>
+                </div>
+              )}
+            </div>
+            <div
+              className="flex-1 overflow-auto p-6 flex justify-center items-start"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) {
+                  setIsPrintPreviewOpen(false);
+                  setIsSaveInlineOpen(false);
+                }
+              }}
+            >
+              <div className="bg-white shadow-2xl border border-slate-300">
+                {activeForm === 'ccCopy' && <CcCopySheet data={formsState.ccCopy} />}
+                {activeForm === 'mvOpen' && <MvOpenSheet data={formsState.mvOpen} />}
+                {activeForm === 'mvHouse' && (
+                  <MvHouseSheet data={formsState.mvHouse} />
+                )}
+                {activeForm === 'ec' && <EcSheet data={formsState.ec} />}
+                {activeForm === 'indent' && <IndentSheet data={formsState.indent} />}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
       {isSavedDeedPickerOpen && (
         <SavedDeedPicker
@@ -1430,15 +1464,17 @@ export default function App() {
           }}
         />
       )}
-      <SavedRecordsModal
-        isOpen={isSavedModalOpen}
-        onClose={() => setIsSavedModalOpen(false)}
-        records={savedRecords}
-        onLoad={handleLoadSaved}
-        onDelete={handleDeleteRecord}
-        onClearAll={handleClearAllRecords}
-        onOpenReports={() => setWorkspaceView('report')}
-      />
+
+        <SavedRecordsModal
+          isOpen={isSavedModalOpen}
+          onClose={() => setIsSavedModalOpen(false)}
+          records={savedRecords}
+          onLoad={handleLoadSaved}
+          onDelete={handleDeleteRecord}
+          onClearAll={handleClearAllRecords}
+          onOpenReports={() => setWorkspaceView('report')}
+        />
+      </div>
     </div>
   );
 }

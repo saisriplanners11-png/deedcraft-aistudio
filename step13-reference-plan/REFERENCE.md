@@ -1,9 +1,9 @@
 # Updated plan generator source
 
-The remaining Property Plan editor imports the application source from the user-supplied `remix-remix-remix,-property-plan-generator-2026.1.zip` on 17-11-2026. Archive SHA-256: `8198e48007983ab75312c4732c03d530c94a55b724de5e38ca016e84e0132086`.
+The Property Plan editor imports the application source from the user-supplied `remix-remix-remix-remix,-property-plan-generator-2026.2.zip` on 29-11-2026. Archive SHA-256: `634999ee7cb93aca2d43bfddb409ad6957d5feb1d2984de44825577f02630aa3`.
 
-This export adds the box-shape, dimension-angle and location-map controls. Its application source and HTML entry are imported. The export's server, scripts, configuration, lockfiles and AI Studio metadata are not used.
+This replaces the 17-11-2026 generator source with the supplied party forms, drawing controls, preview and geometry updates. The archive's server, patch scripts, configuration, lockfiles and AI Studio instructions are not executed or imported.
 
-DeedCraft starts the editor without sample facts, sends each schedule's deed facts through the same-origin bridge, supports selective refresh, and captures one selected plan attachment per schedule. Editor drafts and the plan library are saved independently of the attached plan.
+DeedCraft retains the account gate, account-scoped workspace and library storage, same-origin schedule bridge, blank initial facts, selective deed refresh, stale-message guards, theme integration and selected plan attachments. Existing capture compatibility and the separate PDF download remain. Property/party uploads retain AI-only scoped extraction and request cancellation through the existing DeedCraft API.
 
-The existing DeedCraft API handles optional AI uploads. The permanent deed rules and deed preservation version are unchanged.
+The permanent deed rules and deed preservation version are unchanged.
