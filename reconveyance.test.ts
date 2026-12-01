@@ -35,7 +35,8 @@ import { stepsFor } from './workflow-steps';
 import { compileDeed, renderArtifact } from './deed-compiler';
 import { DEED_DEFINITIONS } from './instruments';
 import { cleanCandidate, profileFields, sectionFields } from './upload-extraction';
-import { guidedPlanFromDraft, syncGuidedDeedBoundaries } from './guided-reference-integration';
+import { syncPlanWithDeed } from './step13-reference-plan/src/draft-sync';
+import { guidedPlanFromDraft } from './guided-reference-integration';
 
 const bytes = new Uint8Array(await readFile(new URL('./reconveyance-deed-template-v1.docx', import.meta.url)));
 const source: DeedTemplateSource = { kind: 'custom', bytes, hash: 'test', name: 'reconveyance.docx', validation: await validateReconveyanceTemplate(bytes) };
@@ -90,11 +91,11 @@ describe('Reconveyance source rendering and workflow', () => {
     });
     const oldWest = { raw: '50 ft', normalized: 50, unit: 'Feet' as const };
     const savedPlan = { ...seed, boundaries: { ...seed.boundaries, northBoundary: 'Old road', westDim: oldWest, mapRotation: 90 } };
-    expect(syncGuidedDeedBoundaries(savedPlan, seed).boundaries).toMatchObject({ northBoundary: 'North Road', mapRotation: 90 });
-    expect(syncGuidedDeedBoundaries(savedPlan, seed, ['dimensionNorth']).boundaries.westDim).toEqual(oldWest);
+    expect(syncPlanWithDeed(savedPlan, seed).boundaries).toMatchObject({ northBoundary: 'North Road', mapRotation: 90 });
+    expect(syncPlanWithDeed(savedPlan, { ...seed, deedDimensions: ['dimensionNorth'] }).boundaries.westDim).toEqual(oldWest);
     state.form.dimensionWest = '';
     const cleared = guidedPlanFromDraft(state, 'primary');
-    expect(syncGuidedDeedBoundaries(savedPlan, cleared, ['dimensionWest']).boundaries.westDim.raw).toBe('');
+    expect(syncPlanWithDeed(savedPlan, { ...cleared, deedDimensions: ['dimensionWest'] }).boundaries.westDim.raw).toBe('');
   });
   it('registers the exact immutable source and accepts its bindings', () => {
     expect(createHash('sha256').update(bytes).digest('hex')).toBe('313d04bd3de1eb11949e6c9e3721ae5073250c43ea969330168b8801a98ba62b');

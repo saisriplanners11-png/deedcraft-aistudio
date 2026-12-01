@@ -1,19 +1,98 @@
 import { planDocumentFromDraft } from './plan-sketch-mapping';
-import { scheduleRecords, type AppState } from './logic';
+import { partyRecords, scheduleRecords, ageFrom, type AppState } from './logic';
 import { PROPERTY_DIRECTIONS } from './fields';
 import { parseDimension } from './step13-reference-plan/src/utils/dimensionUtils';
-import type { PlanDocument } from './step13-reference-plan/src/types';
+import { guardianIds, isMinorParty, minorClaimantValues } from './minor-parties';
+import { personalAddress } from './party-address';
+import { isEntity } from './party-entities';
+import type { DraftPlanParty, PartyDetails, PlanDocument } from './step13-reference-plan/src/types';
+
+
+function draftParties(state: AppState): DraftPlanParty[] {
+  const hasAuthority = !!state.saleDocument && state.saleDocument !== 'ordinary';
+  const recordsFor = (side: 'executant' | 'claimant') => partyRecords(state, side).map((record, index): DraftPlanParty => {
+    const id = index ? record.id : (side === 'executant' ? state.primaryExecutantId : state.primaryClaimantId) || 'primary';
+    const prefix = side + '|';
+    const people = state.partyPeopleByParty?.[prefix + id];
+    return {
+      id, side, role: record.values[side + 'PartyType'] || 'Individual',
+      values: Object.fromEntries(Object.entries(record.values).filter(([key]) => key.startsWith(side) && key !== 'claimantGuardianIds')),
+      ...(side === 'claimant' && isMinorParty(record.values, side) ? { guardianIds: guardianIds(record.values) } : {}),
+      ...(side === 'executant' && hasAuthority ? { authorityRole: 'Principal' } : {}),
+      ...(people ? { people: [...people.representatives, ...people.members].map(({ id, ...person }) => ({ id, values: person })) } : {}),
+    };
+  });
+  const executants = recordsFor('executant');
+  if (hasAuthority) {
+    executants.push(...(state.saleAuthority?.attorneys || []).map(({ id, values, principalIds }): DraftPlanParty => ({
+      id, side: 'attorney', role: 'Attorney', authorityRole: state.saleDocument === 'agpa' ? 'AGPA Holder' : 'GPA Holder',
+      values, principalIds,
+    })));
+    const order = state.saleAuthority?.executantOrder || [];
+    const position = (id: string) => order.includes(id) ? order.indexOf(id) : order.length;
+    executants.sort((a, b) => position(a.id) - position(b.id));
+  }
+  return [...executants, ...recordsFor('claimant')];
+}
+
+function partyIdentity(values: Record<string, string>, prefix: string) {
+  const v = (field: string) => values[prefix + field] || '';
+  return {
+    name: v('Name'), relation: v('Relation'), relativeName: v('RelativeName'),
+    age: v('Age') || ageFrom(v('Dob')), occupation: v('Occupation'),
+    address: personalAddress(values, prefix) || v('Address'),
+  };
+}
+
+function planParty(party: DraftPlanParty, records: DraftPlanParty[]): PartyDetails {
+  const { side, values, role } = party;
+  const prefix = side === 'attorney' ? '' : side;
+  const identity = side === 'claimant' ? minorClaimantValues(values) : values;
+  const result: PartyDetails = partyIdentity(identity, prefix);
+  const entityType = { 'Bank': 'firm', 'Firm / LLP': 'firm', 'Society / Association': 'society', 'Society / Trust': 'society', 'Company': 'company', 'Others / HUF': 'others_huf' } as const;
+  if (side !== 'attorney' && isEntity(values, side)) {
+    result.partyType = entityType[role as keyof typeof entityType];
+    result.name = values[side + 'EntityName'] || result.name;
+    result.address = values[side + 'EntityAddress'] || result.address;
+  } else if (side !== 'attorney' && isMinorParty(identity, side) && (!role.startsWith('Guardian') || values.claimantWardName)) {
+    result.partyType = 'minor';
+    const guardians = (party.guardianIds || []).flatMap(id => records.filter(p => p.side === 'claimant' && p.id === id && p.role.startsWith('Guardian')))
+      .map(p => ({ ...partyIdentity(p.values, 'claimant'), capacity: p.values.claimantGuardianRelationship }));
+    if (!guardians.length && (values[prefix + 'GuardianName'] || values.claimantWardName)) {
+      guardians.push({ ...partyIdentity(values, values.claimantWardName ? prefix : prefix + 'Guardian'), capacity: values[prefix + 'GuardianRelationship'] });
+    }
+    const [first, ...additional] = guardians;
+    if (first) Object.assign(result, {
+      representativeType: first.capacity, representativeName: first.name, representativeRelation: first.relation,
+      representativeRelativeName: first.relativeName, representativeAge: first.age, representativeAddress: first.address,
+      representativeOccupation: first.occupation, additionalGuardians: additional,
+    });
+  } else if (side === 'attorney') {
+    Object.assign(result, { partyType: 'attorney', name: '', relativeName: '', representativeName: result.name,
+      representativeRelation: result.relation, representativeRelativeName: result.relativeName,
+      representativeAge: result.age, representativeAddress: result.address, representativeOccupation: result.occupation });
+    result.additionalPrincipals = (party.principalIds || []).flatMap(id => records.filter(p => p.side === 'executant' && p.id === id))
+      .map(p => partyIdentity(p.values, 'executant'));
+  } else if (party.authorityRole) result.partyType = 'principal';
+  else if (role.startsWith('Guardian')) result.partyType = 'guardian';
+  else result.partyType = ({ 'Confirming Party': 'confirming_party', 'Consenting Party': 'consenting_party', 'Legal Heir': 'legal_heir' } as const)[role as 'Confirming Party' | 'Consenting Party' | 'Legal Heir'] || 'individual';
+  result.draftRecordId = side + '|' + party.id;
+  return result;
+}
+
 
 function buildPlanSeed(state: AppState, scheduleId: string): PlanDocument {
   const base = planDocumentFromDraft(state, scheduleId);
   const schedule = scheduleRecords(state).find(record => record.id === scheduleId);
+  const deedParties = draftParties(state);
+  const values = schedule?.values || {};
   const houses = (schedule?.structureDetails?.rows || [])
     .filter(row => row.structureType || row.builtUpAreaSqFt)
     .map((row, index) => ({
       id: row.id, name: row.floorNo || `Structure ${index + 1}`, enabled: true,
       structureType: row.structureType === 'Other / Custom Structure' ? row.customStructureType || '' : row.structureType || '',
       roofType: schedule?.values.roofMaterial || '',
-      plinthAreaSqFt: Number(row.builtUpAreaSqFt) || '' as const,
+      plinthAreaSqFt: row.builtUpAreaSqFt && Number.isFinite(Number(row.builtUpAreaSqFt)) ? Number(row.builtUpAreaSqFt) : '' as const,
     }));
   return {
     ...base,
@@ -21,58 +100,15 @@ function buildPlanSeed(state: AppState, scheduleId: string): PlanDocument {
     // Stable metadata prevents a read-only parent render from becoming a new plan.
     createdAt: '', updatedAt: '',
     property: { ...base.property, propertyType: base.property.propertyType === 'Plot' ? 'Open Plot' : base.property.propertyType,
+      areaSqMtrs: values.extentSqMeters && Number.isFinite(Number(values.extentSqMeters)) ? Number(values.extentSqMeters) : base.property.areaSqMtrs,
+      locationTemplateType: values.bearingHNo && values.plotNo ? 'bearing_and_plot' : values.nearAdjacent === 'Adjacent' && values.nearHNo ? 'adjacent_hno' : base.property.locationTemplateType,
       house: houses[0], houses },
-    executant: base.executants || [base.executant], claimant: base.claimants || [base.claimant],
+    deedVariant: state.draft || state.deedType,
+    deedParties,
+    deedStructureIds: houses.map(house => house.id),
+    executant: deedParties.filter(party => party.side !== 'claimant').map(party => planParty(party, deedParties)),
+    claimant: deedParties.filter(party => party.side === 'claimant').map(party => planParty(party, deedParties)),
   };
-}
-
-export type RefreshField = { path: string[]; label: string; before: unknown; after: unknown; remove?: boolean };
-export function guidedRefreshFields(plan: PlanDocument, seed: PlanDocument): RefreshField[] {
-  const fields: RefreshField[] = [];
-  const visit = (before: any, after: any, path: string[]) => {
-    if (after && typeof after === 'object') {
-      Object.keys(after).forEach(key => visit(before?.[key], after[key], [...path, key]));
-    } else if (JSON.stringify(before) !== JSON.stringify(after)) {
-      fields.push({ path, label: path.join(' · '), before, after });
-    }
-  };
-  // Refresh deed facts, including values cleared upstream; never drawing settings.
-  for (const key of ['areaSqYards', 'areaSqMtrs', 'propertyType', 'surveyNo', 'plotNo', 'houseNo', 'nearHNo', 'locality', 'village', 'mandal', 'district', 'locationTemplateType']) {
-    visit((plan.property as any)[key], (seed.property as any)[key], ['property', key]);
-  }
-  for (const key of ['northBoundary', 'southBoundary', 'eastBoundary', 'westBoundary']) {
-    visit((plan.boundaries as any)[key], (seed.boundaries as any)[key], ['boundaries', key]);
-  }
-  for (const role of ['executant', 'claimant'] as const) {
-    for (let index = 0; index < Math.max(plan[role].length, seed[role].length); index++) {
-      const path = [role, String(index)];
-      if (!seed[role][index]) fields.push({ path, label: `${role} ${index + 1} · remove party`, before: plan[role][index], after: undefined, remove: true });
-      else if (!plan[role][index]) fields.push({ path, label: `${role} ${index + 1} · add party`, before: undefined, after: seed[role][index] });
-      else visit(plan[role][index], seed[role][index], path);
-    }
-  }
-  seed.property.houses?.forEach((house, index) => {
-    for (const key of ['structureType', 'roofType', 'plinthAreaSqFt']) {
-      visit((plan.property.houses?.[index] as any)?.[key], (house as any)[key], ['property', 'houses', String(index), key]);
-    }
-  });
-  return fields;
-}
-
-export function applyGuidedRefresh(plan: PlanDocument, fields: RefreshField[]): PlanDocument {
-  const result = structuredClone(plan);
-  const ordered = [...fields].sort((a, b) => Number(!!a.remove) - Number(!!b.remove)
-    || (a.remove && b.remove ? Number(b.path.at(-1)) - Number(a.path.at(-1)) : 0));
-  for (const { path, after, remove } of ordered) {
-    let target: any = result;
-    path.slice(0, -1).forEach((key, index) => { target = target[key] ??= /^\d+$/.test(path[index + 1]) ? [] : {}; });
-    if (remove && Array.isArray(target)) target.splice(Number(path.at(-1)), 1);
-    else if (Array.isArray(target) && Number(path.at(-1)) >= target.length) target.push(structuredClone(after));
-    else target[path[path.length - 1]] = structuredClone(after);
-  }
-  if (result.property.houses?.length) result.property.house = result.property.houses[0];
-  result.updatedAt = new Date().toISOString();
-  return result;
 }
 
 export function isGuidedPlan(value: any): value is PlanDocument {
@@ -83,7 +119,7 @@ export function isGuidedPlan(value: any): value is PlanDocument {
     && Array.isArray(value.executant) && Array.isArray(value.claimant) && !!value.witnesses;
 }
 
-export function guidedPlanFromDraft(state: AppState, scheduleId: string): PlanDocument {
+export function guidedPlanFromDraft(state: AppState, scheduleId: string, enteredDimensions?: readonly string[]): PlanDocument {
   const plan = buildPlanSeed(state, scheduleId);
   const schedule = scheduleRecords(state).find(record => record.id === scheduleId);
   if (schedule) {
@@ -92,18 +128,6 @@ export function guidedPlanFromDraft(state: AppState, scheduleId: string): PlanDo
       plan.boundaries[`${direction}Dim`] = parseDimension(schedule.values['dimension' + side] || '');
     }
   }
+  plan.deedDimensions = enteredDimensions ? [...enteredDimensions] : PROPERTY_DIRECTIONS.map(side => 'dimension' + side).filter(key => !!schedule?.values[key]);
   return plan;
-}
-
-/** Refresh only the deed-owned sides, leaving drawing settings and other plan edits intact. */
-export function syncGuidedDeedBoundaries(plan: PlanDocument, seed: PlanDocument, enteredDimensions?: readonly string[]): PlanDocument {
-  const boundaries = { ...plan.boundaries };
-  for (const side of PROPERTY_DIRECTIONS) {
-    const direction = side.toLowerCase() as Lowercase<typeof side>;
-    boundaries[`${direction}Boundary`] = seed.boundaries[`${direction}Boundary`];
-    if (!enteredDimensions || enteredDimensions.includes('dimension' + side)) {
-      boundaries[`${direction}Dim`] = seed.boundaries[`${direction}Dim`];
-    }
-  }
-  return JSON.stringify(boundaries) === JSON.stringify(plan.boundaries) ? plan : { ...plan, boundaries };
 }

@@ -259,7 +259,7 @@ describe('shared document section extraction', () => {
     expect(resolveDraft(draft).values['property|secondary|surveyNo']).toBe(survey);
   });
 
-  it('confirms Step 2 values against original pixels after the shared scan read', async () => {
+  it('reads only supporting-card fields from the scan and confirms them against original pixels', async () => {
     for (const [profile, field, value, quote] of [
       ['phase1:houseTax', 'bltNo', '0012', 'PTIN: 0012'],
       ['phase1:titleDeed', 'titleDeedNo', '0008', 'Pattadar Title Deed No. 0008'],
@@ -270,8 +270,11 @@ describe('shared document section extraction', () => {
       api.extraReads = [{ field, value, quote, role: 'link', record: 'primary', page: 1, region: 'Supporting record', historical: false, handwritten: false }];
       const result = await extractSections(scan(1), [], new AbortController().signal, () => {}, undefined, profile);
       expect(result.candidates).toEqual([expect.objectContaining({ field, value, status: 'accepted' })]);
-      expect(callsForEvidence()).toHaveLength(1);
+      expect(callsForEvidence()).toHaveLength(0);
       expect(callsForVisual()).toHaveLength(2);
+      const requested = api.calls[0].tools[0].input_schema.properties.candidates.items.properties.field.enum;
+      expect(requested).toEqual(sectionFields(profile)[0].fields);
+      expect(api.calls[1].tools[0].input_schema.properties.candidates.items.properties.field.enum).toEqual([field]);
     }
   });
 

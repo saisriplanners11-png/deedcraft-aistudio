@@ -1,56 +1,57 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { PlanDocument } from './step13-reference-plan/src/types';
-import { syncGuidedDeedBoundaries, applyGuidedRefresh, guidedRefreshFields, isGuidedPlan } from './guided-reference-integration';
+import { samePlan } from './step13-reference-plan/src/draft-sync';
+import { isGuidedPlan } from './guided-reference-integration';
 
-export function GuidedReferenceStep({ draftId, scheduleId, seed, doc, enteredDeedDimensions, selected, onChange, onUse, theme = 'light' }: {
-  draftId: string; scheduleId: string; seed: PlanDocument; doc?: PlanDocument; enteredDeedDimensions?: readonly string[]; selected: boolean;
+export function GuidedReferenceStep({ draftId, scheduleId, seed, doc, selected, onChange, onUse, theme = 'light' }: {
+  draftId: string; scheduleId: string; seed: PlanDocument; doc?: PlanDocument; selected: boolean;
   onChange: (doc: PlanDocument) => void; onUse: (svg: string) => void; theme?: 'light' | 'dark';
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [sessionId] = useState(() => crypto.randomUUID());
-  const [review, setReview] = useState(false);
-  const [checked, setChecked] = useState<string[]>([]);
   const [error, setError] = useState('');
-  const deedSides = enteredDeedDimensions && JSON.stringify([seed.boundaries, enteredDeedDimensions]);
-  const currentDoc = doc || seed;
-  const lastDeedSides = useRef<string | undefined>(undefined);
-  const latest = useRef({ seed, doc, onChange, onUse }); latest.current = { seed, doc, onChange, onUse };
-  const changes = useMemo(() => guidedRefreshFields(currentDoc, seed), [currentDoc, seed]);
-  const sendTheme = () => frame.current?.contentWindow?.postMessage({
-    type: 'deedcraft:guided-plan-theme', draftId, scheduleId, sessionId, theme,
+  const [ready, setReady] = useState(false);
+  const revision = useRef(0);
+  const lastSeed = useRef<PlanDocument | undefined>(undefined);
+  const latest = useRef({ seed, doc, theme, onChange, onUse });
+  latest.current = { seed, doc, theme, onChange, onUse };
+
+  const send = (type: string, payload: object = {}) => frame.current?.contentWindow?.postMessage({
+    type, draftId, scheduleId, sessionId, ...payload,
   }, window.location.origin);
-  useEffect(() => sendTheme(), [theme]);
-  const sendSeed = (next = latest.current.doc || latest.current.seed) => frame.current?.contentWindow?.postMessage({
-    type: 'deedcraft:guided-plan-seed', draftId, scheduleId, sessionId, doc: next,
-  }, window.location.origin);
+  const sendSeed = () => {
+    const { seed, doc } = latest.current;
+    lastSeed.current = seed;
+    send('deedcraft:guided-plan-seed', { revision: ++revision.current, seed, doc: doc || seed });
+  };
   useEffect(() => {
-    if (!deedSides || lastDeedSides.current === deedSides) return;
-    lastDeedSides.current = deedSides;
-    const current = latest.current.doc;
-    if (!current) return;
-    const next = syncGuidedDeedBoundaries(current, latest.current.seed, enteredDeedDimensions);
-    if (next !== current) {
-      latest.current = { ...latest.current, doc: next };
-      latest.current.onChange(next);
-      sendSeed(next);
-    }
-  }, [deedSides]);
+    if (lastSeed.current && !samePlan(lastSeed.current, seed)) sendSeed();
+  }, [seed]);
+  useEffect(() => send('deedcraft:guided-plan-theme', { theme }), [theme]);
+
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       const data = event.data;
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow
         || data?.draftId !== draftId || data?.scheduleId !== scheduleId || data?.sessionId !== sessionId) return;
       if (data.type === 'deedcraft:guided-plan-ready') {
-        if (!latest.current.doc) latest.current.onChange(latest.current.seed);
         sendSeed();
+        setReady(true);
+        send('deedcraft:guided-plan-theme', { theme: latest.current.theme });
+        return;
       }
+      if (data.revision !== revision.current || !samePlan(lastSeed.current, latest.current.seed)) return;
       if (data.type === 'deedcraft:guided-plan-change' && isGuidedPlan(data.doc)
-        && JSON.stringify(data.doc) !== JSON.stringify(latest.current.doc || latest.current.seed)) latest.current.onChange(data.doc);
+        && !samePlan(data.doc, latest.current.doc || latest.current.seed)) {
+        latest.current.doc = data.doc;
+        latest.current.onChange(data.doc);
+      }
       if (data.type === 'deedcraft:guided-plan-use' && typeof data.png === 'string'
         && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(data.png)
         && Number.isFinite(data.width) && Number.isFinite(data.height) && data.width > 0 && data.height > 0
-        && JSON.stringify(data.doc) === JSON.stringify(latest.current.doc || latest.current.seed)) {
-        latest.current.onUse(`<svg xmlns="http://www.w3.org/2000/svg" width="${data.width}" height="${data.height}" viewBox="0 0 ${data.width} ${data.height}"><image width="${data.width}" height="${data.height}" href="${data.png}" /></svg>`);
+        && samePlan(data.doc, latest.current.doc || latest.current.seed)) {
+        const size = 'width="' + data.width + '" height="' + data.height + '"';
+        latest.current.onUse('<svg xmlns="http://www.w3.org/2000/svg" ' + size + ' viewBox="0 0 ' + data.width + ' ' + data.height + '"><image ' + size + ' href="' + data.png + '" /></svg>');
         setError('');
       }
       if (data.type === 'deedcraft:guided-plan-error') setError(String(data.error || 'Could not prepare the plan.'));
@@ -60,25 +61,13 @@ export function GuidedReferenceStep({ draftId, scheduleId, seed, doc, enteredDee
   }, [draftId, scheduleId, sessionId]);
   return <>
     <div className="plan-workspace-actions">
-      <button aria-expanded={review} onClick={() => { setReview(!review); setChecked([]); }}>Review and refresh from deed</button>
-      <button className="primary" onClick={() => frame.current?.contentWindow?.postMessage({ type: 'deedcraft:guided-plan-request-use', draftId, scheduleId, sessionId }, window.location.origin)}>Use this plan in deed</button>
+      <button className="primary" disabled={!ready} onClick={() => send('deedcraft:guided-plan-request-use', { revision: revision.current })}>Use this plan in deed</button>
       {selected && <span role="status">This generator plan is selected for this schedule.</span>}
     </div>
     {error && <p role="alert">{error}</p>}
-    {review && <div className="plan-refresh-review">
-      <p>Select changed deed facts to copy into this plan. Drawing settings and unselected edits stay here.</p>
-      {!changes.length && <p>Plan facts match the current deed.</p>}
-      {changes.map(field => { const id = field.path.join('.'); return <label key={id} style={{ display: 'block', margin: '8px 0' }}>
-        <input type="checkbox" checked={checked.includes(id)} onChange={() => setChecked(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id])} />
-        {field.label}: {JSON.stringify(field.before) || 'blank'} → {JSON.stringify(field.after) || 'blank'}
-      </label>; })}
-      <button disabled={!checked.length} onClick={() => {
-        const next = applyGuidedRefresh(currentDoc, changes.filter(field => checked.includes(field.path.join('.'))));
-        onChange(next); sendSeed(next); setReview(false);
-      }}>Apply selected deed facts to plan</button>
-    </div>}
     <iframe className="plan-workspace-frame" ref={frame} title="Property Plan"
-      src={`/step13-reference-plan/index.html?draftId=${encodeURIComponent(draftId)}&scheduleId=${encodeURIComponent(scheduleId)}&sessionId=${sessionId}`}
-      onLoad={() => { sendSeed(); sendTheme(); }} style={{ display: 'block', width: '100%', minHeight: 900, height: 'calc(100vh - 170px)', border: 0, background: 'var(--dc-ground)' }} />
+      src={'/step13-reference-plan/index.html?' + new URLSearchParams({ draftId, scheduleId, sessionId })}
+      onLoad={() => { if (!lastSeed.current) send('deedcraft:guided-plan-handshake'); }}
+      style={{ display: 'block', width: '100%', minHeight: 900, height: 'calc(100vh - 170px)', border: 0, background: 'var(--dc-ground)' }} />
   </>;
 }

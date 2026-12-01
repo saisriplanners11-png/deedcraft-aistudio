@@ -1133,6 +1133,12 @@ export const PropertySketch: React.FC<PropertySketchProps> = ({
     const housePxH = Math.max(20, Math.round(hy2 - hy1));
     hx2 = hx1 + housePxW;
     hy2 = hy1 + housePxH;
+    const hOffsetX = (houseData.offsetX ?? (idx === 0 ? boundaries?.houseOffsetX : 0)) || 0;
+    const hOffsetY = (houseData.offsetY ?? (idx === 0 ? boundaries?.houseOffsetY : 0)) || 0;
+    hx1 += hOffsetX;
+    hx2 += hOffsetX;
+    hy1 += hOffsetY;
+    hy2 += hOffsetY;
     const hCenterX = (hx1 + hx2) / 2;
     const hCenterY = (hy1 + hy2) / 2;
 

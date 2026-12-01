@@ -1,11 +1,13 @@
+import { planDocumentInput } from '../../../plan-document-input';
 import React, { useState } from 'react';
 import { PropertyDetails, PropertyType, HouseDetails, BoundaryDimensions } from '../types';
 import { calculateSqMtrs, parseDimensionToNumber, formatDimensionDisplay } from '../utils/dimensionUtils';
-import { Calculator, Building, MapPin, Hash, Home, Ruler, Check, CheckSquare, Square, FileText, Sparkles, RefreshCw, Plus, Trash2, Layers, Upload, Loader2 } from 'lucide-react';
+import { Calculator, Building, MapPin, Hash, Home, Ruler, Check, CheckSquare, Square, FileText, Sparkles, RefreshCw, Plus, Trash2, Layers, Upload, Loader2, Move, RotateCcw, ArrowLeft, ArrowUp, ArrowDown, ArrowRight } from 'lucide-react';
 import { parseDocumentFile, hasExtractedPartyData } from '../services/sketchAiService';
-import { planDocumentInput } from '../../../plan-document-input';
+import mammoth from 'mammoth';
 
 interface PropertyDetailsFormProps {
+
   property: PropertyDetails;
   onChange: (updated: PropertyDetails) => void;
   onCalculateArea?: () => void;
@@ -86,6 +88,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
 }) => {
   const [autoAdjustFromSetbacks, setAutoAdjustFromSetbacks] = React.useState(false);
   const [isUploadingDoc, setIsUploadingDoc] = React.useState(false);
+  const [showCustomHouseDims, setShowCustomHouseDims] = React.useState<Record<number, boolean>>({});
   const [extractedInfo, setExtractedInfo] = React.useState<{
     houseNo?: string;
     plotNo?: string;
@@ -215,13 +218,133 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
   };
 
   const handlePropertyTypeChange = (newType: PropertyType) => {
-    const house = property.house || { enabled: false, widthRaw: '', lengthRaw: '', plinthAreaSqFt: '' };
-    onChange({ ...property, propertyType: newType,
-      house: { ...house, enabled: newType === 'House' },
-      locationTemplateType: newType === 'House' ? (property.plotNo ? 'bearing_and_plot' : 'bearing_only')
-        : newType === 'Part Open Place' ? 'part_open_place_hno'
-        : newType === 'Demolished House' ? 'demolished_house_hno' : property.locationTemplateType,
-    });
+    if (newType === 'House') {
+      // Initialize house configuration with user's requested model
+      const defaultHouse: HouseDetails = {
+        enabled: true,
+        widthFeet: 28,
+        lengthFeet: 41.85,
+        widthRaw: "28'-0\"",
+        lengthRaw: "41'-10\"",
+        northDimRaw: "28'-0\"",
+        southDimRaw: "28'-0\"",
+        eastDimRaw: "41'-10\"",
+        westDimRaw: "41'-10\"",
+        northDimFeet: 28,
+        southDimFeet: 28,
+        eastDimFeet: 41.85,
+        westDimFeet: 41.85,
+        structureType: 'R.C.C. Building',
+        roofType: 'R.C.C. Slab',
+        plinthPrefix: 'R.C.C.',
+        plinthAreaSqFt: 1172.00,
+        plinthAreaSqYds: 130.22,
+        showMeasurements: true,
+        showSetbacks: true,
+        setbackNorth: "12'-0\"",
+        setbackSouth: "12'-0\"",
+        setbackEast: "8'-0\"",
+        setbackWest: "8'-0\"",
+        houseAuthority: 'Municipal Council House No.',
+      };
+
+      // Model values requested by user:
+      // Area: 572.00 sq.yards (478.24 sq.meters)
+      // Bearing Municipal Council House No.6-5-48/2
+      // Plinth Area of R.C.C.:1172.00 square feets
+      // Plot No.20 and Survey No.508/B
+      // Locality: Vidyanagar/ Renukanagar
+      // Village: Sircilla, District: Rajanna Sircilla
+      const currentHNo = property.houseNo?.trim() || '';
+      const currentPNo = property.plotNo?.trim() || '20';
+      const currentSNo = property.surveyNo?.trim() || '508/B';
+      const currentLoc = property.locality?.trim() || 'Vidyanagar/ Renukanagar';
+      const currentVil = property.village?.trim() || 'Sircilla';
+      const currentMandal = property.mandal?.trim() || 'Sircilla';
+      const currentDist = property.district?.trim() || 'Rajanna Sircilla';
+      const currentAuthority = property.houseAuthority || '';
+
+      onChange({
+        ...property,
+        propertyType: newType,
+        areaSqYards: 572.00,
+        areaSqMtrs: 478.24,
+        surveyNo: currentSNo,
+        plotNo: currentPNo,
+        houseNo: currentHNo,
+        houseAuthority: currentAuthority,
+        locality: currentLoc,
+        village: currentVil,
+        mandal: currentMandal,
+        district: currentDist,
+        house: defaultHouse,
+        locationTemplateType: 'bearing_and_plot',
+        nearHNo: `bearing ${currentAuthority}${currentHNo}`,
+      });
+    } else if (newType === 'Part Open Place' || newType === 'Demolished House') {
+      const currentHNo = property.houseNo?.trim() || '';
+      const currentPNo = property.plotNo?.trim() || '20';
+      const currentSNo = property.surveyNo?.trim() || '508/B';
+      const currentLoc = property.locality?.trim() || 'Vidyanagar/ Renukanagar';
+      const currentVil = property.village?.trim() || 'Sircilla';
+      const currentMandal = property.mandal?.trim() || 'Sircilla';
+      const currentDist = property.district?.trim() || 'Rajanna Sircilla';
+      const currentAuthority = property.houseAuthority || 'Municipal Council House No.';
+      const formatted = computeBearingLocationString(newType, currentHNo, currentPNo, currentAuthority);
+
+      onChange({
+        ...property,
+        propertyType: newType,
+        surveyNo: currentSNo,
+        plotNo: currentPNo,
+        houseNo: currentHNo,
+        houseAuthority: currentAuthority,
+        locality: currentLoc,
+        village: currentVil,
+        mandal: currentMandal,
+        district: currentDist,
+        locationTemplateType: 'bearing_and_plot',
+        nearHNo: formatted,
+        house: {
+          ...(property.house || {}),
+          enabled: false,
+        },
+      });
+    } else if (
+      newType === 'Plot' ||
+      newType === 'Open Plot' ||
+      newType === 'Open Place'
+    ) {
+      let currentHNo = property.houseNo || '';
+      if (!currentHNo && property.nearHNo) {
+        const clean = property.nearHNo
+          .replace(/^(NEAR\/ADJACENT|NEAR|ADJACENT|OPP\.?|BESIDE|BEARING|H\.NO\.?|\s)+/gi, '')
+          .split(/AND\s+PLOT/i)[0]
+          .trim();
+        if (clean && clean !== '_______') {
+          currentHNo = clean;
+        }
+      }
+      const hDisplay = currentHNo.trim() ? currentHNo.trim() : '_______';
+      const templateNearHNo = `NEAR/ADJACENT H.NO.${hDisplay}`;
+
+      onChange({
+        ...property,
+        propertyType: newType,
+        locationTemplateType: 'near_adjacent_hno',
+        houseNo: currentHNo,
+        nearHNo: templateNearHNo,
+        house: {
+          ...(property.house || {}),
+          enabled: false,
+        },
+      });
+    } else {
+      onChange({
+        ...property,
+        propertyType: newType,
+      });
+    }
   };
 
   const isHouseLikeType =
@@ -1167,187 +1290,353 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                       </div>
                     </div>
 
-                    {/* Quick Click Interactive Position Picker Grid */}
-                    <div className="pt-1">
-                      <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 flex items-center justify-between">
-                        <span>Quick Position Selector (స్థానం మార్చడానికి క్లిక్ చేయండి):</span>
-                        <span className="text-rose-700 font-extrabold font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-rose-200">
-                          Current: {(house.position || (idx === 0 ? 'center' : 'attached-east')).toUpperCase()}
-                        </span>
+                    {/* Quick Position Selector (Matching screenshot exactly) */}
+                    <div className="pt-2.5 border-t border-slate-200/90 space-y-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <label className="text-xs font-bold text-slate-700 tracking-wide uppercase">
+                          QUICK POSITION SELECTOR (స్థానం మార్చడానికి క్లిక్ చేయండి):
+                        </label>
+                        <div className="border border-rose-300 bg-white px-2.5 py-0.5 rounded text-rose-600 font-bold text-[11px] font-mono tracking-wider shadow-2xs">
+                          CURRENT :&nbsp;&nbsp;{(() => {
+                            const cur = house.position || (idx === 0 ? 'center' : 'attached-east');
+                            const map: Record<string, string> = {
+                              'center': 'CENTER',
+                              'north-west': 'NW',
+                              'north': 'NORTH',
+                              'north-east': 'NE',
+                              'west': 'WEST',
+                              'east': 'EAST',
+                              'south-west': 'SW',
+                              'south': 'SOUTH',
+                              'south-east': 'SE',
+                              'custom': 'CUSTOM',
+                            };
+                            return map[cur] || cur.toUpperCase();
+                          })()}
+                        </div>
                       </div>
 
-                      {idx === 0 ? (
-                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-                          {[
-                            { id: 'north-west', label: '↖ NW (వాయువ్యం)' },
-                            { id: 'north', label: '⬆ North (ఉత్తరం)' },
-                            { id: 'north-east', label: '↗ NE (ఈశాన్యం)' },
-                            { id: 'west', label: '⬅ West (పడమర)' },
-                            { id: 'center', label: '🎯 Center (మధ్యలో)' },
-                            { id: 'east', label: '➡️ East (తూర్పు)' },
-                            { id: 'south-west', label: '↙ SW (నైరుతి)' },
-                            { id: 'south', label: '⬇ South (దక్షిణం)' },
-                            { id: 'south-east', label: '↘ SE (ఆగ్నేయం)' },
-                            { id: 'custom', label: '📐 Custom (సందులు)' },
-                          ].map((btn) => {
-                            const isCurrent = (house.position || 'center') === btn.id;
-                            return (
-                              <button
-                                key={btn.id}
-                                type="button"
-                                onClick={() => handleHouseItemUpdate(idx, { position: btn.id as any })}
-                                className={`px-2 py-1.5 text-[11px] font-semibold rounded-lg border transition-all text-center cursor-pointer ${
-                                  isCurrent
-                                    ? 'bg-slate-900 text-white border-slate-900 shadow-xs font-bold'
-                                    : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
-                                }`}
-                              >
-                                {btn.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <div className="space-y-1.5">
-                          {/* Attached to Main House quick buttons */}
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[10px] font-extrabold text-rose-800 uppercase mr-1">Main House:</span>
-                            {[
-                              { id: 'attached-center', label: '🏠 Middle' },
-                              { id: 'attached-west', label: '⬅️ Left' },
-                              { id: 'attached-east', label: '➡️ Right' },
-                              { id: 'attached-north', label: '⬆️ Rear' },
-                              { id: 'attached-south', label: '⬇️ Front' },
-                              { id: 'attached-nw-corner', label: '↖️ NW' },
-                              { id: 'attached-ne-corner', label: '↗️ NE' },
-                              { id: 'attached-sw-corner', label: '↙️ SW' },
-                              { id: 'attached-se-corner', label: '↘️ SE' },
-                            ].map((btn) => {
-                              const isCurrent = (house.position || 'attached-east') === btn.id;
-                              return (
-                                <button
-                                  key={btn.id}
-                                  type="button"
-                                  onClick={() => handleHouseItemUpdate(idx, { position: btn.id as any })}
-                                  className={`px-2 py-1 text-[10.5px] font-bold rounded border transition-all cursor-pointer ${
-                                    isCurrent
-                                      ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
-                                      : 'bg-white text-slate-700 border-slate-300 hover:bg-rose-100'
-                                  }`}
-                                >
-                                  {btn.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                          {/* Plot Boundary quick buttons */}
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[10px] font-extrabold text-slate-600 uppercase mr-1">Plot Bounds:</span>
-                            {[
-                              { id: 'north-west', label: '↖ Plot NW' },
-                              { id: 'north-east', label: '↗ Plot NE' },
-                              { id: 'south-west', label: '↙ Plot SW' },
-                              { id: 'south-east', label: '↘ Plot SE' },
-                              { id: 'center', label: '🎯 Plot Center' },
-                              { id: 'custom', label: '📐 Custom' },
-                            ].map((btn) => {
-                              const isCurrent = (house.position || 'attached-east') === btn.id;
-                              return (
-                                <button
-                                  key={btn.id}
-                                  type="button"
-                                  onClick={() => handleHouseItemUpdate(idx, { position: btn.id as any })}
-                                  className={`px-2 py-0.5 text-[10px] font-bold rounded border transition-all cursor-pointer ${
-                                    isCurrent
-                                      ? 'bg-slate-800 text-white border-slate-800 shadow-2xs'
-                                      : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
-                                  }`}
-                                >
-                                  {btn.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
+                      {/* 10 Option Buttons in 2 Rows x 5 Columns */}
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                        {[
+                          { id: 'north-west', icon: '↖', label: 'NW (వాయువ్యం)' },
+                          { id: 'north', icon: '↑', label: 'North (ఉత్తరం)' },
+                          { id: 'north-east', icon: '↗', label: 'NE (ఈశాన్యం)' },
+                          { id: 'west', icon: '←', label: 'West (పడమర)' },
+                          { id: 'center', icon: '🎯', label: 'Center (మధ్యలో)' },
+                          { id: 'east', icon: '➡️', label: 'East (తూర్పు)' },
+                          { id: 'south-west', icon: '↙', label: 'SW (నైరుతి)' },
+                          { id: 'south', icon: '↓', label: 'South (దక్షిణం)' },
+                          { id: 'south-east', icon: '↘', label: 'SE (ఆగ్నేయం)' },
+                          { id: 'custom', icon: '📐', label: 'Custom (సందులు)' },
+                        ].map((opt) => {
+                          const cur = house.position || (idx === 0 ? 'center' : 'attached-east');
+                          const isSelected = cur === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => handleHouseItemUpdate(idx, { position: opt.id as HouseDetails['position'] })}
+                              className={`py-2 px-2 rounded-lg border text-xs font-semibold text-center flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'bg-[#0B132B] text-white border-[#0B132B] shadow-sm font-bold'
+                                  : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200 hover:border-slate-300 shadow-2xs'
+                              }`}
+                            >
+                              <span className="text-sm leading-none shrink-0">{opt.icon}</span>
+                              <span className="truncate">{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
+
+                    {/* Move House Position (Only shown when Custom / సందులు is selected) */}
+                    {(house.position === 'custom') && (
+                    <div className="bg-white p-2.5 rounded-lg border border-slate-200/90 flex flex-col gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                          <Move className="w-3.5 h-3.5 text-slate-700" />
+                          Move House Position:
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10.5px] font-bold text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
+                            X: {house.offsetX || 0}, Y: {house.offsetY || 0}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleHouseItemUpdate(idx, { offsetX: 0, offsetY: 0 })}
+                            className="text-[10px] text-slate-600 hover:text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 cursor-pointer flex items-center gap-1 shadow-2xs hover:bg-slate-50 transition-colors"
+                            title="Center House Position"
+                          >
+                            <RotateCcw className="w-2.5 h-2.5" />
+                            Center
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleHouseItemUpdate(idx, {
+                              offsetX: Math.max(-250, (house.offsetX || 0) - 10),
+                            })
+                          }
+                          className="px-2 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                        >
+                          <ArrowLeft className="w-3 h-3" />
+                          Left
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleHouseItemUpdate(idx, {
+                              offsetY: Math.max(-250, (house.offsetY || 0) - 10),
+                            })
+                          }
+                          className="px-2 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                        >
+                          <ArrowUp className="w-3 h-3" />
+                          Top
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleHouseItemUpdate(idx, {
+                              offsetY: Math.min(250, (house.offsetY || 0) + 10),
+                            })
+                          }
+                          className="px-2 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                        >
+                          <ArrowDown className="w-3 h-3" />
+                          Bottom
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleHouseItemUpdate(idx, {
+                              offsetX: Math.min(250, (house.offsetX || 0) + 10),
+                            })
+                          }
+                          className="px-2 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                        >
+                          Right
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10.5px] font-semibold text-slate-600 whitespace-nowrap">L ↔ R:</span>
+                          <input
+                            type="range"
+                            min="-250"
+                            max="250"
+                            step="5"
+                            value={house.offsetX || 0}
+                            onChange={(e) =>
+                              handleHouseItemUpdate(idx, {
+                                offsetX: parseInt(e.target.value, 10),
+                              })
+                            }
+                            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
+                          />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10.5px] font-semibold text-slate-600 whitespace-nowrap">T ↕ B:</span>
+                          <input
+                            type="range"
+                            min="-250"
+                            max="250"
+                            step="5"
+                            value={house.offsetY || 0}
+                            onChange={(e) =>
+                              handleHouseItemUpdate(idx, {
+                                offsetY: parseInt(e.target.value, 10),
+                              })
+                            }
+                            className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    )}
                   </div>
 
-                  {/* North, South, East & West Structure Dimensions Grid */}
+                  {/* House Dimensions: Width & Length (when North==South and East==West) vs 4-Side N/S/E/W (when different) */}
                   <div className="space-y-3">
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      {/* North */}
-                      <div className="space-y-1">
-                        <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wide">
-                          North (ఉత్తరం) <span className="text-rose-600">*</span>
-                        </label>
-                        <input
-                          id={`input-house-north-${idx}`}
-                          type="text"
-                          placeholder={isMeters ? 'e.g. 7.32' : 'e.g. 24\'-0"'}
-                          value={house.northDimRaw ?? house.widthRaw ?? (isMeters ? '7.32' : '24\'-0"')}
-                          onChange={(e) => handleHouseItemUpdate(idx, { northDimRaw: e.target.value })}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-rose-500 text-slate-900"
-                        />
-                        <span className="text-[10px] text-slate-500 block">
-                          North: {house.northDimFeet ?? house.widthFeet ?? (isMeters ? 7.32 : 24)} {isMeters ? 'm' : 'ft'}
-                        </span>
-                      </div>
+                    {(() => {
+                      const nRaw = (house.northDimRaw ?? house.widthRaw ?? '').trim();
+                      const sRaw = (house.southDimRaw ?? house.widthRaw ?? '').trim();
+                      const eRaw = (house.eastDimRaw ?? house.lengthRaw ?? '').trim();
+                      const wRaw = (house.westDimRaw ?? house.lengthRaw ?? '').trim();
+                      const areSidesSame = (nRaw === sRaw) && (eRaw === wRaw);
+                      const isCustom = showCustomHouseDims[idx] ?? !areSidesSame;
 
-                      {/* South */}
-                      <div className="space-y-1">
-                        <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wide">
-                          South (దక్షిణం) <span className="text-rose-600">*</span>
-                        </label>
-                        <input
-                          id={`input-house-south-${idx}`}
-                          type="text"
-                          placeholder={isMeters ? 'e.g. 7.32' : 'e.g. 24\'-0"'}
-                          value={house.southDimRaw ?? house.widthRaw ?? (isMeters ? '7.32' : '24\'-0"')}
-                          onChange={(e) => handleHouseItemUpdate(idx, { southDimRaw: e.target.value })}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-rose-500 text-slate-900"
-                        />
-                        <span className="text-[10px] text-slate-500 block">
-                          South: {house.southDimFeet ?? house.widthFeet ?? (isMeters ? 7.32 : 24)} {isMeters ? 'm' : 'ft'}
-                        </span>
-                      </div>
+                      if (!isCustom) {
+                        return (
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              {/* Width */}
+                              <div className="space-y-1">
+                                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+                                  Width / వెడల్పు (ఉత్తరం & దక్షిణం) <span className="text-rose-600">*</span>
+                                </label>
+                                <input
+                                  type="text"
+                                  placeholder={isMeters ? 'e.g. 7.32' : 'e.g. 28\'-0"'}
+                                  value={house.widthRaw ?? house.northDimRaw ?? (isMeters ? '7.32' : '28\'-0"')}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    const num = parseDimensionValue(val, isMeters, 28);
+                                    handleHouseItemUpdate(idx, {
+                                      widthRaw: val,
+                                      widthFeet: num,
+                                      northDimRaw: val,
+                                      southDimRaw: val,
+                                      northDimFeet: num,
+                                      southDimFeet: num,
+                                    });
+                                  }}
+                                  className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-rose-500 text-slate-900"
+                                />
+                                <span className="text-[10px] text-slate-500 block">
+                                  Width: {house.widthFeet ?? 28} {isMeters ? 'm' : 'ft'}
+                                </span>
+                              </div>
 
-                      {/* East */}
-                      <div className="space-y-1">
-                        <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wide">
-                          East (తూర్పు) <span className="text-rose-600">*</span>
-                        </label>
-                        <input
-                          id={`input-house-east-${idx}`}
-                          type="text"
-                          placeholder={isMeters ? 'e.g. 10.97' : 'e.g. 36\'-0"'}
-                          value={house.eastDimRaw ?? house.lengthRaw ?? (isMeters ? '10.97' : '36\'-0"')}
-                          onChange={(e) => handleHouseItemUpdate(idx, { eastDimRaw: e.target.value })}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-rose-500 text-slate-900"
-                        />
-                        <span className="text-[10px] text-slate-500 block">
-                          East: {house.eastDimFeet ?? house.lengthFeet ?? (isMeters ? 10.97 : 36)} {isMeters ? 'm' : 'ft'}
-                        </span>
-                      </div>
+                              {/* Length */}
+                              <div className="space-y-1">
+                                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+                                  Length / పొడవు (తూర్పు & పడమర) <span className="text-rose-600">*</span>
+                                </label>
+                                <input
+                                  type="text"
+                                  placeholder={isMeters ? 'e.g. 12.76' : 'e.g. 41\'-10"'}
+                                  value={house.lengthRaw ?? house.eastDimRaw ?? (isMeters ? '12.76' : '41\'-10"')}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    const num = parseDimensionValue(val, isMeters, 41.85);
+                                    handleHouseItemUpdate(idx, {
+                                      lengthRaw: val,
+                                      lengthFeet: num,
+                                      eastDimRaw: val,
+                                      westDimRaw: val,
+                                      eastDimFeet: num,
+                                      westDimFeet: num,
+                                    });
+                                  }}
+                                  className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-rose-500 text-slate-900"
+                                />
+                                <span className="text-[10px] text-slate-500 block">
+                                  Length: {house.lengthFeet ?? 41.85} {isMeters ? 'm' : 'ft'}
+                                </span>
+                              </div>
+                            </div>
 
-                      {/* West */}
-                      <div className="space-y-1">
-                        <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wide">
-                          West (పడమర) <span className="text-rose-600">*</span>
-                        </label>
-                        <input
-                          id={`input-house-west-${idx}`}
-                          type="text"
-                          placeholder={isMeters ? 'e.g. 10.97' : 'e.g. 36\'-0"'}
-                          value={house.westDimRaw ?? house.lengthRaw ?? (isMeters ? '10.97' : '36\'-0"')}
-                          onChange={(e) => handleHouseItemUpdate(idx, { westDimRaw: e.target.value })}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-rose-500 text-slate-900"
-                        />
-                        <span className="text-[10px] text-slate-500 block">
-                          West: {house.westDimFeet ?? house.lengthFeet ?? (isMeters ? 10.97 : 36)} {isMeters ? 'm' : 'ft'}
-                        </span>
-                      </div>
-                    </div>
+                            <div className="flex justify-end pt-1">
+                              <button
+                                type="button"
+                                onClick={() => setShowCustomHouseDims((prev) => ({ ...prev, [idx]: true }))}
+                                className="text-[10.5px] font-semibold text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded border border-rose-200 cursor-pointer flex items-center gap-1"
+                              >
+                                <span>+ Custom 4-Side Dims (North/South/East/West)</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            {/* North */}
+                            <div className="space-y-1">
+                              <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+                                North (ఉత్తరం) <span className="text-rose-600">*</span>
+                              </label>
+                              <input
+                                id={`input-house-north-${idx}`}
+                                type="text"
+                                placeholder={isMeters ? 'e.g. 7.32' : 'e.g. 24\'-0"'}
+                                value={house.northDimRaw ?? house.widthRaw ?? (isMeters ? '7.32' : '24\'-0"')}
+                                onChange={(e) => handleHouseItemUpdate(idx, { northDimRaw: e.target.value })}
+                                className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-rose-500 text-slate-900"
+                              />
+                              <span className="text-[10px] text-slate-500 block">
+                                North: {house.northDimFeet ?? house.widthFeet ?? (isMeters ? 7.32 : 24)} {isMeters ? 'm' : 'ft'}
+                              </span>
+                            </div>
+
+                            {/* South */}
+                            <div className="space-y-1">
+                              <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+                                South (దక్షిణం) <span className="text-rose-600">*</span>
+                              </label>
+                              <input
+                                id={`input-house-south-${idx}`}
+                                type="text"
+                                placeholder={isMeters ? 'e.g. 7.32' : 'e.g. 24\'-0"'}
+                                value={house.southDimRaw ?? house.widthRaw ?? (isMeters ? '7.32' : '24\'-0"')}
+                                onChange={(e) => handleHouseItemUpdate(idx, { southDimRaw: e.target.value })}
+                                className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-rose-500 text-slate-900"
+                              />
+                              <span className="text-[10px] text-slate-500 block">
+                                South: {house.southDimFeet ?? house.widthFeet ?? (isMeters ? 7.32 : 24)} {isMeters ? 'm' : 'ft'}
+                              </span>
+                            </div>
+
+                            {/* East */}
+                            <div className="space-y-1">
+                              <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+                                East (తూర్పు) <span className="text-rose-600">*</span>
+                              </label>
+                              <input
+                                id={`input-house-east-${idx}`}
+                                type="text"
+                                placeholder={isMeters ? 'e.g. 10.97' : 'e.g. 36\'-0"'}
+                                value={house.eastDimRaw ?? house.lengthRaw ?? (isMeters ? '10.97' : '36\'-0"')}
+                                onChange={(e) => handleHouseItemUpdate(idx, { eastDimRaw: e.target.value })}
+                                className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-rose-500 text-slate-900"
+                              />
+                              <span className="text-[10px] text-slate-500 block">
+                                East: {house.eastDimFeet ?? house.lengthFeet ?? (isMeters ? 10.97 : 36)} {isMeters ? 'm' : 'ft'}
+                              </span>
+                            </div>
+
+                            {/* West */}
+                            <div className="space-y-1">
+                              <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+                                West (పడమర) <span className="text-rose-600">*</span>
+                              </label>
+                              <input
+                                id={`input-house-west-${idx}`}
+                                type="text"
+                                placeholder={isMeters ? 'e.g. 10.97' : 'e.g. 36\'-0"'}
+                                value={house.westDimRaw ?? house.lengthRaw ?? (isMeters ? '10.97' : '36\'-0"')}
+                                onChange={(e) => handleHouseItemUpdate(idx, { westDimRaw: e.target.value })}
+                                className="w-full px-2.5 py-1.5 text-xs font-mono font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-rose-500 text-slate-900"
+                              />
+                              <span className="text-[10px] text-slate-500 block">
+                                West: {house.westDimFeet ?? house.lengthFeet ?? (isMeters ? 10.97 : 36)} {isMeters ? 'm' : 'ft'}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex justify-end pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setShowCustomHouseDims((prev) => ({ ...prev, [idx]: false }))}
+                              className="text-[10.5px] font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded border border-slate-200 cursor-pointer flex items-center gap-1"
+                            >
+                              <span>← Switch to Simple Width & Length</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       {/* Structure / Roof Type */}
@@ -1466,12 +1755,12 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                         <div className="relative">
                           <input
                             type="text"
-                            value={house.plinthAreaSqFt !== undefined ? String(house.plinthAreaSqFt) : '1172.00'}
+                            value={house.plinthAreaSqFt !== undefined ? String(house.plinthAreaSqFt) : ''}
                             onChange={(e) => {
                               const val = e.target.value;
                               const num = parseFloat(val);
                               handleHouseItemUpdate(idx, {
-                                plinthAreaSqFt: isNaN(num) ? '' : num,
+                                plinthAreaSqFt: Number.isFinite(num) ? num : '',
                                 plinthAreaSqYds: !isNaN(num) ? Math.round((num / 9) * 100) / 100 : '',
                               });
                             }}
@@ -1487,7 +1776,6 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                         </span>
                       </div>
                     </div>
-                  </div>
 
                   {/* Setbacks for this structure */}
                   <div className="pt-2.5 border-t border-slate-100 space-y-2">

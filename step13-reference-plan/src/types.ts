@@ -132,6 +132,8 @@ export interface HouseDetails {
   setbackEast?: string;
   setbackWest?: string;
   houseAuthority?: string; // e.g. 'Municipal Council House No.', 'Gram Panchayat House No.'
+  offsetX?: number; // House horizontal offset in SVG units (-250 to 250, default 0)
+  offsetY?: number; // House vertical offset in SVG units (-250 to 250, default 0)
   position?:
     | 'center'
     | 'north'
@@ -196,6 +198,7 @@ export interface GpaPersonDetails {
 }
 
 export interface PartyDetails {
+  draftRecordId?: string;
   name: string;
   relation: string; // S/o, W/o, D/o, C/o, Rep. by
   relativeName: string;
@@ -281,6 +284,8 @@ export interface BoundaryDimensions {
   mapRotation?: number; // 0-359 degrees for entire map / sketch rotation
   mapOffsetX?: number; // Horizontal offset/pan in SVG units (-250 to 250, default 0)
   mapOffsetY?: number; // Vertical offset/pan in SVG units (-250 to 250, default 0)
+  houseOffsetX?: number; // House horizontal offset in SVG units (-250 to 250, default 0)
+  houseOffsetY?: number; // House vertical offset in SVG units (-250 to 250, default 0)
   boxShapeMode?: 'auto' | 'straight' | 'cross'; // Adjust plot box: 'auto' (exact dims), 'straight' (90° rectangle), 'cross' (slanted/skewed)
   boxAlignH?: 'center' | 'west-straight' | 'east-straight'; // Legacy horizontal edge alignment when North != South
   boxAlignV?: 'center' | 'north-straight' | 'south-straight'; // Legacy vertical edge alignment when East != West
@@ -363,6 +368,23 @@ export interface PlanDocument {
   claimant: PartyDetails[];
   boundaries: BoundaryDimensions;
   witnesses: Witnesses;
+  sketchImage?: string;
+  deedVariant?: string;
+  deedBaseline?: Omit<PlanDocument, 'deedBaseline'>;
+  deedParties?: DraftPlanParty[];
+  deedDimensions?: string[];
+  deedStructureIds?: string[];
+}
+
+export interface DraftPlanParty {
+  id: string;
+  side: 'executant' | 'claimant' | 'attorney';
+  role: string;
+  authorityRole?: string;
+  values: Record<string, string>;
+  guardianIds?: string[];
+  principalIds?: string[];
+  people?: { id: string; values: Record<string, string> }[];
 }
 
 export interface ValidationIssue {

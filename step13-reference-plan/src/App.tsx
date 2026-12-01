@@ -6,7 +6,7 @@ import { capturePlan } from './utils/capturePlan';
  */
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { PlanDocument, ValidationIssue } from './types';
+import { PlanDocument, ValidationIssue, HouseDetails } from './types';
 import { calculateSqMtrs, validatePlanDocument, generateLegalDescription, rotateBoundariesByQuarterTurns } from './utils/dimensionUtils';
 import { PropertyDetailsForm } from './components/PropertyDetailsForm';
 import { PartiesForm, PARTY_TYPE_OPTIONS } from './components/PartiesForm';
@@ -120,11 +120,13 @@ const workingPlan = accountStore<PlanDocument>('guided-work');
 
 export default function App() {
   const [workspaceTheme, setWorkspaceTheme] = useState<'light' | 'dark'>('light');
+
   // App Mode: 'deed-plan' for Deed Document Preparation
   const [appMode, setAppMode] = useState<'sketch-digitizer' | 'deed-plan'>('deed-plan');
 
   // Start with standard template loaded so user sees functional sketch immediately
   const [doc, setDoc] = useState<PlanDocument>(INITIAL_BLANK_PLAN);
+  const bridgeRevision = useRef(0);
   const [viewMode, setViewMode] = useState<'editor' | 'preview'>('editor');
   const [bridgeContext] = useState(() => {
     const query = new URLSearchParams(window.location.search);
@@ -162,17 +164,21 @@ export default function App() {
   }, [doc, workspaceLoaded]);
   const [bridgeSeeded, setBridgeSeeded] = useState(!bridgeContext.sessionId);
   const [pendingUse, setPendingUse] = useState(false);
-  const bridgePost = (type: string, payload: object = {}) => window.parent.postMessage({ type, ...bridgeContext, ...payload }, window.location.origin);
+  const bridgePost = (type: string, payload: object = {}) => window.parent.postMessage({ type, ...bridgeContext, revision: bridgeRevision.current, ...payload }, window.location.origin);
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       const data = event.data;
       if (event.origin !== window.location.origin || event.source !== window.parent
         || data?.draftId !== bridgeContext.draftId || data?.scheduleId !== bridgeContext.scheduleId || data?.sessionId !== bridgeContext.sessionId) return;
+      if (data.type === 'deedcraft:guided-plan-handshake') bridgePost('deedcraft:guided-plan-ready');
       if (data.type === 'deedcraft:guided-plan-theme' && (data.theme === 'light' || data.theme === 'dark')) setWorkspaceTheme(data.theme);
       if (data.type === 'deedcraft:guided-plan-seed' && data.doc?.property && data.doc?.boundaries && Array.isArray(data.doc.executant) && Array.isArray(data.doc.claimant)) {
+        if (!data.seed || data.revision <= bridgeRevision.current) return;
+        bridgeRevision.current = data.revision;
+        setPendingUse(false);
         setDoc(data.doc); setBridgeSeeded(true);
       }
-      if (data.type === 'deedcraft:guided-plan-request-use') { setViewMode('preview'); setPendingUse(true); }
+      if (data.type === 'deedcraft:guided-plan-request-use' && data.revision === bridgeRevision.current) { setAppMode('deed-plan'); setViewMode('preview'); setPendingUse(true); }
     };
     window.addEventListener('message', receive);
     bridgePost('deedcraft:guided-plan-ready');
@@ -208,7 +214,8 @@ export default function App() {
 
   // Manual Hand-Drawn Sketch Upload & Tracing State
   const [isManualUploadOpen, setIsManualUploadOpen] = useState(false);
-  const [manualSketchImage, setManualSketchImage] = useState<string | null>(null);
+  const manualSketchImage = doc.sketchImage || null;
+  const setManualSketchImage = (image: string) => setDoc(current => ({ ...current, sketchImage: image }));
   const [manualSketchMeta, setManualSketchMeta] = useState<ExtractedSketchData | null>(null);
   const [sketchViewMode, setSketchViewMode] = useState<'cad' | 'overlay' | 'side-by-side'>('cad');
   const [overlayOpacity, setOverlayOpacity] = useState<number>(0.45);
@@ -510,6 +517,8 @@ export default function App() {
     }
   };
 
+  if (!bridgeSeeded) return <p role="status">Loading the schedule from your deed draft…</p>;
+
   return (
     <div data-theme={workspaceTheme} className="guided-plan-workspace min-h-screen bg-[#F4F5F7] text-slate-900 flex flex-col font-sans">
       {workspaceSaveStatus && <p role="status">{workspaceSaveStatus}</p>}
@@ -616,6 +625,7 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className={`flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 print:p-0 print:m-0 print:max-w-none print:w-full ${viewMode === 'preview' ? 'max-w-[1440px]' : 'max-w-7xl'}`}>
+
         {appMode === 'sketch-digitizer' ? (
           /* ================= SKETCH DIGITIZER & ACCURATE RECONSTRUCTION WORKSPACE ================= */
           <SketchVerificationWorkspace
@@ -630,10 +640,6 @@ export default function App() {
             onEdit={() => setViewMode('editor')}
             onSave={handleSavePlan}
             onNewPlan={handleNewPlan}
-            onLoadPlan={(loadedPlan) => {
-              setDoc(loadedPlan);
-              showToast('✅ ఎడిటబుల్ ప్లాన్ విజయవంతంగా లోడ్ చేయబడింది! (Plan Loaded Successfully)');
-            }}
             onUpdateBoundaries={(newBoundaries) => setDoc({ ...doc, boundaries: newBoundaries })}
             onUpdateProperty={(newProperty) => setDoc({ ...doc, property: newProperty })}
           />
@@ -810,6 +816,7 @@ export default function App() {
                   <>
                     {activeTab === 'property' && (
                       <PropertyDetailsForm
+
                         property={doc.property}
                         boundaries={doc.boundaries}
                         onChange={(updated) => setDoc({ ...doc, property: updated })}
@@ -937,6 +944,7 @@ export default function App() {
                         </button>
                       </div>
                       <PropertyDetailsForm
+
                         property={doc.property}
                         boundaries={doc.boundaries}
                         onChange={(updated) => setDoc({ ...doc, property: updated })}
@@ -1183,7 +1191,7 @@ export default function App() {
                           { id: 'sync-style', label: 'Sync & Style', badge: (doc.boundaries.boundaryFontWeight || 'normal') === 'bold' ? 'Bold' : 'Normal' },
                           { id: 'map-rotation', label: 'Map Rotation', badge: `${doc.boundaries.mapRotation || 0}°` },
                           { id: 'north-symbol', label: 'North Symbol', badge: `${doc.boundaries.northRotation || 0}°` },
-                          { id: 'move-map', label: 'Move Map', badge: `${doc.boundaries.mapOffsetX || 0},${doc.boundaries.mapOffsetY || 0}` },
+                          { id: 'move-map', label: 'Move Plot Map', badge: `${doc.boundaries.mapOffsetX || 0},${doc.boundaries.mapOffsetY || 0}` },
                           { id: 'box-shape', label: 'Box Shape', badge: (doc.boundaries.boxShapeMode || 'auto').toUpperCase() },
                           { id: 'map-scale', label: 'Map Scale', badge: `${doc.boundaries.sketchScale ?? 100}%` },
                           { id: 'house-scale', label: 'House Map Scale', badge: `${doc.boundaries.houseMapScale ?? doc.boundaries.houseScale ?? 100}%` },
@@ -1430,13 +1438,13 @@ export default function App() {
                         </div>
                       )}
 
-                      {/* Move Map Position (Left / Right / Top / Bottom) */}
+                      {/* Move Plot Map Position (Left / Right / Top / Bottom) */}
                       {(activeEditorSketchTab === 'move-map' || activeEditorSketchTab === 'all') && (
                         <div className="bg-white p-2.5 rounded-lg border border-slate-200/90 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-2">
                             <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
                               <Move className="w-3.5 h-3.5 text-slate-700" />
-                              Move Map (మ్యాప్ మూవ్):
+                              Move Plot Map (ప్లాట్ మ్యాప్ మూవ్):
                             </label>
                             <span className="text-[10.5px] font-bold text-slate-800 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
                               X: {doc.boundaries.mapOffsetX || 0}, Y: {doc.boundaries.mapOffsetY || 0}
@@ -1455,7 +1463,7 @@ export default function App() {
                                   },
                                 })
                               }
-                              title="Move Map Left (ఎడమవైపుకు జరపండి)"
+                              title="Move Plot Map Left (ఎడమవైపుకు జరపండి)"
                               className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                             >
                               <ArrowLeft className="w-3 h-3" />
@@ -1472,7 +1480,7 @@ export default function App() {
                                   },
                                 })
                               }
-                              title="Move Map Top / Up (పైకి జరపండి)"
+                              title="Move Plot Map Top / Up (పైకి జరపండి)"
                               className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                             >
                               <ArrowUp className="w-3 h-3" />
@@ -1489,7 +1497,7 @@ export default function App() {
                                   },
                                 })
                               }
-                              title="Move Map Bottom / Down (కిందికి జరపండి)"
+                              title="Move Plot Map Bottom / Down (కిందికి జరపండి)"
                               className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                             >
                               <ArrowDown className="w-3 h-3" />
@@ -1506,7 +1514,7 @@ export default function App() {
                                   },
                                 })
                               }
-                              title="Move Map Right (కుడివైపుకు జరపండి)"
+                              title="Move Plot Map Right (కుడివైపుకు జరపండి)"
                               className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                             >
                               Right
@@ -1671,6 +1679,219 @@ export default function App() {
                             >
                               Reset (100%)
                             </button>
+                          </div>
+
+                          {/* Quick Position Selector (Matching reference image exactly) */}
+                          <div className="pt-2 mt-1 border-t border-slate-200/90 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="text-[10.5px] font-bold text-slate-700 tracking-wide uppercase">
+                                QUICK POSITION SELECTOR (స్థానం మార్చడానికి క్లిక్ చేయండి):
+                              </span>
+                              <div className="border border-rose-300 bg-white px-2 py-0.5 rounded text-rose-600 font-bold text-[10px] font-mono tracking-wider shadow-2xs">
+                                CURRENT :&nbsp;&nbsp;{(() => {
+                                  const cur = doc.property.houses?.[0]?.position || doc.property.house?.position || 'center';
+                                  const map: Record<string, string> = {
+                                    'center': 'CENTER',
+                                    'north-west': 'NW',
+                                    'north': 'NORTH',
+                                    'north-east': 'NE',
+                                    'west': 'WEST',
+                                    'east': 'EAST',
+                                    'south-west': 'SW',
+                                    'south': 'SOUTH',
+                                    'south-east': 'SE',
+                                    'custom': 'CUSTOM',
+                                  };
+                                  return map[cur] || cur.toUpperCase();
+                                })()}
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                              {[
+                                { id: 'north-west', icon: '↖', label: 'NW (వాయువ్యం)' },
+                                { id: 'north', icon: '↑', label: 'North (ఉత్తరం)' },
+                                { id: 'north-east', icon: '↗', label: 'NE (ఈశాన్యం)' },
+                                { id: 'west', icon: '←', label: 'West (పడమర)' },
+                                { id: 'center', icon: '🎯', label: 'Center (మధ్యలో)' },
+                                { id: 'east', icon: '➡️', label: 'East (తూర్పు)' },
+                                { id: 'south-west', icon: '↙', label: 'SW (నైరుతి)' },
+                                { id: 'south', icon: '↓', label: 'South (దక్షిణం)' },
+                                { id: 'south-east', icon: '↘', label: 'SE (ఆగ్నేయం)' },
+                                { id: 'custom', icon: '📐', label: 'Custom (సందులు)' },
+                              ].map((opt) => {
+                                const cur = doc.property.houses?.[0]?.position || doc.property.house?.position || 'center';
+                                const isSelected = cur === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => {
+                                      const currentHouses = doc.property.houses && doc.property.houses.length > 0
+                                        ? [...doc.property.houses]
+                                        : [doc.property.house || { widthFeet: 24, lengthFeet: 36, position: 'center' }];
+                                      const updatedPrimary = {
+                                        ...currentHouses[0],
+                                        position: opt.id as HouseDetails['position'],
+                                      };
+                                      currentHouses[0] = updatedPrimary;
+                                      setDoc({
+                                        ...doc,
+                                        property: {
+                                          ...doc.property,
+                                          house: updatedPrimary,
+                                          houses: currentHouses,
+                                        },
+                                      });
+                                    }}
+                                    className={`py-1.5 px-1.5 rounded-lg border text-[10.5px] font-semibold text-center flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                                      isSelected
+                                        ? 'bg-[#0B132B] text-white border-[#0B132B] shadow-sm font-bold'
+                                        : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200 hover:border-slate-300 shadow-2xs'
+                                    }`}
+                                  >
+                                    <span className="text-xs leading-none shrink-0">{opt.icon}</span>
+                                    <span className="truncate">{opt.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            {/* Move House Position (Only shown when Custom / సందులు is selected) */}
+                            {(() => {
+                              const primaryHouse = doc.property.houses?.[0] || doc.property.house;
+                              if ((primaryHouse?.position || 'center') !== 'custom') return null;
+                              const updateOffset = (patch: { offsetX?: number; offsetY?: number }) => {
+                                const currentHouses = doc.property.houses && doc.property.houses.length > 0
+                                  ? [...doc.property.houses]
+                                  : [doc.property.house || { widthFeet: 24, lengthFeet: 36, position: 'center' }];
+                                const updatedPrimary = {
+                                  ...currentHouses[0],
+                                  ...(patch.offsetX !== undefined ? { offsetX: patch.offsetX } : {}),
+                                  ...(patch.offsetY !== undefined ? { offsetY: patch.offsetY } : {}),
+                                };
+                                currentHouses[0] = updatedPrimary;
+                                setDoc({
+                                  ...doc,
+                                  property: {
+                                    ...doc.property,
+                                    house: updatedPrimary,
+                                    houses: currentHouses,
+                                  },
+                                });
+                              };
+
+                              return (
+                                <div className="bg-slate-50 p-2 rounded-lg border border-slate-200 flex flex-col gap-2 mt-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <label className="text-[10.5px] font-bold text-slate-700 flex items-center gap-1.5">
+                                      <Move className="w-3 h-3 text-slate-700" />
+                                      Move House Position:
+                                    </label>
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="text-[10px] font-bold text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
+                                        X: {primaryHouse?.offsetX || 0}, Y: {primaryHouse?.offsetY || 0}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => updateOffset({ offsetX: 0, offsetY: 0 })}
+                                        className="text-[9.5px] text-slate-600 hover:text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 cursor-pointer flex items-center gap-1 shadow-2xs hover:bg-slate-50 transition-colors"
+                                        title="Center House Position"
+                                      >
+                                        <RotateCcw className="w-2.5 h-2.5" />
+                                        Center
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  <div className="grid grid-cols-4 gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateOffset({
+                                          offsetX: Math.max(-250, (primaryHouse?.offsetX || 0) - 10),
+                                        })
+                                      }
+                                      className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[10.5px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                                    >
+                                      <ArrowLeft className="w-3 h-3" />
+                                      Left
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateOffset({
+                                          offsetY: Math.max(-250, (primaryHouse?.offsetY || 0) - 10),
+                                        })
+                                      }
+                                      className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[10.5px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                                    >
+                                      <ArrowUp className="w-3 h-3" />
+                                      Top
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateOffset({
+                                          offsetY: Math.min(250, (primaryHouse?.offsetY || 0) + 10),
+                                        })
+                                      }
+                                      className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[10.5px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                                    >
+                                      <ArrowDown className="w-3 h-3" />
+                                      Bottom
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateOffset({
+                                          offsetX: Math.min(250, (primaryHouse?.offsetX || 0) + 10),
+                                        })
+                                      }
+                                      className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[10.5px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                                    >
+                                      Right
+                                      <ArrowRight className="w-3 h-3" />
+                                    </button>
+                                  </div>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="text-[10px] font-semibold text-slate-600 whitespace-nowrap">L ↔ R:</span>
+                                      <input
+                                        type="range"
+                                        min="-250"
+                                        max="250"
+                                        step="5"
+                                        value={primaryHouse?.offsetX || 0}
+                                        onChange={(e) =>
+                                          updateOffset({
+                                            offsetX: parseInt(e.target.value, 10),
+                                          })
+                                        }
+                                        className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
+                                      />
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="text-[10px] font-semibold text-slate-600 whitespace-nowrap">T ↕ B:</span>
+                                      <input
+                                        type="range"
+                                        min="-250"
+                                        max="250"
+                                        step="5"
+                                        value={primaryHouse?.offsetY || 0}
+                                        onChange={(e) =>
+                                          updateOffset({
+                                            offsetY: parseInt(e.target.value, 10),
+                                          })
+                                        }
+                                        className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
                       )}

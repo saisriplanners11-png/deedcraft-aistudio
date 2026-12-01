@@ -1,11 +1,9 @@
-import jsPDF from 'jspdf';
-import { capturePlan } from '../utils/capturePlan';
 import React, { useRef, useState } from 'react';
-import { PlanDocument, ValidationIssue, BoundaryDimensions, PropertyDetails } from '../types';
+import { PlanDocument, ValidationIssue, BoundaryDimensions, PropertyDetails, HouseDetails } from '../types';
 import { PropertySketch } from './PropertySketch';
 import { BoxShapeControls } from './BoxShapeControls';
 import { generateLegalDescription, rotateBoundariesByQuarterTurns, parseDimension } from '../utils/dimensionUtils';
-import { Printer, Edit3, AlertTriangle, FileCheck, RefreshCw, RotateCw, RotateCcw, Compass, Split, Sparkles, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Move, Home } from 'lucide-react';
+import { Printer, Edit3, AlertTriangle, FileCheck, RefreshCw, RotateCw, RotateCcw, Compass, Split, Sparkles, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Move, Home, Eye } from 'lucide-react';
 import { toTeluguText } from '../utils/teluguTranslation';
 
 interface PlanPreviewProps {
@@ -14,7 +12,6 @@ interface PlanPreviewProps {
   onEdit: () => void;
   onSave: () => void;
   onNewPlan: () => void;
-  onLoadPlan?: (plan: PlanDocument) => void;
   onUpdateBoundaries?: (boundaries: BoundaryDimensions) => void;
   onUpdateProperty?: (property: PropertyDetails) => void;
 }
@@ -28,7 +25,6 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
   onUpdateBoundaries,
   onUpdateProperty,
 }) => {
-  const [isExportingPdf, setIsExportingPdf] = useState(false);
   const printContainerRef = useRef<HTMLDivElement>(null);
   const [showWarningModal, setShowWarningModal] = useState(false);
   const [syncNorthWithMap, setSyncNorthWithMap] = useState(true);
@@ -115,6 +111,45 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
     });
   };
 
+  const handleQuickHousePosition = (newPos: HouseDetails['position']) => {
+    if (!onUpdateProperty) return;
+    const currentHouses = doc.property.houses && doc.property.houses.length > 0
+      ? [...doc.property.houses]
+      : [doc.property.house || { widthFeet: 24, lengthFeet: 36, position: 'center' }];
+
+    const updatedPrimary: HouseDetails = {
+      ...currentHouses[0],
+      position: newPos,
+    };
+    currentHouses[0] = updatedPrimary;
+
+    onUpdateProperty({
+      ...doc.property,
+      house: updatedPrimary,
+      houses: currentHouses,
+    });
+  };
+
+  const handleHouseOffset = (patch: { offsetX?: number; offsetY?: number }) => {
+    if (!onUpdateProperty) return;
+    const currentHouses = doc.property.houses && doc.property.houses.length > 0
+      ? [...doc.property.houses]
+      : [doc.property.house || { widthFeet: 24, lengthFeet: 36, position: 'center' }];
+
+    const updatedPrimary: HouseDetails = {
+      ...currentHouses[0],
+      ...(patch.offsetX !== undefined ? { offsetX: patch.offsetX } : {}),
+      ...(patch.offsetY !== undefined ? { offsetY: patch.offsetY } : {}),
+    };
+    currentHouses[0] = updatedPrimary;
+
+    onUpdateProperty({
+      ...doc.property,
+      house: updatedPrimary,
+      houses: currentHouses,
+    });
+  };
+
   const { executantText, claimantText, details } = generateLegalDescription(doc);
 
   const errors = validationIssues.filter((i) => i.severity === 'error');
@@ -127,62 +162,6 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
       return;
     }
     window.print();
-  };
-
-  const handleExportPdf = async () => {
-    if (hasErrors) {
-      setShowWarningModal(true);
-      return;
-    }
-
-    if (!printContainerRef.current) return;
-
-    try {
-      setIsExportingPdf(true);
-      const targetElement = printContainerRef.current;
-
-      const canvas = await capturePlan(targetElement);
-
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4',
-      });
-
-      const pageWidth = pdf.internal.pageSize.getWidth(); // 210mm
-      const pageHeight = pdf.internal.pageSize.getHeight(); // 297mm
-
-      // Balanced margins for official legal deed printing (5mm)
-      const margin = 5;
-      const printableWidth = pageWidth - (margin * 2);
-      const printableHeight = pageHeight - (margin * 2);
-
-      const imgRatio = canvas.width / canvas.height;
-      let renderWidth = printableWidth;
-      let renderHeight = printableWidth / imgRatio;
-
-      if (renderHeight > printableHeight) {
-        renderHeight = printableHeight;
-        renderWidth = printableHeight * imgRatio;
-      }
-
-      const xOffset = margin + (printableWidth - renderWidth) / 2;
-      const yOffset = margin + (printableHeight - renderHeight) / 2;
-
-      pdf.addImage(imgData, 'PNG', xOffset, yOffset, renderWidth, renderHeight);
-
-      const fileName = `Plan_SyNo_${doc.property.surveyNo || 'Doc'}_${doc.property.village || 'Registration'}.pdf`
-        .replace(/[^a-zA-Z0-9._-]/g, '_');
-
-      pdf.save(fileName);
-    } catch (err) {
-      console.error('PDF export error:', err);
-      // Fallback to browser print
-      window.print();
-    } finally {
-      setIsExportingPdf(false);
-    }
   };
 
   return (
@@ -250,7 +229,7 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
               { id: 'plot-options', label: 'Plot Options', badge: doc.boundaries.dualPlot?.enabled ? 'Dual' : doc.boundaries.highlightBoundaryRed ? 'Red' : 'Std' },
               { id: 'map-rotation', label: 'Map Rotation', badge: `${doc.boundaries.mapRotation || 0}°` },
               { id: 'north-symbol', label: 'North Symbol', badge: `${doc.boundaries.northRotation || 0}°` },
-              { id: 'move-map', label: 'Move Map', badge: `${doc.boundaries.mapOffsetX || 0},${doc.boundaries.mapOffsetY || 0}` },
+              { id: 'move-map', label: 'Move Plot Map', badge: `${doc.boundaries.mapOffsetX || 0},${doc.boundaries.mapOffsetY || 0}` },
               { id: 'box-shape', label: 'Box Shape', badge: (doc.boundaries.boxShapeMode || 'auto').toUpperCase() },
               { id: 'map-scale', label: 'Map Scale', badge: `${doc.boundaries.sketchScale ?? 100}%` },
               { id: 'house-scale', label: 'House Map Scale', badge: `${doc.boundaries.houseMapScale ?? doc.boundaries.houseScale ?? 100}%` },
@@ -631,7 +610,7 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
                   <Move className="w-3.5 h-3.5 text-slate-700" />
-                  Move Map Position:
+                  Move Plot Map Position:
                 </label>
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10.5px] font-bold text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
@@ -838,6 +817,182 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
               <p className="text-[10px] text-slate-500 pt-0.5">
                 ప్లాట్ లోపల ఇల్లు / భవనము యొక్క మ్యాప్ మరియు కొలతల సైజును (40% నుండి 220% వరకు) సులభంగా సర్దుబాటు చేయవచ్చు.
               </p>
+
+              {/* Quick Position Selector (Matching reference image exactly) */}
+              <div className="pt-2.5 mt-1 border-t border-slate-200/90 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-bold text-slate-700 tracking-wide uppercase">
+                    QUICK POSITION SELECTOR (స్థానం మార్చడానికి క్లిక్ చేయండి):
+                  </span>
+                  <div className="border border-rose-300 bg-white px-2.5 py-0.5 rounded text-rose-600 font-bold text-[10.5px] font-mono tracking-wider shadow-2xs">
+                    CURRENT :&nbsp;&nbsp;{(() => {
+                      const cur = doc.property.houses?.[0]?.position || doc.property.house?.position || 'center';
+                      const map: Record<string, string> = {
+                        'center': 'CENTER',
+                        'north-west': 'NW',
+                        'north': 'NORTH',
+                        'north-east': 'NE',
+                        'west': 'WEST',
+                        'east': 'EAST',
+                        'south-west': 'SW',
+                        'south': 'SOUTH',
+                        'south-east': 'SE',
+                        'custom': 'CUSTOM',
+                      };
+                      return map[cur] || cur.toUpperCase();
+                    })()}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                  {[
+                    { id: 'north-west', icon: '↖', label: 'NW (వాయువ్యం)' },
+                    { id: 'north', icon: '↑', label: 'North (ఉత్తరం)' },
+                    { id: 'north-east', icon: '↗', label: 'NE (ఈశాన్యం)' },
+                    { id: 'west', icon: '←', label: 'West (పడమర)' },
+                    { id: 'center', icon: '🎯', label: 'Center (మధ్యలో)' },
+                    { id: 'east', icon: '➡️', label: 'East (తూర్పు)' },
+                    { id: 'south-west', icon: '↙', label: 'SW (నైరుతి)' },
+                    { id: 'south', icon: '↓', label: 'South (దక్షిణం)' },
+                    { id: 'south-east', icon: '↘', label: 'SE (ఆగ్నేయం)' },
+                    { id: 'custom', icon: '📐', label: 'Custom (సందులు)' },
+                  ].map((opt) => {
+                    const cur = doc.property.houses?.[0]?.position || doc.property.house?.position || 'center';
+                    const isSelected = cur === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleQuickHousePosition(opt.id as HouseDetails['position'])}
+                        className={`py-1.5 px-1.5 rounded-lg border text-[11px] font-semibold text-center flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#0B132B] text-white border-[#0B132B] shadow-sm font-bold'
+                            : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200 hover:border-slate-300 shadow-2xs'
+                        }`}
+                      >
+                        <span className="text-xs leading-none shrink-0">{opt.icon}</span>
+                        <span className="truncate">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Move House Position (Only shown when Custom / సందులు is selected) */}
+              {(() => {
+                const primaryHouse = doc.property.houses?.[0] || doc.property.house;
+                if ((primaryHouse?.position || 'center') !== 'custom') return null;
+                return (
+                  <div className="bg-white p-2.5 rounded-lg border border-slate-200/90 flex flex-col gap-2.5 mt-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                        <Move className="w-3.5 h-3.5 text-slate-700" />
+                        Move House Position:
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10.5px] font-bold text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono tabular-nums">
+                          X: {primaryHouse?.offsetX || 0}, Y: {primaryHouse?.offsetY || 0}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleHouseOffset({ offsetX: 0, offsetY: 0 })}
+                          className="text-[10px] text-slate-600 hover:text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 cursor-pointer flex items-center gap-1 shadow-2xs hover:bg-slate-50 transition-colors"
+                          title="Center House Position"
+                        >
+                          <RotateCcw className="w-2.5 h-2.5" />
+                          Center
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleHouseOffset({
+                            offsetX: Math.max(-250, (primaryHouse?.offsetX || 0) - 10),
+                          })
+                        }
+                        className="px-2 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                      >
+                        <ArrowLeft className="w-3 h-3" />
+                        Left
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleHouseOffset({
+                            offsetY: Math.max(-250, (primaryHouse?.offsetY || 0) - 10),
+                          })
+                        }
+                        className="px-2 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                      >
+                        <ArrowUp className="w-3 h-3" />
+                        Top
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleHouseOffset({
+                            offsetY: Math.min(250, (primaryHouse?.offsetY || 0) + 10),
+                          })
+                        }
+                        className="px-2 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                      >
+                        <ArrowDown className="w-3 h-3" />
+                        Bottom
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleHouseOffset({
+                            offsetX: Math.min(250, (primaryHouse?.offsetX || 0) + 10),
+                          })
+                        }
+                        className="px-2 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                      >
+                        Right
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10.5px] font-semibold text-slate-600 whitespace-nowrap">L ↔ R:</span>
+                        <input
+                          type="range"
+                          min="-250"
+                          max="250"
+                          step="5"
+                          value={primaryHouse?.offsetX || 0}
+                          onChange={(e) =>
+                            handleHouseOffset({
+                              offsetX: parseInt(e.target.value, 10),
+                            })
+                          }
+                          className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10.5px] font-semibold text-slate-600 whitespace-nowrap">T ↕ B:</span>
+                        <input
+                          type="range"
+                          min="-250"
+                          max="250"
+                          step="5"
+                          value={primaryHouse?.offsetY || 0}
+                          onChange={(e) =>
+                            handleHouseOffset({
+                              offsetY: parseInt(e.target.value, 10),
+                            })
+                          }
+                          className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-900"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
 
@@ -1120,6 +1275,21 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
 
             <button
               type="button"
+              id="btn-preview-view-only"
+              onClick={() => {
+                const previewEl = document.getElementById('printable-plan-document');
+                if (previewEl) {
+                  previewEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+              }}
+              className="col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-[11px] font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer shadow-2xs"
+            >
+              <Eye className="w-3.5 h-3.5 text-rose-700" />
+              Plan Preview
+            </button>
+
+            <button
+              type="button"
               id="btn-preview-print"
               onClick={handlePrint}
               className="col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold uppercase tracking-wider rounded-lg shadow-xs transition-all cursor-pointer"
@@ -1127,7 +1297,6 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
               <Printer className="w-3.5 h-3.5 text-rose-400" />
               Print Plan
             </button>
-            <button type="button" disabled={isExportingPdf} onClick={handleExportPdf} className="px-4 py-2 bg-slate-900 text-white rounded-lg disabled:opacity-50">{isExportingPdf ? 'Preparing PDF…' : 'Download Plan PDF'}</button>
 
             <button
               type="button"
@@ -1179,12 +1348,12 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
 
       {/* ================= RIGHT SIDE: PLAN PREVIEW ONLY ================= */}
       {/* Container calibrated to standard A4 sheet proportion with Official Double-Line Border */}
-      <div className="print-canvas-wrapper flex-1 min-w-0 w-full flex flex-col items-start lg:items-center overflow-x-auto bg-slate-200/55 rounded-2xl p-4 sm:p-6 border border-slate-300/60 shadow-inner print:bg-transparent print:p-0 print:border-0 print:rounded-none print:shadow-none print:block print:w-full print:max-w-none print:m-0 print:overflow-visible">
+      <div className="print-canvas-wrapper flex-1 min-w-0 w-full flex flex-col items-center overflow-x-auto bg-slate-200/55 rounded-2xl p-4 sm:p-6 border border-slate-300/60 shadow-inner print:bg-transparent print:p-0 print:border-0 print:rounded-none print:shadow-none print:block print:w-full print:max-w-none print:m-0 print:overflow-visible">
         <div
           ref={printContainerRef}
           id="printable-plan-document"
           className="w-full max-w-[800px] bg-white text-black p-[3.5px] border-[3.5px] border-black shadow-[0_12px_32px_rgba(15,23,42,0.12)] print:shadow-none print:w-full print:max-w-none box-border relative mx-auto print:h-[calc(297mm-0.65in)] print:min-h-[calc(297mm-0.65in)] print:max-h-[calc(297mm-0.65in)]"
-          style={{ fontFamily: '"Times New Roman", Times, serif', width: 800, minWidth: 800 }}
+          style={{ fontFamily: '"Times New Roman", Times, serif' }}
         >
           {/* Inner Line of Legal Double Border Frame */}
           <div className="plan-double-border-inner border border-black p-4 sm:p-5 print:p-2.5 flex flex-col justify-between h-full min-h-[1050px] print:min-h-full print:h-full box-border">
@@ -1204,7 +1373,7 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                   id="doc-property-description"
                   className="text-justify text-black font-normal tracking-normal uppercase transition-all duration-150"
                   style={{
-                    fontSize: `calc(13.5px * ${(doc.boundaries.deedMatterScale ?? doc.boundaries.textScale ?? 100) / 100})`,
+                    fontSize: `calc(13.5px * ${(doc.boundaries.textScale ?? 100) / 100})`,
                     lineHeight: Math.max(1.25, 1.45 * ((doc.boundaries.textScale ?? 100) / 100))
                   }}
                 >
@@ -1300,7 +1469,7 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                   id="doc-executant-details"
                   className="whitespace-pre-wrap text-justify text-black font-normal uppercase tracking-normal transition-all duration-150"
                   style={{
-                    fontSize: `calc(13.5px * ${(doc.boundaries.partiesScale ?? doc.boundaries.deedMatterScale ?? doc.boundaries.textScale ?? 100) / 100})`,
+                    fontSize: `calc(13.5px * ${(doc.boundaries.textScale ?? 100) / 100})`,
                     lineHeight: Math.max(1.25, 1.45 * ((doc.boundaries.textScale ?? 100) / 100))
                   }}
                 >
@@ -1315,7 +1484,7 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
                   id="doc-claimant-details"
                   className="whitespace-pre-wrap text-justify text-black font-normal uppercase tracking-normal transition-all duration-150"
                   style={{
-                    fontSize: `calc(13.5px * ${(doc.boundaries.partiesScale ?? doc.boundaries.deedMatterScale ?? doc.boundaries.textScale ?? 100) / 100})`,
+                    fontSize: `calc(13.5px * ${(doc.boundaries.textScale ?? 100) / 100})`,
                     lineHeight: Math.max(1.25, 1.45 * ((doc.boundaries.textScale ?? 100) / 100))
                   }}
                 >

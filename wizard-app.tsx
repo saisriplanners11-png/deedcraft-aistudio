@@ -66,6 +66,7 @@ import { maskDeedAadhaar } from './deed-aadhaar-export';
 import { PaymentCard, AddPayment } from './paymentui';
 import { GuidedReferenceStep } from './guided-reference-step';
 import { guidedPlanFromDraft } from './guided-reference-integration';
+import { samePlan, syncPlanWithDeed } from './step13-reference-plan/src/draft-sync';
 import type { PlanDocument as GuidedPlanDocument } from './step13-reference-plan/src/types';
 import type { PlanDocument } from './plan-sketch-types';
 import type { PlanDocument as ReferencePlanDocument } from './reference-plan/src/types';
@@ -1276,15 +1277,53 @@ export default function WizardApp() {
   const propertyIds = [...new Set(['primary', ...draft.propertyIds, ...Object.keys(resolved.values).filter(k => k.startsWith('property|') && !k.startsWith('property|transaction|')).map(k => k.split('|')[1])])];
   const activePropertyId = propertyIds.includes(draft.activePropertyId) ? draft.activePropertyId : 'primary';
   const activePropertyIndex = propertyIds.indexOf(activePropertyId);
-  const activePlanDraft = step13PlanDrafts[activePropertyId];
+
+  const guidedSeeds = useMemo(() => Object.fromEntries(scheduleRecords(state).map(({ id }) => [
+    id, guidedPlanFromDraft(state, id, PROPERTY_DIMENSIONS.fields
+      .filter(field => Object.hasOwn(resolved.values, fieldKey('property', id, field.id))).map(field => field.id)),
+  ])), [state, resolved.values]);
+  const previousGuidedSeeds = useRef<{ draftId: string; seeds: typeof guidedSeeds } | undefined>(undefined);
+  const activePlanSeed = guidedSeeds[activePropertyId] || guidedSeeds.primary;
+  const savedPlan = step13PlanDrafts[activePropertyId];
+  const activePlanDraft = syncPlanWithDeed(savedPlan || activePlanSeed, activePlanSeed);
   const activePlanSelection = step13PlanSelectedSvgs[activePropertyId];
   const isActivePlanSelected = !!activePlanSelection && activePlanSelection === selectedPlanSvgs[activePropertyId];
-  const omitActivePlanSelection = (old: Record<string, string>) => {
-    if (!(activePropertyId in old)) return old;
-    const next = { ...old };
-    delete next[activePropertyId];
-    return next;
+  const invalidateGuidedAttachments = (ids: string[]) => {
+    const without = (old: Record<string, string>, matches: (id: string) => boolean) => {
+      if (!ids.some(id => id in old && matches(id))) return old;
+      const next = { ...old };
+      for (const id of ids) if (matches(id)) delete next[id];
+      return next;
+    };
+    setSelectedPlanSvgs(old => without(old, id => old[id] === step13PlanSelectedSvgs[id]));
+    setStep13PlanSelectedSvgs(old => without(old, () => true));
   };
+  useEffect(() => {
+    const previous = previousGuidedSeeds.current;
+    previousGuidedSeeds.current = { draftId: draft.id, seeds: guidedSeeds };
+    const stale = Object.keys(step13PlanSelectedSvgs).filter(id => {
+      const seed = guidedSeeds[id];
+      const oldSeed = previous?.draftId === draft.id ? previous.seeds[id] : undefined;
+      return oldSeed ? !samePlan(oldSeed, seed) : !seed;
+    });
+    if (stale.length) {
+      invalidateGuidedAttachments(stale);
+      setDownload(null);
+    }
+    setStep13PlanDrafts(old => {
+      let next = old;
+      for (const [id, plan] of Object.entries(old)) {
+        if (!guidedSeeds[id]) continue;
+        const synced = syncPlanWithDeed(plan, guidedSeeds[id]);
+        if (synced !== plan) {
+          if (next === old) next = { ...old };
+          next[id] = synced;
+        }
+      }
+      return next;
+    });
+  }, [draft.id, guidedSeeds]);
+
   const propertyRecords = scheduleRecords(state);
   const combinedMarketStatus: LinkStageStatus = (() => {
     const states = propertyRecords.map(record => linkStageStatus('step5', record.id));
@@ -2089,14 +2128,11 @@ export default function WizardApp() {
           </div>
           <div className="plan-schedule-tabs">{propertyIds.map((id, index) => <button key={id} className={id === activePropertyId ? 'primary' : ''} onClick={() => dispatch({ type: 'active-property', id })}>Schedule {index + 1}</button>)}</div>
           <GuidedReferenceStep key={`${step}:${draft.id}:${activePropertyId}`} draftId={draft.id} scheduleId={activePropertyId} theme={theme}
-            seed={guidedPlanFromDraft(state, activePropertyId)} doc={activePlanDraft}
-            enteredDeedDimensions={PROPERTY_DIMENSIONS.fields
-              .filter(field => Object.hasOwn(resolved.values, fieldKey('property', activePropertyId, field.id))).map(field => field.id)}
+            seed={activePlanSeed} doc={activePlanDraft}
             selected={isActivePlanSelected}
             onChange={doc => {
               setStep13PlanDrafts(old => ({ ...old, [activePropertyId]: doc }));
-              if (isActivePlanSelected) setSelectedPlanSvgs(omitActivePlanSelection);
-              setStep13PlanSelectedSvgs(omitActivePlanSelection);
+              invalidateGuidedAttachments([activePropertyId]);
               setDownload(null);
             }}
             onUse={svg => {
