@@ -51,9 +51,13 @@ export function syncPlanWithDeed(plan: PlanDocument, seed: PlanDocument): PlanDo
     const boundary = (side + 'Boundary') as 'northBoundary' | 'southBoundary' | 'eastBoundary' | 'westBoundary';
     const field = 'dimension' + side[0].toUpperCase() + side.slice(1);
     if (!previous || previous.boundaries[boundary] !== seed.boundaries[boundary]) boundaries[boundary] = seed.boundaries[boundary];
-    if ((dimensions.has(field) || previousDimensions.has(field))
-      && (!previous || !samePlan(previous.boundaries[dim], seed.boundaries[dim]) || dimensions.has(field) !== previousDimensions.has(field))) {
-      boundaries[dim] = seed.boundaries[dim];
+    const deedDimension = seed.boundaries[dim];
+    const wasLinked = previousDimensions.has(field);
+    const isLinked = dimensions.has(field);
+    const wasCleared = wasLinked && !deedDimension.raw.trim();
+    if ((isLinked || wasCleared)
+      && (!previous || !samePlan(previous.boundaries[dim], deedDimension) || isLinked !== wasLinked)) {
+      boundaries[dim] = deedDimension;
     }
   }
   const property = previous ? changedFields(plan.property,
