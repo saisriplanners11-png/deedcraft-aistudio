@@ -281,6 +281,7 @@ export async function translateDeedToTelugu(
     '\\bIndian Stamp Act\\s*,?\\s*\\d{4}\\b',
     '⟦/?[FSV]\\d+⟧',
     '_+',
+    '\\bxxxx xxxx \\d{4}\\b',
     '\\p{N}{5} \\p{N}{5}(?!\\p{N})',
     '[A-Z]*\\p{N}+[A-Z]*(?:(?:[.,:%+–-][A-Z]*\\p{N}+[A-Z]*|/[A-Z0-9]+))*%?'].join('|'), 'giu');
   const entries = await readZip(new Uint8Array(await english.arrayBuffer()));

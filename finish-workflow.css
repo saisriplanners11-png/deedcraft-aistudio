@@ -45,10 +45,17 @@
 .wizard-app .payment-audit{border-radius:9px}
 .wizard-app .workflow-step-5 .payment-fields{padding:2px 18px 20px!important;gap:16px!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
 .wizard-app .payment-fields .payment-field>span:last-child{font-size:11px!important}
-.wizard-app .payment-party-field{grid-column:span 2;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.wizard-app .payment-party-field{grid-column:span 1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .wizard-app .payment-party-options{min-width:0;margin:0;padding:0;border:0}
-.wizard-app .payment-party-options legend{padding:0;margin-bottom:6px;font-size:12px;font-weight:600}
-.wizard-app .payment-party-options .payment-option{overflow-wrap:anywhere}
+.wizard-app .payment-party-options legend{padding:0;margin-bottom:6px;min-height:18px;font:700 11px/1.5 'IBM Plex Sans',sans-serif;letter-spacing:.025em;text-transform:uppercase;color:var(--dc-muted)}
+.wizard-app .payment-record:has(.payment-party-menu){overflow:visible}
+.wizard-app .payment-party-dropdown{position:relative}
+.wizard-app .payment-party-menu{position:absolute;z-index:5;inset-inline:0;top:100%;max-height:220px;overflow:auto;background:var(--dc-paper);border:1px solid var(--dc-control-border);border-radius:8px;box-shadow:var(--dc-shadow)}
+.wizard-app .payment-party-menu button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;text-align:start;border:0;background:var(--dc-paper);color:var(--dc-body);overflow-wrap:anywhere}
+.wizard-app .payment-party-menu button:hover,.wizard-app .payment-party-menu button:focus-visible{background:var(--dc-accent-soft)}
+.wizard-app .payment-party-menu button span{flex:0 0 1em}
+.wizard-app .payment-party-menu button[aria-pressed="true"]{font-weight:700}
+.wizard-app .payment-party-menu small{display:block;padding:11px 12px}
 @media(max-width:620px){.wizard-app .payment-party-field{grid-column:1/-1}}
 .wizard-app .payment-field-error{color:var(--dc-danger);font-size:12px!important;font-weight:500}
 .wizard-app .payment-field input[aria-invalid=true]{border-color:var(--dc-danger)!important;background:var(--dc-danger-bg)!important}

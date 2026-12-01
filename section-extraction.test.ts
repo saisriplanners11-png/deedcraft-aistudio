@@ -565,3 +565,16 @@ it('accepts the labelled cells in the three Step 2 tax layouts', () => {
   expect(read('localAuthorityType', 'GHMC', 'Core Urban Region Economy (CURE) Property Tax Receipt Details')).toMatchObject({ role: 'property', value: 'GHMC' });
   expect(read('localAuthorityType', 'Example Board', 'ULB: Example Board')).toMatchObject({ role: 'property', value: 'Example Board' });
 });
+
+it('fills regional-language evidence in English and preserves printed property identifiers', () => {
+  const read = (field: string, value: string, quote: string, role = 'property') => cleanCandidate({
+    field, value, quote, role, record: 'primary', region: 'Evidence', historical: false, handwritten: false,
+  }, 1, 0);
+  expect(read('village', 'Sircilla', 'గ్రామం సిరిసిల్ల')).toMatchObject({ value: 'Sircilla', quote: 'గ్రామం సిరిసిల్ల' });
+  expect(read('village', 'सिरसिल्ला', 'गांव सिरसिल्ला')).toBeNull();
+  expect(read('boundaryNorth', 'Road', 'வடக்கு: சாலை')).toMatchObject({ value: 'Road' });
+  expect(read('surveyNo', '౦౩ / ౧-అ', 'సర్వే సంఖ్య: ౦౩ / ౧-అ')?.value).toBe('౦౩ / ౧-అ');
+  expect(read('plotNo', '०७  /  अ', 'प्लॉट संख्या: ०७  /  अ')?.value).toBe('०७  /  अ');
+  expect(read('plotNo', '07 / A', 'प्लॉट संख्या: ०७  /  अ')).toBeNull();
+  expect(read('executantHNo', '௧௨-அ', 'வீட்டு எண்: ௧௨-அ', 'executant')?.value).toBe('௧௨-அ');
+});

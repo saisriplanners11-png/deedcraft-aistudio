@@ -515,9 +515,10 @@ describe('evidence validation', () => {
     expect(cleanCandidate(candidate('executantAge','37',{ historical:true }),1,0)).toBeNull();
     expect(cleanCandidate(candidate('amount','400',{ role:'payment', historical:true }),1,0)).toBeNull();
   });
-  it('preserves punctuation and zeroes, Telugu names and relation selections', () => {
+  it('preserves identifiers, English-transliterated names with Telugu evidence, and relation selections', () => {
     expect(cleanCandidate(candidate('surveyNo','001/2-A',{ role:'property' }),1,0)?.value).toBe('001/2-A');
-    expect(cleanCandidate(candidate('executantRelativeName','లక్ష్మణ్'),1,0)?.value).toBe('లక్ష్మణ్');
+    expect(cleanCandidate(candidate('executantRelativeName', 'Lakshman', { quote: 'లక్ష్మణ్' }), 1, 0)).toMatchObject({ value: 'Lakshman', quote: 'లక్ష్మణ్' });
+    expect(cleanCandidate(candidate('executantRelativeName', 'లక్ష్మణ్'), 1, 0)).toBeNull();
     expect(cleanCandidate(candidate('executantRelation','W/o'),1,0)?.value).toBe('W/O');
   });
   it('rejects invalid dates and dangerous or invalid drawing coordinates', () => {

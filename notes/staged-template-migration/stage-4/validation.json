@@ -1,7 +1,7 @@
 {
   "candidateVersion": "gift-structured-pilot-1",
   "sourceHash": "2a7ac546ac6d1259230f287d9ee873f7e694d1467174e5af0d623c472d665cd8",
-  "outputDirectory": "tmp/gift-template-pilot/run-1795910534507",
+  "outputDirectory": "tmp/gift-template-pilot/run-1796131353626",
   "defaultsActivated": false,
   "sourceAudit": {
     "sourceHash": "2a7ac546ac6d1259230f287d9ee873f7e694d1467174e5af0d623c472d665cd8",
@@ -381,7 +381,7 @@
     {
       "id": "entity",
       "passed": true,
-      "sha256": "07f96118faf652f7ecb37d55d199924d8e2bb4ba32d05b24bb6d5e5167fd557f"
+      "sha256": "4df832382759ef9adb4916a756105218dd2b2ce516515c02d8726c53f5bb63fa"
     },
     {
       "id": "guardian",

@@ -1,3 +1,4 @@
+import { isEnglishUploadValue } from './upload-language';
 import { isoDate } from './deed-format';
 import { PARTY_CAPACITY_OPTIONS } from './fields';
 import { appStateFor, resolveDraft, type Draft } from './source-draft';
@@ -29,12 +30,12 @@ export function cleanAuthorityRead(raw: any, sourceName: string, page: number): 
     if (key === 'adjustedAmount') { value = value.replace(/^(?:Rs\.?|₹)\s*/i, '').replace(/,/g, ''); if (!/^\d+(?:\.\d{1,2})?$/.test(value)) value = ''; }
     if (key === 'Age' && !/^(?:[1-9]\d?|1[01]\d|12[0-5])$/.test(value)) value = '';
     if (key === 'Relation') { value = value.toUpperCase(); if (!['S/O', 'W/O', 'D/O', 'C/O', 'REP. BY'].includes(value)) value = ''; }
-    return value ? [[key, value]] : [];
+    return value && (key === 'HNo' || isEnglishUploadValue(value)) ? [[key, value]] : [];
   }));
   const people: AuthorityPerson[] = (Array.isArray(raw?.people) ? raw.people : []).flatMap((person: any, index: number) => {
     const fields = values(person?.values, AUTHORITY_PERSON_FIELDS);
     if (!fields.Name || typeof person.quote !== 'string' || !person.quote.trim()) return [];
-    return [{ id: `${page}-${index}`, role: raw?.kind === 'authority' && ['principal', 'attorney'].includes(person.role) ? person.role : 'unknown', values: fields, principalNames: Array.isArray(person.principalNames) ? person.principalNames.filter((name: unknown) => typeof name === 'string' && name.trim()) : [], quote: person.quote.trim(), page, sourceName }];
+    return [{ id: `${page}-${index}`, role: raw?.kind === 'authority' && ['principal', 'attorney'].includes(person.role) ? person.role : 'unknown', values: fields, principalNames: Array.isArray(person.principalNames) ? person.principalNames.filter((name: unknown) => typeof name === 'string' && name.trim() && isEnglishUploadValue(name)) : [], quote: person.quote.trim(), page, sourceName }];
   });
   if (!people.length) notes.push(`${sourceName}, page ${page}: no clearly evidenced individual identities found.`);
   return { people, details: raw?.kind === 'authority' ? values(raw?.details, AUTHORITY_DETAIL_FIELDS) : {}, notes: [...notes, ...(Array.isArray(raw?.notes) ? raw.notes.filter((note: unknown) => typeof note === 'string') : [])] };

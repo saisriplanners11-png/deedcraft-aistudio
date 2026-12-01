@@ -1,3 +1,4 @@
+import { isEnglishUploadValue, UPLOAD_LANGUAGE_INSTRUCTION } from './upload-language';
 import { extractUpload, prepare } from './upload-extraction';
 import { getClient, VISION_MODEL, VERIFY_MODEL, readableError } from './claude';
 import { originalPageParts, pageText, quoteOccurs, visuallyRead } from './document-pages';
@@ -54,7 +55,7 @@ function authorityDetailSupported(key: string, value: string, quote: string): bo
     return /adjust|credited|set[ -]?off|సర్దుబాటు/iu.test(quote)
       && (quote.match(/\d[\d,]*(?:\.\d{1,2})?/g) ?? []).some(amount => moneyPaise(amount.replace(/,/g, '')) === moneyPaise(value));
   }
-  return key === 'sro' && /[\u0C00-\u0C7F]/u.test(quote) || quoteOccurs(quote.replace(/\s*\/\s*/g, '/'), value);
+  return key === 'sro' && !isEnglishUploadValue(quote) || quoteOccurs(quote.replace(/\s*\/\s*/g, '/'), value);
 }
 
 export async function extractAuthorityDocuments(files: File[], documentIds: string[], signal: AbortSignal, progress: (message: string) => void): Promise<AuthorityExtraction> {
@@ -72,7 +73,7 @@ export async function extractAuthorityDocuments(files: File[], documentIds: stri
       async function read(model: string, verifying = false) {
         progress((verifying ? 'Verifying ' : 'Reading ') + page.region + '…');
         const response = await readWithRetry(visual && verifying ? 'visual' : 'authority', signal, options => getClient().messages.create({
-          model, max_tokens: 8000, system: instruction,
+          model, max_tokens: 8000, system: instruction + '\n' + UPLOAD_LANGUAGE_INSTRUCTION,
           tools: [{ name: 'record_authority', description: 'Evidence-backed principal, attorney and authority particulars', input_schema: schema }],
           tool_choice: { type: 'tool', name: 'record_authority' },
           messages: [{ role: 'user', content: [...parts, { type: 'text', text: verifying
@@ -89,7 +90,7 @@ export async function extractAuthorityDocuments(files: File[], documentIds: stri
           const rawPerson = Array.isArray(raw.people) ? raw.people.find(other => other?.quote?.trim() === person.quote) : undefined;
           const representation = rawPerson?.representationQuote;
           const names = person.role === 'attorney' && supportsQuote(representation)
-            ? person.principalNames.filter(name => /[\u0C00-\u0C7F]/u.test(representation) || quoteOccurs(representation, name)) : [];
+            ? person.principalNames.filter(name => !isEnglishUploadValue(representation) || quoteOccurs(representation, name)) : [];
           return [{ ...person, principalNames: names }];
         });
         const details = Object.fromEntries(Object.entries(cleaned.details).filter(([key, value]) => {
@@ -112,7 +113,7 @@ export async function extractAuthorityDocuments(files: File[], documentIds: stri
           return [];
         }
         const other = matches[0];
-        const values = Object.fromEntries(Object.entries(person.values).filter(([key, value]) => other.values[key] && normalized(other.values[key]) === normalized(value)));
+        const values = Object.fromEntries(Object.entries(person.values).filter(([key, value]) => other.values[key] && (key === 'HNo' ? other.values[key] === value : normalized(other.values[key]) === normalized(value))));
         const disputed = Object.keys(person.values).filter(key => !values[key]);
         if (disputed.length) notes.push('Review the disputed ' + disputed.join(', ') + ' on page ' + page.number + '.');
         const role = person.role === other.role ? person.role : 'unknown';

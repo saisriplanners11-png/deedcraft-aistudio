@@ -1,7 +1,7 @@
 {
   "candidateVersion": "release-structured-pilot-1",
   "sourceHash": "5c11ad6ecc3a14255ec25fb87c1d0937b37ca811bfe7a0fde928c51cd4cb2789",
-  "outputDirectory": "tmp/release-template-pilot/run-1795910513957",
+  "outputDirectory": "tmp/release-template-pilot/run-1796131342226",
   "defaultsActivated": false,
   "sourceAudit": {
     "sourceHash": "5c11ad6ecc3a14255ec25fb87c1d0937b37ca811bfe7a0fde928c51cd4cb2789",
@@ -356,12 +356,12 @@
     {
       "id": "entity",
       "passed": true,
-      "sha256": "d24a2630094120545d35ff5e97b1260eb227a6e56f1a638b818ec94b9a3191d8"
+      "sha256": "9e6ddf4e8677f6945f3487079a99451e5eaf2218d5c7510dd41676bb4d345ecd"
     },
     {
       "id": "entity-inactive-guardian",
       "passed": true,
-      "sha256": "2440bace45ebac8e4f27bf890119b87e5dab416ced1df5b9a056c309fb4588de"
+      "sha256": "9a4f45d4b6864a3da8210c2f9a194bd08fbcf5582af216fde6d9b0a369b8d5b7"
     },
     {
       "id": "guardian",

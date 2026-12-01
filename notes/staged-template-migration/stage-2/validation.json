@@ -1,7 +1,7 @@
 {
   "candidateVersion": "sale-structured-pilot-1",
   "sourceHash": "ad5c7152db5e8bc0445fba71071f94b327caf1d3cea00cf3497671ce93a7cc55",
-  "outputDirectory": "tmp/sale-template-pilot/run-1795910471944",
+  "outputDirectory": "tmp/sale-template-pilot/run-1796131316507",
   "defaultsActivated": false,
   "sourceAudit": {
     "sourceHash": "ad5c7152db5e8bc0445fba71071f94b327caf1d3cea00cf3497671ce93a7cc55",
@@ -436,7 +436,7 @@
     },
     {
       "id": "entity",
-      "sha256": "17c603bb5b38fc6e7c57a135255547016d9266a55f94d2362a4c6440b571eb9f",
+      "sha256": "72e86153f4215bff0c859d7c219746a3f13809fb6ac73ed9afe54c3829f51a1b",
       "passed": true
     },
     {

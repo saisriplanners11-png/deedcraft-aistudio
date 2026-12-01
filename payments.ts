@@ -11,6 +11,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
 import { getClient, EXTRACT_MODEL, readableError } from './claude';
 import { fileToVisualParts } from './extract';
+import { isEnglishUploadValue, UPLOAD_LANGUAGE_INSTRUCTION } from './upload-language';
 import { citedPage, originalPageParts, pageText, prepareDocument, quoteOccurs, visuallyRead } from './document-pages';
 import { readWithRetry } from './extraction-request';
 
@@ -413,7 +414,7 @@ async function readPaymentPass(
   const message = await readWithRetry(difficult ? 'visual' : 'payment', signal, options => ai.messages.parse({
     model: EXTRACT_MODEL,
     max_tokens: 3200,
-    system: SYSTEM,
+    system: SYSTEM + '\n' + UPLOAD_LANGUAGE_INSTRUCTION,
     messages: [{ role: 'user', content: [...parts, { type: 'text', text: PROMPT[mode] + '\n' + instruction
       + '\nRead only ' + fields.join(', ') + '. For every value include its original page and verbatim label and value in evidence under the same key.' }] }],
     output_config: { format: jsonSchemaOutputFormat(schema) },
@@ -428,6 +429,7 @@ async function readPaymentPass(
     const proof = evidence?.[key];
     const page = proof && citedPage(pages, proof.page);
     const value = cleanPaymentValue(key, parsed[key], mode);
+    if (!isEnglishUploadValue(value)) continue;
     if (page && value && typeof proof.quote === 'string' && proof.quote.trim()
       && (!page.text || quoteOccurs(page.text, proof.quote)) && evidenceSupportsPayment(key, value, proof.quote, mode)) values[key] = value;
   }

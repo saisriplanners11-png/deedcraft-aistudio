@@ -1,0 +1,4 @@
+[functions.send-whatsapp-otp]
+# Supabase Auth signs this hook with Standard Webhooks rather than a user JWT.
+# The function verifies that signature before contacting Meta.
+verify_jwt = false

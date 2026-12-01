@@ -73,44 +73,82 @@ function paymentPartyNames(options: PaymentPartyOption[]) {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-function PaymentPartyField({ fieldId, label, value, partyIds, options, onChange, filled }: {
+function PaymentPartyField({ fieldId, label, value, partyIds, options, onChange }: {
   fieldId: 'payer' | 'payee';
   label: string;
   value: string;
   partyIds?: string;
   options: PaymentPartyOption[];
   onChange: (value: string, partyIds: string) => void;
-  filled: boolean;
 }) {
-  const [manual, setManual] = useState(false);
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const searchId = useId();
   const savedOptions = (partyIds || '').split(',').flatMap(id => options.filter(option => option.id === id));
   const formattedValue = formatDeedPartyName(value);
   const legacyMatches = options.filter(option => formatDeedPartyName(option.name) === formattedValue);
   const selected = partyIds
     ? paymentPartyNames(savedOptions) === formattedValue ? savedOptions : []
     : legacyMatches.length === 1 ? legacyMatches : [];
-  const showManual = manual || Boolean(value && !selected.length);
+  const typedName = query.trim();
+  const searchName = formatDeedPartyName(typedName).toLocaleLowerCase('en-IN');
+  const visibleOptions = options.filter(option => formatDeedPartyName(option.name).toLocaleLowerCase('en-IN').includes(searchName));
+  const canKeepTypedName = !!typedName && !visibleOptions.some(option => formatDeedPartyName(option.name).toLocaleLowerCase('en-IN') === searchName);
+  function closeMenu() {
+    setOpen(false);
+    setQuery('');
+  }
+
+  function keepTypedName() {
+    if (!canKeepTypedName) return;
+    onChange(typedName, '');
+    closeMenu();
+  }
 
   return <div className="payment-party-field">
     <PlacementAnchor sectionId="payment-records" fieldId={fieldId}>
-      <fieldset className="payment-party-options">
+      <fieldset className="payment-party-options" onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) closeMenu();
+      }} onKeyDown={event => {
+        if (event.key === 'Escape' && open) {
+          event.preventDefault();
+          event.currentTarget.querySelector('input')?.focus();
+          closeMenu();
+        }
+      }}>
         <legend>{label}</legend>
-        {options.map(option => <Check key={option.id} label={formatDeedPartyName(option.name)}
-          on={!manual && selected.some(item => item.id === option.id)}
-          onToggle={checked => {
-            const ids = new Set(manual ? [] : selected.map(item => item.id));
-            if (checked) ids.add(option.id);
-            else ids.delete(option.id);
-            const next = options.filter(item => ids.has(item.id));
-            setManual(false);
-            onChange(paymentPartyNames(next), next.map(item => item.id).join(','));
-          }} />)}
-        {!options.length && <small>No named parties entered yet.</small>}
-        {!showManual && <button type="button" className="quiet" onClick={() => setManual(true)}>Enter names manually</button>}
-        {showManual && <PInput fieldId={fieldId + '-manual'} label={`${label} name`} value={value} onChange={name => {
-          setManual(true);
-          onChange(name, '');
-        }} filled={filled} />}
+        <div className="payment-party-dropdown deed-field">
+          <input type="search" aria-label={`Search or enter ${label} names`} placeholder="Search or enter names"
+            aria-controls={open ? searchId : undefined} title={formattedValue || undefined}
+            value={open ? query : formattedValue}
+            onFocus={() => setOpen(true)}
+            onClick={() => setOpen(true)}
+            onChange={event => { setQuery(event.target.value); setOpen(true); }}
+            onKeyDown={event => {
+              if ((event.key === 'ArrowDown' || event.key === 'Enter') && !open) {
+                event.preventDefault();
+                setOpen(true);
+              } else if (event.key === 'Enter' && canKeepTypedName && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                keepTypedName();
+              }
+            }} />
+          {open && <div id={searchId} className="payment-party-menu">
+            {visibleOptions.map(option => {
+              const checked = selected.some(item => item.id === option.id);
+              return <button key={option.id} type="button" aria-pressed={checked} onClick={() => {
+                const ids = new Set(selected.map(item => item.id));
+                if (checked) ids.delete(option.id);
+                else ids.add(option.id);
+                const next = options.filter(item => ids.has(item.id));
+                onChange(paymentPartyNames(next), next.map(item => item.id).join(','));
+                setQuery('');
+              }}><span aria-hidden="true">{checked ? '✓' : ''}</span>{formatDeedPartyName(option.name)}</button>;
+            })}
+            {!visibleOptions.length && <small>{typedName ? 'No matching parties.' : 'No named parties entered yet.'}</small>}
+            {canKeepTypedName && <button type="button" onClick={keepTypedName}>Keep “{typedName}”</button>}
+          </div>}
+        </div>
       </fieldset>
     </PlacementAnchor>
   </div>;
@@ -362,8 +400,8 @@ export function PaymentCard({
         <PInput fieldId="date" label="Date" type="date" value={payment.date} onChange={set('date')} filled={(payment.filled ?? []).includes('date')} />
         {spec.shows.parties ? (
           <>
-            <PaymentPartyField fieldId="payer" label="Vendee (purchaser)" value={payment.payer} partyIds={payment.payerPartyIds} options={vendees} onChange={setParty('payer')} filled={(payment.filled ?? []).includes('payer')} />
-            <PaymentPartyField fieldId="payee" label="Vendor (seller)" value={payment.payee} partyIds={payment.payeePartyIds} options={vendors} onChange={setParty('payee')} filled={(payment.filled ?? []).includes('payee')} />
+            <PaymentPartyField fieldId="payer" label="Vendee (purchaser)" value={payment.payer} partyIds={payment.payerPartyIds} options={vendees} onChange={setParty('payer')} />
+            <PaymentPartyField fieldId="payee" label="Vendor (seller)" value={payment.payee} partyIds={payment.payeePartyIds} options={vendors} onChange={setParty('payee')} />
           </>
         ) : null}
         <PlacementSlot sectionId="payment-records" />

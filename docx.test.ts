@@ -9,6 +9,7 @@ import { initialState } from './logic';
 import { mergeValues, rewritesFor, scheduleMergesFor, variantFor } from './merge';
 import { newPayment } from './payments';
 import { loadSaleDeedTemplate } from './template';
+import { maskDeedAadhaarXml } from './deed-aadhaar-export';
 
 describe('empty Word text runs', () => {
   it('omits blank identifiers across runs while retaining the entered identifier and formatting', () => {
@@ -1323,6 +1324,15 @@ it.each(['InFavour of','In Favour Of','and'])('uppercases party heading %s and g
  expect(output).toContain('Receipt 123456789012');
  expect(output).toContain('PAN ABCDE1234F');
  expect(formatDeedOpening(output,[])).toBe(output);
+});
+
+it('masks labelled Aadhaar across runs and retains a matching receipt number', () => {
+  const source = '<w:p><w:r><w:t>Aadhaar No. 1234</w:t></w:r><w:r><w:t>-5678-9012, Receipt 123456789012</w:t></w:r></w:p>';
+  const masked = maskDeedAadhaarXml(source);
+  expect(masked).toContain('Aadhaar No. xxxx xxxx 9012');
+  expect(masked).toContain('Receipt 123456789012');
+  expect(masked).not.toContain('-5678-9012');
+  expect(maskDeedAadhaarXml(masked)).toBe(masked);
 });
 
 describe('role-based signature captions', () => {

@@ -62,6 +62,7 @@ import { planPdf, planPng, registrationPlanSvg } from './registration-plan';
 import { paymentPatchError, type Payment } from './payments';
 import { C, Section, FieldGroup, Button, Empty, ExtractDialog, Input, type ProgressStep } from './ui';
 import { deedMobile, isMobileNumber } from './deed-format';
+import { maskDeedAadhaar } from './deed-aadhaar-export';
 import { PaymentCard, AddPayment } from './paymentui';
 import { GuidedReferenceStep } from './guided-reference-step';
 import { guidedPlanFromDraft } from './guided-reference-integration';
@@ -680,10 +681,15 @@ function ScheduleSwitcher({ records, activeId, onSelect, onReorder }: { records:
 
 /** Values which are visible in a source but did not pass automatic consensus
  * can only become deed data through an explicit drafter action. */
-function ReviewQueue({ sources, record, edit }: { sources: Source[]; record: string; edit: (role: Role, record: string, field: string, value: string) => void }) {
+const RECONVEYANCE_HIDDEN_SCHEDULE_FIELDS = new Set([
+  'taxesPerAnnum', 'annualRentalValue', 'tapConnectionNo', 'metersNo',
+  ...PROPERTY_DIMENSIONS.fields.map(field => field.id),
+]);
+
+function ReviewQueue({ sources, record, edit, hiddenFields }: { sources: Source[]; record: string; edit: (role: Role, record: string, field: string, value: string) => void; hiddenFields?: ReadonlySet<string> }) {
   const [dismissed, setDismissed] = useState<string[]>([]);
   const candidates = sources.flatMap(source => (source.result?.candidates || []).map(candidate => ({ source, candidate })))
-    .filter(({ candidate }) => candidate.status === 'uncertain' && candidate.role === 'property' && !dismissed.includes(candidate.id));
+    .filter(({ candidate }) => candidate.status === 'uncertain' && candidate.role === 'property' && !dismissed.includes(candidate.id) && !hiddenFields?.has(candidate.field));
   if (!candidates.length) return null;
   return <Section title="Review visible source details">
     <p style={{ margin: '0 0 12px', fontSize: 12, color: C.body }}>These details were read from the source but did not pass automatic verification. Confirm only what you can see in the quoted source.</p>
@@ -755,7 +761,8 @@ export default function WizardApp() {
   const [validatingTemplate, setValidatingTemplate] = useState(false);
   const templateInput = useRef<HTMLInputElement>(null);
   const templateValidationRevision = useRef(0);
-  const [download, setDownload] = useState<{ revision: number; draftId: string; templateKey: string; docx?: Blob; telugu?: Blob; pdf?: Blob; filename: string } | null>(null);
+  const [maskAadhaar, setMaskAadhaar] = useState(false);
+  const [download, setDownload] = useState<{ revision: number; draftId: string; templateKey: string; maskAadhaar: boolean; docx?: Blob; telugu?: Blob; pdf?: Blob; filename: string } | null>(null);
   const [downloadWarning, setDownloadWarning] = useState<{ kind: 'word' | 'telugu' | 'pdf'; reasons: string[]; draftId: string; revision: number; templateKey: string } | null>(null);
   const state = useMemo(() => appStateFor(draft), [draft]);
   const resolved = useMemo(() => resolveDraft(draft), [draft]);
@@ -1136,6 +1143,7 @@ export default function WizardApp() {
   };
 
   useEffect(() => { setDownload(null); setMessage(''); }, [draft.id, draft.revision]);
+  useEffect(() => { setMaskAadhaar(false); }, [draft.id]);
   const selectedPlanDraftId = useRef(draft.id);
   useEffect(() => {
     if (selectedPlanDraftId.current !== draft.id) { selectedPlanDraftId.current = draft.id; return; }
@@ -1365,10 +1373,11 @@ export default function WizardApp() {
       const filename = deedFilename(state, savedDeeds.find(deed => deed.id === snapshot.id)?.name);
       const templateSource = templateReady ? activeTemplateSource : defaultSource;
       let artifact = download?.draftId === snapshot.id && download.revision === snapshot.revision && download.templateKey === templateKey
-        ? { ...download, filename } : { draftId: snapshot.id, revision: snapshot.revision, templateKey, filename };
+        && download.maskAadhaar === maskAadhaar
+        ? { ...download, filename } : { draftId: snapshot.id, revision: snapshot.revision, templateKey, maskAadhaar, filename };
       if (isWord && !artifact.docx) {
         const deedValues = mergeValues(state);
-        const inputSnapshotHash = await sha256(new TextEncoder().encode(JSON.stringify({ deedValues, typingStamp, saleAuthority: snapshot.saleAuthority, scheduleMerges, selectedPlanSvgs, templateFieldData: templateFieldResolution.data })));
+        const inputSnapshotHash = await sha256(new TextEncoder().encode(JSON.stringify({ deedValues, typingStamp, maskAadhaar, saleAuthority: snapshot.saleAuthority, scheduleMerges, selectedPlanSvgs, templateFieldData: templateFieldResolution.data })));
         const render = async (source: DeedTemplateSource) => renderArtifact(compileDeed({
           state,
           instrumentId: snapshot.instrumentId, variantId: snapshot.variantId, snapshotHash: inputSnapshotHash, values: deedValues,
@@ -1387,7 +1396,8 @@ export default function WizardApp() {
           try { return [{ schedule: plan.schedule, png: await planPng(plan.svg) }]; }
           catch (error) { if (!allowIncomplete) throw error; return []; }
         })).then(pages => pages.flat());
-        artifact = { ...artifact, docx: await appendRegistrationPlans(merged.blob, reviewed, typingStamp) };
+        const word = await appendRegistrationPlans(merged.blob, reviewed, typingStamp);
+        artifact = { ...artifact, docx: maskAadhaar ? await maskDeedAadhaar(word) : word };
         const outputHash = await sha256(new Uint8Array(await artifact.docx.arrayBuffer()));
         if (current.current.id !== snapshot.id || current.current.revision !== snapshot.revision || activeTemplateKeyRef.current !== templateKey) {
           setMessage('The deed or its template changed during generation. Download again to use the current version.');
@@ -1457,7 +1467,8 @@ export default function WizardApp() {
           new Paragraph('The deed template could not be rendered. Review and complete the draft before use.'),
           ...[...new Set([...reasons, reason])].map(text => new Paragraph(text)), ...details,
         ] }] }));
-        saveBlob(await appendRegistrationPlans(blob, [], typingStamp), deedFilename(state, savedDeeds.find(deed => deed.id === draft.id)?.name).replace(/\.docx$/, ' Incomplete Details.docx'));
+        const word = await appendRegistrationPlans(blob, [], typingStamp);
+        saveBlob(maskAadhaar ? await maskDeedAadhaar(word) : word, deedFilename(state, savedDeeds.find(deed => deed.id === draft.id)?.name).replace(/\.docx$/, ' Incomplete Details.docx'));
         setMessage('Downloaded the entered details as a Word file because the deed template could not be rendered.');
       } else {
         setMessage(`Download could not be prepared: ${reason}`);
@@ -1851,17 +1862,21 @@ export default function WizardApp() {
             const multipleProperties = propertyRecords.length > 1;
             const propertyGroups = groupsForStep(3, record.category).map(group => ({
               ...group,
-              fields: group.fields.filter(field => !(isFinishedHouse(record.category, record.values.houseStage) && ['nearAdjacent', 'nearHNo'].includes(field.id))),
+              fields: group.fields.filter(field =>
+                !(isReconveyance && RECONVEYANCE_HIDDEN_SCHEDULE_FIELDS.has(field.id)) &&
+                !(isFinishedHouse(record.category, record.values.houseStage) && ['nearAdjacent', 'nearHNo'].includes(field.id))),
             })).filter(group => group.fields.length);
-            const boundaries = propertyGroups.map(group => group.title.startsWith('Boundaries')).lastIndexOf(true);
-            propertyGroups.splice(boundaries + 1, 0, PROPERTY_DIMENSIONS);
+            if (!isReconveyance) {
+              const boundaries = propertyGroups.map(group => group.title.startsWith('Boundaries')).lastIndexOf(true);
+              propertyGroups.splice(boundaries + 1, 0, PROPERTY_DIMENSIONS);
+            }
             const sectionNames = [...propertyGroups.map(group => group.title), ...(isHouseCategory(record.category) ? ['Structure Details'] : [])];
             return <section className="panel property-schedule-card" key={record.id}>
               <div className="property-card-heading"><span className="record-heading-icon"><House size={21} aria-hidden="true" /></span><div><h2>{multipleProperties ? `Schedule ${i + 1} · Property details` : 'Property details'}</h2><p>Identification, extent and boundaries for this schedule</p></div><span className="record-kind">Schedule {i + 1}</span><IconButton label={`Delete property schedule ${i + 1}`} onClick={() => dispatch({ type: 'remove-record', role: 'property', record: id })} /></div>
               <ScheduleTypeControl municipal={municipalGift} scheduleNumber={i + 1} category={record.category} stage={record.values[record.category === 'Flat' ? 'flatStage' : 'houseStage'] || ''} onChange={(value, stage) => { edit('property', id, 'category', value); if (stage) edit('property', id, value === 'Flat' ? 'flatStage' : 'houseStage', stage); }} />
               {multipleProperties && <div className="add-document-row"><IconButton icon={Pencil} label={`Edit documents for property ${i + 1}`} onClick={() => { dispatch({ type: 'active-property', id }); goto(1); }} /></div>}
               <SourceFeedback sources={draft.sources.filter(s => s.assignment?.role === 'link' && (s.assignment.propertyRecord || 'primary') === id)} visibleFields={[...GROUPS.filter(g => g.step === 3).flatMap(g => g.fields.map(f => f.id)), 'category', 'unit']} />
-              <ReviewQueue sources={draft.sources.filter(s => s.assignment?.role === 'link' && (s.assignment.propertyRecord || 'primary') === id)} record={id} edit={edit} />
+              <ReviewQueue sources={draft.sources.filter(s => s.assignment?.role === 'link' && (s.assignment.propertyRecord || 'primary') === id)} record={id} edit={edit} hiddenFields={isReconveyance ? RECONVEYANCE_HIDDEN_SCHEDULE_FIELDS : undefined} />
               <nav className="paper-form-index" aria-label="Property schedule sections">
                 {sectionNames.map(title => <button key={title} type="button" onClick={event => {
                   const sheet = event.currentTarget.closest('.property-schedule-card');
@@ -2037,6 +2052,10 @@ export default function WizardApp() {
         {step === 9 && <div className="generation-columns">
           <section className="panel" aria-labelledby="deed-download-heading">
             <h2 id="deed-download-heading">Download deed</h2>
+            <label className="typing-stamp-toggle">
+              <input type="checkbox" checked={maskAadhaar} disabled={exporting} onChange={event => setMaskAadhaar(event.target.checked)} />
+              Mask Aadhaar
+            </label>
             <div className="language-actions" aria-busy={exporting}>
               <button type="button" className="primary" disabled={exporting || validatingTemplate} onClick={() => void generate('word')}>
                 <span aria-hidden="true">EN</span>Download English (.docx)
