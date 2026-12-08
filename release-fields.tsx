@@ -7,6 +7,7 @@ export function ReleaseFields({state,draft,dispatch,schedules,onValue}:{state:Ap
   const data=draft.releaseData||{}, sellers=releaseParties(state,'executant'), buyers=releaseParties(state,'claimant');
   const update=(value:ReleaseData)=>dispatch({type:'load',draft:{...draft,revision:draft.revision+1,releaseData:value}});
   return <section className="panel release-particulars" aria-label="Release particulars"><h2>Release particulars</h2>
+    <label className="field"><span>Basic rate per Sq. Yard (₹)</span><input inputMode="decimal" value={formatMoneyInput(state.form.govtRate||'')} onChange={e=>onValue('govtRate',e.target.value.replace(/,/g, ''))}/></label>
     <label className="field"><span>Total value of the whole property (₹)</span><input inputMode="decimal" value={formatMoneyInput(state.form.totalPropertyValue||'')} onChange={e=>onValue('totalPropertyValue',e.target.value.replace(/,/g, ''))}/></label>
     <label className="field"><span>Paid consideration for the released rights (₹)</span><input inputMode="decimal" value={formatMoneyInput(state.form.consid||'')} onChange={e=>onValue('consid',e.target.value.replace(/,/g, ''))}/></label>
     <p>Shares refer to the whole property. Enter a fraction such as 1/3 or a percentage such as 25%. Blank shares remain unspecified. Recipient allocations describe shares of the whole property received under this deed.</p>
