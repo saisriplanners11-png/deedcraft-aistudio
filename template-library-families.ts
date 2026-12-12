@@ -4,6 +4,7 @@ import { structuredDefaultVersion } from './structured-template-routing';
 type TemplateFamily = { label: string; instrumentId: InstrumentId; variantId: string; defaultId: string };
 
 export const TEMPLATE_FAMILIES = {
+  partition: { label: 'Partition Deed', instrumentId: 'partition', variantId: 'co-owner-partition', defaultId: 'partition-deed-v2' },
   sale: { label: 'Sale Deed', instrumentId: 'sale', variantId: 'outright-absolute-sale-deed', defaultId: 'sale-deed-v12' },
   gift: { label: 'Gift Settlement', instrumentId: 'gift', variantId: 'family-gift', defaultId: 'gift-deed-v7' },
   'municipal-gift': { label: 'Municipal Gift', instrumentId: 'gift', variantId: 'municipal-gift', defaultId: 'gift-municipal-v4' },

@@ -76,7 +76,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
     if (admin === undefined) return <main role="status">Checking administrator access…</main>;
     if (!admin) return <main className="dc-policy"><h1>Administrator access required</h1><p>This account does not have access to the admin dashboard.</p><a href="/">Return to your workspace</a><p><button disabled={busy} onClick={() => void run(() => auth.auth.signOut())}>Sign out to use an admin account</button></p></main>;
   }
-  if (active && mode !== 'Update password') return <div key={active.user.id}>
+  if (active && mode !== 'Update password') return <div key={active.user.id} className="dc-account-workspace">
     <nav className="dc-account-bar" aria-label="Account">
       {admin && <a className="dc-account-button dc-account-profile" href="/?admin=1"><ShieldCheck size={18} aria-hidden="true" /> Admin dashboard</a>}
       <span className="dc-account-email">{active.user.email}</span>

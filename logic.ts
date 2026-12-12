@@ -1,5 +1,7 @@
+import { partitionValuation, partitionCashErrors } from './partition';
 import { releaseErrors } from './release';
 import type { ReleaseData } from './release';
+import type { PartitionData } from './partition';
 import { isMinorParty, linkedClaimantRepresentation, minorPartyErrors } from './minor-parties';
 import { isMobileNumber, MOBILE_NUMBER_ERROR } from './deed-format';
 import { ageFrom, todayISO } from './party-age';
@@ -117,6 +119,7 @@ export type AppState = {
   vendorSharesBySchedule?: VendeeSharesBySchedule;
   shareExtentOverrides?: Record<string, string>;
   releaseData?: ReleaseData;
+  partitionData?: PartitionData;
   /** Uploaded evidence recited only in the property schedule it supports. */
   supportingRecords: SupportingRecord[];
   /** Repeatable Annexure I-A structure rows, keyed by property schedule id. */
@@ -232,7 +235,7 @@ export const linkDocumentRecordsForSchedule = (state: AppState, scheduleId: stri
 };
 
 export const scheduleRecords = (state: AppState): ScheduleRecord[] => {
-  const ids = [...JURISDICTION_IDS, ...PROPERTY_IDS, ...BOUNDARY_IDS, ...STRUCTURE_IDS, ...VALUATION_IDS];
+  const ids = [...JURISDICTION_IDS, ...PROPERTY_IDS, ...BOUNDARY_IDS, ...STRUCTURE_IDS, ...VALUATION_IDS, 'partitionLocalBodyName'];
   ids.push(...PROPERTY_DIMENSIONS.fields.map(field => field.id));
   const primary: ScheduleRecord = {
     id: 'primary',
@@ -242,7 +245,8 @@ export const scheduleRecords = (state: AppState): ScheduleRecord[] => {
     unit: state.unit,
     structureDetails: state.structureDetailsBySchedule.primary,
   };
-  const records = [primary, ...state.additionalSchedules.map(record => ({ ...record, structureDetails: state.structureDetailsBySchedule[record.id] }))];
+  const records = [primary, ...state.additionalSchedules.map(record => ({ ...record, structureDetails: state.structureDetailsBySchedule[record.id] }))]
+    .filter(record => state.deedType !== 'Partition' || (!state.partitionData?.removedPartIds?.includes(record.id) && !state.partitionData?.schedules.some(schedule => schedule.allotmentType === 'cash' && schedule.partIds.includes(record.id))));
   const ranks = new Map(state.scheduleOrder?.map((id, index) => [id, index]));
   return records.sort((a, b) => (ranks.get(a.id) ?? Infinity) - (ranks.get(b.id) ?? Infinity));
 };
@@ -254,7 +258,7 @@ const JURISDICTION_IDS = ['propState', 'district', 'mandal', 'village', 'localit
 const PROPERTY_IDS = ['localAuthorityType', 'plotNo', 'bearingHNo', 'nearAdjacent', 'nearHNo', 'landmarkHNo', 'assessmentPtinNo', 'surveyNo', 'extentSqYards', 'extentSqMeters', 'housePtinPairs', ...FLAT_SCHEDULE_FIELDS, ...FLAT_BOUNDARY_FIELDS, ...ALL_FIELDS.filter(field => field.only?.includes('Flat')).map(field => field.id)];
 const BOUNDARY_IDS = ['boundaryNorth', 'boundarySouth', 'boundaryEast', 'boundaryWest'];
 const STRUCTURE_IDS = ['houseStage', 'bltNo', 'roofMaterial', 'constructionDescription', 'taxesPerAnnum', 'annualRentalValue', 'tapConnectionNo', 'metersNo'];
-const VALUATION_IDS = ['govtRate', 'structValue'];
+const VALUATION_IDS = ['govtRate', 'structValue', 'partitionDeclaredValue'];
 
 const SQ_YARD: Record<string, number> = {
   'Sq. Yards': 1,
@@ -555,6 +559,12 @@ export function generationBlockers(state: AppState): MissingDetail[] {
     const omitted = /govtRate|consid|structValue|structureDetails|bltNo|constructionDescription|taxesPerAnnum|annualRentalValue|tapConnectionNo|metersNo|payment|(?:vendor|vendee)-share-/i;
     const retained = missing.filter(item => !omitted.test(item.id) && item.step !== 5 && !(isBankReconveyance(state) && (f.executantPartyType === 'Bank' || !f.executantName?.trim()) && item.step === 6));
     reconveyanceErrors(state).forEach((reason, index) => retained.push({ id: 'reconveyance-' + index, label: 'Reconveyance', reason, source: 'Mortgage documents or manual entry.', step: 4 }));
+    return retained;
+  }
+  if (state.deedType === 'Partition') {
+    const retained = missing.filter(item => item.step !== 7 && !/^(?:consid|payment|(?:vendor|vendee)-share-)/i.test(item.id));
+    const valuation = partitionValuation(state.partitionData || { schedules: [], familyRelationship: '' }, Object.fromEntries(scheduleRecords(state).map(record => [record.id, record.values.partitionDeclaredValue || ''])));
+    [...valuation.errors, ...partitionCashErrors(state.partitionData || { schedules: [], familyRelationship: '' })].forEach((reason, index) => retained.push({ id: 'partition-' + index, label: 'Partition allotment', reason, source: 'Partition schedules', step: 4 }));
     return retained;
   }
   return missing;

@@ -68,6 +68,13 @@ export async function renderArtifact(
   templateSource: DeedTemplateSource = compiled.templateSource || BUILT_IN_TEMPLATE_SOURCE,
 ): Promise<{ result: MergeResult; manifest: GenerationManifest }> {
   if (format !== 'docx') throw new Error('Only DOCX rendering is approved at this time.');
+  if (compiled.snapshot.instrumentId === 'partition') {
+    if (!compiled.snapshot.state) throw Error('Partition generation requires the complete saved draft.');
+    const { renderPartitionDeed, PARTITION_SOURCE_HASH } = await import('./partition-template');
+    const bytes = templateSource.kind === 'built-in' ? undefined : await (await import('./docx')).templateBytes(templateSource);
+    const result = await renderPartitionDeed(compiled.snapshot.state, bytes, compiled.allowIncomplete);
+    return { result, manifest: { preservationVersion: DEED_PRESERVATION_VERSION, instrumentId: 'partition', definitionVersion: definitionFor('partition').version, templateVersionId: compiled.templateVersionId, templateHash: bytes ? await sha256(bytes) : PARTITION_SOURCE_HASH, inputSnapshotHash: compiled.snapshot.snapshotHash, unresolvedWarnings: compiled.snapshot.unresolvedWarnings } };
+  }
   if (!['release', 'reconveyance', 'sale', 'gift', 'agreement_of_sale', 'power_of_attorney'].includes(compiled.snapshot.instrumentId)) throw new Error('No approved renderer is registered for this instrument.');
   const structuredVersion=templateSource.kind==='library'?templateSource.versionId:templateSource.kind==='built-in'?compiled.templateVersionId:undefined;
   if(structuredVersion && structuredReleaseKeyForVersion(structuredVersion)){

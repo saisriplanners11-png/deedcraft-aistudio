@@ -1,0 +1,21 @@
+{
+  "reason": "User-approved Partition integration and shared set name per party, 12-12-2026. Exact successor hashes retain frozen ancestor checks.",
+  "files": {
+    "AGENTS.md": {
+      "previousCanonicalHash": "cd885b50c09ed0956a7ecfa13bbcc9973dda57ebd460a0e8eaac02c95e643826",
+      "canonicalSha256": "dcf711418e4124f364701405f55715e9e4b1ecc264a211b78aa11237e8aaa86f"
+    },
+    "MASTER_DEED_RULES.md": {
+      "previousCanonicalHash": "9e794cfcdd1f4559c4014f3a26c2d6b3e5aa512b467bbf531b12c50c20e056f9",
+      "canonicalSha256": "9b104d2762958aa710e916b492ccfdd75c8cb1e5a9fbd3f13ca51a0f7a4e1738"
+    },
+    "source-draft.ts": {
+      "previousCanonicalHash": "d74ddb98faa3f07c6f93c9c75ae6d68b7b3bac5782ba4cd8ecf10f79bda065d5",
+      "canonicalSha256": "ce85d40387f6edda5ddcf2b9887a97e04738065a3c28065edadc8d0e199c154c"
+    },
+    "deed-preservation.ts": {
+      "previousCanonicalHash": "3295883e71230bc10c87654f02900378bd325d1cfdf6d2761e536f212e951e62",
+      "canonicalSha256": "dec0f47cfce8bbe8082f4c44d8d8e66fe1df84f908a0031f4997f4857c8e9653"
+    }
+  }
+}

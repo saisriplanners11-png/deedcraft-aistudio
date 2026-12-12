@@ -33,6 +33,10 @@ export interface TemplateVersion {
 
 const saleDefinition = DEED_DEFINITIONS.sale;
 export const LEGAL_REFERENCES: LegalReference[] = [{
+  id: 'ts-partition-v2', instrumentId: 'partition', variantIds: DEED_DEFINITIONS.partition.variants.map(variant => variant.id), jurisdiction: 'Telangana', effectiveFrom: '2026-12-12', version: '2.0.0', supersedes: 'ts-partition-v1', status: 'approved', templateVersionId: 'partition-deed-v2', sourceDocument: 'Partition-Deed-Conditional-Part-Heading-REVIEW.docx', propertyCategories: ['Vacant Plot','Open Place','Residential','Flat','Demolished','Part open place'], requiredSchedules: ['partition'], requiredAnnexures: ['annexure-i-a-when-structure'], witnessCount: 2,
+}, {
+  id: 'ts-partition-v1', instrumentId: 'partition', variantIds: DEED_DEFINITIONS.partition.variants.map(variant => variant.id), jurisdiction: 'Telangana', effectiveFrom: '2026-12-08', version: '1.0.0', status: 'approved', templateVersionId: 'partition-deed-v1', sourceDocument: 'PARTITION DEED OF CO-OWNERS1.docx', propertyCategories: ['Vacant Plot','Open Place','Residential','Flat','Demolished','Part open place'], requiredSchedules: ['partition'], requiredAnnexures: ['annexure-i-a-when-structure'], witnessCount: 2,
+}, {
   id: 'ts-release-v2', instrumentId: 'release', variantIds: DEED_DEFINITIONS.release.variants.map(v => v.id), jurisdiction: 'Telangana', effectiveFrom: '2026-11-16', version: '2.0.0', status: 'approved', supersedes: 'ts-release-v1', templateVersionId: 'release-deed-v2', sourceDocument: 'RELEASE DEED.docx', propertyCategories: ['Vacant Plot','Open Place','Residential','Flat','Demolished','Part open place'], requiredSchedules: ['property'], requiredAnnexures: ['annexure-i-a-when-structure'], witnessCount: 2,
 }, {
   id: 'ts-release-v1', instrumentId: 'release', variantIds: DEED_DEFINITIONS.release.variants.map(v => v.id), jurisdiction: 'Telangana', effectiveFrom: '2026-11-07', version: '1.0.0', status: 'approved', templateVersionId: 'release-deed-v1', sourceDocument: 'RELEASE DEED.docx', propertyCategories: ['Vacant Plot','Open Place','Residential','Flat','Demolished','Part open place'], requiredSchedules: ['property'], requiredAnnexures: ['annexure-i-a-when-structure'], witnessCount: 2,
@@ -88,6 +92,10 @@ export const LEGAL_REFERENCES: LegalReference[] = [{
 }];
 
 export const TEMPLATE_VERSIONS: TemplateVersion[] = [{
+  id: 'partition-deed-v2', referenceId: 'ts-partition-v2', instrumentId: 'partition', version: '2.0.0', asset: 'partition-deed-template-v2.docx', sha256: '77940fdb06af47771556d4e322169c8b8c5d7939fe133b2b32d0be9d8fd2f2e2', immutable: true,
+}, {
+  id: 'partition-deed-v1', referenceId: 'ts-partition-v1', instrumentId: 'partition', version: '1.0.0', asset: 'partition-deed-template-v1.docx', sha256: '2b51930a09354dd5e6ffc59990c5254ab039782a19221d8320e697353e2b3dae', immutable: true,
+}, {
   id: 'release-deed-v2', referenceId: 'ts-release-v2', instrumentId: 'release', version: '2.0.0', asset: 'release-deed-template-v2.docx', sha256: '3d1379cfcb3e85534c2f3ae4035b3c568cea5454233e8bcae7c4439adc2bb5bc', immutable: true,
 }, {
   id: 'release-deed-v1', referenceId: 'ts-release-v1', instrumentId: 'release', version: '1.0.0', asset: 'release-deed-template-v1.docx', sha256: 'd3077f53109780af91f60d77299737ce5f190198d8a46a126e03eb7237db33f1', immutable: true,

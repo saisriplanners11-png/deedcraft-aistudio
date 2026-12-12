@@ -1,4 +1,6 @@
 import type { ReleaseData } from './release';
+import type { PartitionData } from './partition';
+import { synchronizePartition } from './partition-draft';
 import { orderedEnclosureIds } from './enclosure-records';
 import { acreGuntasToSqYards } from './land-area';
 import { titleAmendmentKind } from './title-amendments';
@@ -71,6 +73,7 @@ export type Draft = {
   vendeeSharesBySchedule?: VendeeSharesBySchedule;
   vendorSharesBySchedule?: VendeeSharesBySchedule;
   releaseData?: ReleaseData;
+  partitionData?: PartitionData;
   partyPeople?: Record<string, PartyPeopleIds>;
   /** Instrument identity is part of the draft snapshot and cannot be inferred from its fields. */
   instrumentId: InstrumentId;
@@ -82,6 +85,10 @@ export type Draft = {
 const draftId = () => globalThis.crypto?.randomUUID?.() || `draft-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const newDraft = (): Draft => ({ workflowVersion: CURRENT_WORKFLOW_VERSION, id: draftId(), revision: 0, sources: [], manual: {}, choices: {}, step: 0, manualEdits: 0, propertyIds: [], activePropertyId: 'primary', linkPropertyRecords: {}, structureDetailsBySchedule: {}, vendeeSharesBySchedule: {}, vendorSharesBySchedule: {}, instrumentId: 'sale', variantId: definitionFor('sale').variants[0].id, definitionVersion: definitionFor('sale').version });
 export type Action =
+  | { type: 'partition-data'; value: PartitionData }
+  | { type: 'partition-select-schedule'; id: string }
+  | { type: 'partition-move-part'; direction: -1 | 1 }
+  | { type: 'partition-copy-title'; sourceRecordId: string; targetPartId: string }
   | { type: 'add-party'; role: 'executant' | 'claimant'; record: string }
   | { type: 'sale-authority'; value: SaleAuthority }
   | { type: 'template-field-clear'; fieldId: string; recordId: string }
@@ -112,15 +119,26 @@ export type Action =
   | { type: 'job'; draftId: string; sourceId: string; sourceRevision: number; patch: Partial<Source> };
 
 export function draftReducer(draft: Draft, action: Action): Draft {
+  if (draft.instrumentId === 'partition' && action.type === 'remove-party' && action.role === 'executant' && (draft.partitionData?.schedules.length || 0) <= 2) return draft;
   if (action.type === 'reset') return newDraft();
   // Saved plan positions reopen in the remaining plan workspace.
   if (action.type === 'load') {
     const step = normalizeWorkflowStep(action.draft.instrumentId, action.draft.step);
-    return migratePartyPeople(step === action.draft.step && action.draft.workflowVersion === CURRENT_WORKFLOW_VERSION
+    const loaded = migratePartyPeople(step === action.draft.step && action.draft.workflowVersion === CURRENT_WORKFLOW_VERSION
       ? action.draft : { ...action.draft, step, workflowVersion: CURRENT_WORKFLOW_VERSION });
+    return loaded.instrumentId === 'partition' && !loaded.partitionData ? synchronizePartition(loaded, action, loaded.activePropertyId,
+      [...new Set(Object.keys(resolveDraft(loaded).values).filter(key => key.startsWith('executant|')).map(key => key.split('|')[1]))]) : loaded;
   }
   if (action.type === 'step') return { ...draft, step: normalizeWorkflowStep(draft.instrumentId, action.step) };
   let next = draft;
+  if (action.type === 'partition-copy-title' && draft.instrumentId === 'partition') {
+    if (!draft.partitionData?.schedules.some(schedule => schedule.partIds.includes(action.targetPartId))) return draft;
+    const prefix = `link|${action.sourceRecordId}|`;
+    const values = Object.entries(resolveDraft(draft).values).filter(([key]) => key.startsWith(prefix));
+    if (!values.length) return draft;
+    const id = crypto.randomUUID();
+    next = { ...draft, manual: { ...draft.manual, ...Object.fromEntries(values.map(([key, value]) => [`link|${id}|${key.slice(prefix.length)}`, value])) }, linkPropertyRecords: { ...draft.linkPropertyRecords, [id]: action.targetPartId } };
+  }
   // Register an untouched card without creating a manual Name override that blocks ID extraction.
   if (action.type === 'add-party') {
     const key = fieldKey(action.role, action.record, action.role + 'PartyType');
@@ -172,6 +190,10 @@ export function draftReducer(draft: Draft, action: Action): Draft {
     }
   }
   if (action.type === 'remove-party') {
+    if (draft.instrumentId === 'partition') {
+      const schedule = draft.partitionData?.schedules.find(item => item.partitionerId === action.record);
+      for (const id of schedule?.partIds || []) draft = draftReducer(draft, { type: 'remove-record', role: 'property', record: id });
+    }
     const cleared = removeRecord(draft, action.role, action.record);
     const prefix = `${action.role}|${action.record}|`;
     const manual = Object.fromEntries(Object.entries(draft.manual).filter(([key]) => !key.startsWith(prefix)));
@@ -247,6 +269,10 @@ export function draftReducer(draft: Draft, action: Action): Draft {
       }
     }
   }
+  if (next.instrumentId === 'partition') next = synchronizePartition(next, action, draft.activePropertyId,
+    action.type === 'job' || action.type === 'assign'
+      ? [...new Set(Object.keys(resolveDraft(next).values).filter(key => key.startsWith('executant|')).map(key => key.split('|')[1]))]
+      : undefined);
   if (next !== draft) next = { ...next, step: normalizeWorkflowStep(next.instrumentId, next.step) };
   return next === draft ? draft : { ...next, revision: draft.revision + 1 };
 }
@@ -576,6 +602,7 @@ export function appStateFor(draft: Draft): AppState {
     vendorSharesBySchedule: draft.vendorSharesBySchedule || {},
     shareExtentOverrides: Object.fromEntries(Object.entries(draft.manual).filter(([key]) => key.includes('|shareExtentSqYards:'))),
     releaseData: draft.releaseData,
+    partitionData: draft.partitionData,
   };
 }
 

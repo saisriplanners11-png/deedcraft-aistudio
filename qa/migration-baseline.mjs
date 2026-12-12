@@ -11,6 +11,13 @@ export async function assertMigrationBaseline(file,actual,expected){
     const frozen=await readFile('notes/staged-template-migration/stage-0/frozen/application-baseline/'+file);
     if(createHash('sha256').update(frozen).digest('hex')===expected){
       const currentHash=canonicalHash(await readFile(file));
+      // The approved Partition feature adds saved grouping and its preservation
+      // policy. Keep both the frozen ancestor and exact successor pinned.
+      if(['source-draft.ts','deed-preservation.ts','MASTER_DEED_RULES.md','AGENTS.md'].includes(file)){
+        const partition=JSON.parse(await readFile('notes/partition-integration-baseline.json','utf8'));
+        const transition=partition.files[file];
+        if(transition?.previousCanonicalHash===canonicalHash(frozen)&&transition.canonicalSha256===currentHash)return;
+      }
       // Accept the exact policy updates authorized since the frozen baseline.
       if(file==='MASTER_DEED_RULES.md' &&
         canonicalHash(frozen)==='9e794cfcdd1f4559c4014f3a26c2d6b3e5aa512b467bbf531b12c50c20e056f9' &&

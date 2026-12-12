@@ -106,6 +106,11 @@ export async function validateDeedTemplate(bytes: Uint8Array, instrument: Instru
       const missing = contract.fields.filter(field => !tags.has(norm(field.placeholder)));
       if (missing.length) throw new Error(`The replacement omits configured fields: ${missing.map(field => '<' + field.placeholder + '>').join(', ')}. Restore their placeholders; existing field definitions and saved values must be retained.`);
     }
+    if (profile === 'partition') {
+      const { validatePartitionTemplate } = await import('./partition-template');
+      await validatePartitionTemplate(bytes);
+      return { valid: true, preservationVersion: DEED_PRESERVATION_VERSION, errors: [], detectedPlaceholders: [], omittedPlaceholders: [] };
+    }
     if (profile === 'release') return validateReleaseTemplate(bytes, contract);
     if (profile === 'reconveyance') return validateReconveyanceTemplate(bytes);
     if (profile === 'sale') return validateSaleDeedTemplate(bytes, filename, undefined, contract);
@@ -2801,7 +2806,7 @@ export function removeSourceTypingStamp(xml: string): string {
 /** Append reviewed plans and the optional typing stamp in their final Word order. */
 export async function appendRegistrationPlans(
   blob: Blob,
-  plans: { schedule: number; png: Uint8Array }[],
+  plans: { schedule: number; png: Uint8Array; label?: string }[],
   typingStamp?: { name: string; mobile: string; place?: string },
 ): Promise<Blob> {
   const stampMobile = deedMobile(typingStamp?.mobile || '');
@@ -2826,7 +2831,7 @@ export async function appendRegistrationPlans(
     const imageName = `deedcraft-plan-${plan.schedule}.png`;
     entries.push({ name: `word/media/${imageName}`, data: plan.png });
     rels = rels.replace('</Relationships>', `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${imageName}"/></Relationships>`);
-    const title = escapeXml(`PLAN FOR REGISTRATION — SCHEDULE ${plan.schedule}`);
+    const title = escapeXml(`PLAN FOR REGISTRATION — ${plan.label || `SCHEDULE ${plan.schedule}`}`);
     planParagraphs.push(
       '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' +
       `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="28"/></w:rPr><w:t>${title}</w:t></w:r></w:p>` +

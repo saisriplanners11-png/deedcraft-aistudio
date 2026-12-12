@@ -33,6 +33,7 @@ export function WorkflowNavigation({ steps, current, completed, attention, title
 
   return <nav className="workflow-navigation" aria-label="Deed steps" data-expanded={expanded}>
     <div className="workflow-rail-header">
+      <div className="studio-rail-brand"><span aria-hidden="true">D</span><strong>DeedCraft</strong></div>
       <button type="button" className="workflow-rail-toggle" aria-label={toggleLabel} title={toggleLabel} aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded(value => !value)}>
         <ToggleIcon size={19} aria-hidden="true" />
       </button>
@@ -41,6 +42,7 @@ export function WorkflowNavigation({ steps, current, completed, attention, title
       <div className="workflow-nav-context">
         <strong>{title}</strong>
         <span>{completeCount} of {steps.length} sections complete</span>
+        <progress className="studio-rail-progress" aria-label="Sections complete" max={steps.length} value={completeCount} />
         <button type="button" aria-current={current === -1 ? 'page' : undefined} onClick={() => onNavigate(-1)}><LayoutGrid size={16} aria-hidden="true" />Draft overview</button>
       </div>
       <ol ref={list} className="workflow-steps">{steps.map((step, position) => {
@@ -63,7 +65,7 @@ export function WorkflowNavigation({ steps, current, completed, attention, title
       })}</ol>
       <div className="workflow-mobile-navigation">
         <button type="button" aria-label="Back to last viewed step" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /></button>
-        <label htmlFor="mobile-step"><span>Jump to section</span><select id="mobile-step" value={current} onChange={event => onNavigate(Number(event.target.value))}>
+        <label htmlFor="mobile-step"><span>Jump to section</span><select id="mobile-step" aria-label="Jump to section" value={current} onChange={event => onNavigate(Number(event.target.value))}>
           <option value={-1}>Draft overview</option>{steps.map((step, i) => <option key={step.id} value={step.id}>{i + 1}. {step.label}</option>)}
         </select></label>
         <button type="button" aria-label="Next section" disabled={index === steps.length - 1} onClick={() => onNavigate(steps[index + 1]?.id ?? steps[0].id)}><ArrowRight size={16} aria-hidden="true" /></button>

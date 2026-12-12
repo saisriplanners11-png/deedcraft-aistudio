@@ -23,7 +23,10 @@ describe('multi-instrument registry', () => {
     expect(releaseGate('reconveyance', 'title-deed').ready).toBe(true);
     expect(releaseGate('release','family-release').ready).toBe(true);
     expect(releaseGate('release','co-owner-release').ready).toBe(true);
-    expect(LEGAL_REFERENCES).toHaveLength(24);
+    expect(releaseGate('partition', 'family-partition').ready).toBe(true);
+    expect(releaseGate('partition', 'co-owner-partition').ready).toBe(true);
+    expect(LEGAL_REFERENCES).toHaveLength(26);
+    expect(releaseGate('partition', 'co-owner-partition').reference?.templateVersionId).toBe('partition-deed-v2');
   });
 
   it('persists instrument and definition version through source-backed projections', () => {

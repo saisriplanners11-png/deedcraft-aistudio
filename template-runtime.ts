@@ -1,3 +1,4 @@
+import { scheduleRecords, linkDocumentRecordsForSchedule } from './logic';
 export { ALL_FIELDS, GROUPS, LINK_OPTIONS, groupsForStep } from './fields';
 // Bundled for Node with a filesystem implementation of template.ts.
 export { mergeValues, rewritesFor, scheduleMergesFor, deedFilename } from './merge';
@@ -42,6 +43,7 @@ const nonSaleSampleCases = {
   'municipal-gift': [['municipal-gift', 'Municipal Gift']],
   agreement_of_sale: [['with-possession', 'With Possession'], ['without-possession', 'Without Possession']],
   power_of_attorney: [['general-power-of-attorney', 'General Power of Attorney'], ['general-power-of-attorney-family', 'General Power of Attorney Family']],
+  partition: [['co-owner-partition', 'Co-owner Partition'], ['family-partition', 'Family Partition']],
   release: [['co-owner-release', 'Co-owner Release'], ['family-release', 'Family Release']],
   reconveyance: [['title-deed', 'TITLE DEED'], ['mortgage-deed-person-to-person-and-bank-to-person', 'MORTGAGE DEED (PERSON TO PERSON and bank to person)']],
 };
@@ -69,6 +71,24 @@ export async function renderSample(id: string, source: DeedTemplateSource, famil
     const definition = DEED_DEFINITIONS[instrumentId];
     state.deedType = definition.legacyType;
     state.draft = variant[1];
+  }
+  if (instrumentId === 'partition') {
+    state.additionalClaimants = [];
+    const ids = [state.primaryExecutantId || 'primary', ...state.additionalExecutants.map(record => record.id)];
+    if (ids.length < 2) { ids.push('partition-second'); state.additionalExecutants.push({ id: 'partition-second', values: { ...state.form, executantName: 'SECOND SAMPLE PARTITIONER' }, docNames: [] }); }
+    const original = scheduleRecords(state)[0];
+    state.form.partitionDeclaredValue = '1000000';
+    state.additionalSchedules = ids.slice(1).map((id, index) => ({ ...original, id: 'partition-part-' + index, values: { ...original.values, partitionDeclaredValue: '500000' } }));
+    state.partitionData = { familyRelationship: 'family members', schedules: ids.map((id, index) => ({ id: 'partition-schedule-' + index, partitionerId: id, partIds: [index === 0 ? 'primary' : 'partition-part-' + (index - 1)], setDescription: index === 0 ? 'Original' : 'Duplicate' })) };
+    let titleRecords = linkDocumentRecordsForSchedule(state, 'primary').filter(record => record.values.linkDocNo);
+    if (!titleRecords.length) titleRecords = [{ id: 'sample-partition-title', docNames: [], values: { linkOption: 'linkDoc', linkDocType: 'Sale Deed', linkDocNo: '1234/2020', linkDocDate: '2020-01-02', linkSro: 'Sample SRO', linkSroCode: '101' } }];
+    const partIds = state.partitionData.schedules.flatMap(schedule => schedule.partIds);
+    state.linkRecordsBySchedule = Object.fromEntries(partIds.map((partId, index) => [
+      partId, titleRecords.map(record => ({ ...structuredClone(record), id: `partition-title-${index}-${record.id}` })),
+    ]));
+    if (original.structureDetails) state.structureDetailsBySchedule = Object.fromEntries(
+      partIds.map(partId => [partId, structuredClone(original.structureDetails!)]),
+    );
   }
   if (instrumentId === 'release') {
     state.deedType = 'Release';
