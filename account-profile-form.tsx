@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LanguageToggle } from './ui-language/LanguageToggle';
 import { ArrowLeft, House, LogOut } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import { auth } from './account';
@@ -47,6 +48,7 @@ export function AccountProfileForm({ user, onDone }: { user: User; onDone: () =>
       <nav className="dc-profile-nav" aria-label="Profile navigation">
         <button type="button" onClick={onDone}><ArrowLeft size={18} aria-hidden="true" /> Back</button>
         <a href="/"><House size={18} aria-hidden="true" /> Home</a>
+        <LanguageToggle />
       </nav>
       <h1 id="dc-profile-title">Your profile</h1>
       <section className="dc-verification" aria-labelledby="dc-email-title">

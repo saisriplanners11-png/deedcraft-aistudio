@@ -7,6 +7,7 @@ import { POLICY_VERSION } from './account-profile';
 import { AccountProfileForm } from './account-profile-form';
 import { AccountPolicies } from './account-policies';
 import { AccountAdmin } from './account-admin';
+import { LanguageToggle } from './ui-language/LanguageToggle';
 
 export function AccountGate({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<Session | null | undefined>(undefined);
@@ -78,6 +79,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
   }
   if (active && mode !== 'Update password') return <div key={active.user.id} className="dc-account-workspace">
     <nav className="dc-account-bar" aria-label="Account">
+      {(adminPage || !['/', '/index.html'].includes(location.pathname)) && <LanguageToggle />}
       {admin && <a className="dc-account-button dc-account-profile" href="/?admin=1"><ShieldCheck size={18} aria-hidden="true" /> Admin dashboard</a>}
       <span className="dc-account-email">{active.user.email}</span>
       <button className="dc-account-button dc-account-profile" disabled={busy} onClick={() => setEditingProfile(true)}>
@@ -99,6 +101,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
       <p>Draft details sync to your account. Source files stay on the device where you add them.</p>
     </section>
     <section className="dc-auth-panel" aria-labelledby="dc-auth-title">
+    <LanguageToggle />
     <h1 id="dc-auth-title">{adminPage && mode === 'Sign in' ? 'Admin sign in' : mode}</h1>
     <p>{mode === 'Create account' ? 'Create your account, verify your email, then complete your profile.' :
       mode === 'Verify email' ? 'Open the link in your email, then sign in to complete your profile.' :

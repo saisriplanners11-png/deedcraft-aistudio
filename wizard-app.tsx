@@ -1,4 +1,5 @@
 import { partitionPartLabel } from './partition';
+import { LanguageToggle } from './ui-language/LanguageToggle';
 import { PartitionPreview } from './partition-preview';
 import { PartitionWorkspace } from './partition-workspace';
 import { session } from './account';
@@ -1630,7 +1631,7 @@ export default function WizardApp() {
     />
     <UnverifiedReviewDialog review={pendingReviews[0] || null} onConfirm={confirmUnverified} onDismiss={dismissUnverified} />
     <a className="skip-link" href="#workspace-main">Skip to content</a>
-    <header className="app-top"><a href="#" className="brand" onClick={event => { event.preventDefault(); void showLibrary(); }}><span className="brand-mark" aria-hidden="true">D</span><span className="brand-name">DeedCraft <small>MULTI-INSTRUMENT</small></span></a><div className="header-actions"><button type="button" className="theme-toggle" onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}</button>{!libraryView && <IconButton icon={FolderOpen} label="Saved deeds" onClick={() => void showLibrary()} />}<button type="button" onClick={() => { void (async () => { if (await saveBeforeSwitch()) setTemplatesView(true); })(); }}><FileText size={16} aria-hidden="true" />Templates</button><button className="new-deed" disabled={creatingDeed} aria-busy={creatingDeed} onClick={() => void createDeed()}><Plus size={16} aria-hidden="true" />{creatingDeed ? 'Preparing…' : 'New deed'}</button></div></header>
+    <header className="app-top"><a href="#" className="brand" onClick={event => { event.preventDefault(); void showLibrary(); }}><span className="brand-mark" aria-hidden="true">D</span><span className="brand-name">DeedCraft <small>MULTI-INSTRUMENT</small></span></a><div className="header-actions"><button type="button" className="theme-toggle" onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}</button>{!libraryView && <IconButton icon={FolderOpen} label="Saved deeds" onClick={() => void showLibrary()} />}<LanguageToggle /><button className="new-deed" disabled={creatingDeed} aria-busy={creatingDeed} onClick={() => void createDeed()}><Plus size={16} aria-hidden="true" />{creatingDeed ? 'Preparing…' : 'New deed'}</button></div></header>
     {templateLibraryError && <p className="notice" role="alert">Shared template library: {templateLibraryError} <button onClick={() => void refreshPublishedTemplate()}>Retry</button></p>}
     {templatesView ? <TemplateLibrary onClose={() => setTemplatesView(false)} onPublished={() => void refreshPublishedTemplate()} /> : libraryView ? <main id="workspace-main" tabIndex={-1} className="saved-deeds-dashboard">
       <section className="draft-options" aria-labelledby="draft-options-title">
@@ -1755,7 +1756,7 @@ export default function WizardApp() {
             <div className="workflow-section-heading"><div><h2 id="setup-deed-title">Deed &amp; draft form</h2><p>Select the legal instrument and the form to use.</p></div></div>
             <div className="setup-card-content setup-fields">
               <PlacementSlot sectionId="setup-deed" anchorFieldId="instrumentId" position="before" />
-              <label className="setup-field"><span>Deed type <span lang="te">దస్తావేజు రకం</span></span>
+              <label className="setup-field"><span>Deed type </span>
                 <select value={draft.instrumentId} onChange={event => dispatch({ type: 'instrument', instrumentId: event.target.value as Draft['instrumentId'] })}>
                   {INSTRUMENT_IDS.map(id => <option key={id} value={id}>{DEED_DEFINITIONS[id].label}</option>)}
                 </select>
@@ -1763,7 +1764,7 @@ export default function WizardApp() {
               </label>
               <PlacementSlot sectionId="setup-deed" anchorFieldId="instrumentId" position="after" />
               <PlacementSlot sectionId="setup-deed" anchorFieldId="variantId" position="before" />
-              <label className="setup-field"><span>{draft.instrumentId === 'sale' ? 'Sale document' : 'Draft form'} <span lang="te">ముసాయిదా రూపం</span></span>
+              <label className="setup-field"><span>{draft.instrumentId === 'sale' ? 'Sale document' : 'Draft form'} </span>
                 <select value={draft.variantId} onChange={event => dispatch({ type: 'instrument', instrumentId: draft.instrumentId, variantId: event.target.value })}>
                   {draft.instrumentId === 'sale' ? <>{!SALE_DOCUMENT_OPTIONS.some(option => saleVariant(option.id) === draft.variantId) && <option value={draft.variantId}>{deedDefinition.variants.find(option => option.id === draft.variantId)?.label || draft.variantId}</option>}{SALE_DOCUMENT_OPTIONS.map(option => <option key={option.id} value={saleVariant(option.id)}>{option.label}</option>)}</> : deedDefinition.variants.map(variant => <option key={variant.id} value={variant.id}>{variant.label}</option>)}
                 </select>
@@ -1778,7 +1779,7 @@ export default function WizardApp() {
           </section>
           {isPartition && <PartitionWorkspace draft={draft} state={state} dispatch={dispatch} step={step} onNavigate={goto} />}
           {!partitionCashActive && <section className="setup-card" aria-labelledby="setup-property-title">
-            <div className="workflow-section-heading"><div><h2 id="setup-property-title">Property type <span lang="te">ఆస్తి రకం</span></h2><p>Choose the property covered by this schedule.</p></div></div>
+            <div className="workflow-section-heading"><div><h2 id="setup-property-title">Property type </h2><p>Choose the property covered by this schedule.</p></div></div>
             <div className="setup-card-content"><PlacementSlot sectionId="setup-property" anchorFieldId="category" position="before" />{!isPartition && <IconButton label={`Delete property schedule ${activePropertyIndex + 1}`} onClick={() => dispatch({ type: 'remove-record', role: 'property', record: activePropertyId })} />}
               <ScheduleTypeControl partition={isPartition} municipal={municipalGift} key={activePropertyId} scheduleNumber={isPartition ? (draft.partitionData?.schedules.find(schedule => schedule.partIds.includes(activePropertyId))?.partIds.indexOf(activePropertyId) ?? 0) + 1 : activePropertyIndex + 1} category={propertyRecords.find(record => record.id === activePropertyId)?.category || ''} stage={propertyRecords.find(record => record.id === activePropertyId)?.values[propertyRecords.find(record => record.id === activePropertyId)?.category === 'Flat' ? 'flatStage' : 'houseStage'] || ''} onChange={(value, stage) => { edit('property', activePropertyId, 'category', value); if (stage) edit('property', activePropertyId, value === 'Flat' ? 'flatStage' : 'houseStage', stage); }} /><PlacementSlot sectionId="setup-property" anchorFieldId="category" position="after" /><PlacementSlot sectionId="setup-property" /></div>
           </section>}

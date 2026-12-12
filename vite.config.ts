@@ -74,7 +74,9 @@ export default defineConfig(({ mode }) => {
   const geminiVisionModel = env.GEMINI_VISION_MODEL || geminiModel;
   const geminiVerifyModel = env.GEMINI_VERIFY_MODEL || geminiVisionModel;
   return {
-    plugins: [react(), tailwindcss(), accountPlugin, templateLibraryApi(env), aiProxy(env), referencePlanApi(env), applicationApi(env)],
+    plugins: [react({ jsxImportSource: '/ui-language' }), tailwindcss(), accountPlugin, templateLibraryApi(env), aiProxy(env), referencePlanApi(env), applicationApi(env)],
+    resolve: { alias: { '/ui-language/jsx-runtime': resolve(__dirname, 'ui-language/jsx-runtime.ts'), '/ui-language/jsx-dev-runtime': resolve(__dirname, 'ui-language/jsx-dev-runtime.ts') } },
+    optimizeDeps: { exclude: ['/ui-language/jsx-runtime', '/ui-language/jsx-dev-runtime'] },
     define: {
       // Model choice is not a secret, so it can be baked in.
       'process.env.EXTRACT_MODEL': JSON.stringify(geminiExtraction ? geminiExtractModel : (env.EXTRACT_MODEL ?? '')),

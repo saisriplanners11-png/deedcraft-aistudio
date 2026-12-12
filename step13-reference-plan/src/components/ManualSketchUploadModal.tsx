@@ -341,7 +341,6 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
                     className="w-16 h-16 object-contain rounded-lg bg-white border border-slate-200 shrink-0 p-1"
                   />
                   <div className="space-y-0.5">
-                    <div className="text-xs font-bold text-slate-900">{sample.teluguTitle}</div>
                     <div className="text-[11px] text-slate-600 font-medium">{sample.title}</div>
                     <div className="text-[10px] text-slate-500 line-clamp-1">{sample.description}</div>
                   </div>

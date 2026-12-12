@@ -123,7 +123,6 @@ export function PropertyDetailsSection({ property, boundaries, onChange }: { pro
           <div style={css('display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px')}>
             <div>
               <div style={css(`font-family:${C.serif};font-size:14px;font-weight:600;color:${C.ink}`)}>House / Shed {index + 1} Measurements &amp; Sketch Drawing</div>
-              <div style={css(`font-family:${C.telugu};font-size:11px;color:${C.mutedSoft};margin-top:2px`)}>ఇంటి కొలతలు &amp; స్కెచ్ డ్రాయింగ్</div>
             </div>
             <label style={css(`display:flex;align-items:center;gap:7px;font-size:11.5px;color:${C.body};white-space:nowrap;cursor:pointer`)}>
               <input type="checkbox" checked={item.showMeasurements !== false} onChange={e => patchHouse(index, { showMeasurements: e.target.checked })} />

@@ -1352,6 +1352,7 @@ export const PlanPreview: React.FC<PlanPreviewProps> = ({
         <div
           ref={printContainerRef}
           id="printable-plan-document"
+          translate="no"
           className="w-full max-w-[800px] bg-white text-black p-[3.5px] border-[3.5px] border-black shadow-[0_12px_32px_rgba(15,23,42,0.12)] print:shadow-none print:w-full print:max-w-none box-border relative mx-auto print:h-[calc(297mm-0.65in)] print:min-h-[calc(297mm-0.65in)] print:max-h-[calc(297mm-0.65in)]"
           style={{ fontFamily: '"Times New Roman", Times, serif' }}
         >

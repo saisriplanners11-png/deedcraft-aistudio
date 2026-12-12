@@ -72,7 +72,6 @@ export function Section({ title, telugu, aside, children }: { title: string; tel
     <section className="deed-section" style={css(`background:${C.paper};border:1px solid ${C.rule};border-top:2px solid ${C.ink}`)}>
       <div style={css(`padding:13px 18px;border-bottom:1px solid ${C.rule};display:flex;align-items:baseline;gap:12px;flex-wrap:wrap`)}>
         <h2 style={css(`margin:0;font-family:${C.serif};font-size:17px;font-weight:600`)}>{title}</h2>
-        {telugu && <span className="section-telugu" lang="te">{telugu}</span>}
         {aside ? <span style={css('margin-left:auto')}>{aside}</span> : null}
       </div>
       <div style={css('padding:18px')}>{children}</div>
