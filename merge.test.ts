@@ -95,7 +95,7 @@ describe('property H.No./PTIN pair output', () => {
 
 describe('Optional party percentages', () => {
   it('allows independent optional percentages without requiring other parties or a 100% total', () => {
-    const state = { ...initialState, additionalExecutants: [{ id: 'second', values: { executantName: 'SECOND' }, docNames: [] }], vendorSharesBySchedule: {} as Record<string, Record<string, string>> };
+    const state = { ...initialState, saleDocument: 'undivided' as const, additionalExecutants: [{ id: 'second', values: { executantName: 'SECOND' }, docNames: [] }], vendorSharesBySchedule: {} as Record<string, Record<string, string>> };
     expect(mergeValues(state)['Executant Share']).toBe('');
     expect(generationBlockers(state).filter(item => item.id.startsWith('vendor-share'))).toEqual([]);
     state.vendorSharesBySchedule = { primary: { primary: '40' } };

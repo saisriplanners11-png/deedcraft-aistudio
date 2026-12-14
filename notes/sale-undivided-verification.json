@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-14",
+  "option": "Sale with Undivided Share",
+  "variantId": "sale-with-undivided-share",
+  "usesExistingFields": true,
+  "preservationVersion": "2026-12-14.1",
+  "behavior": [
+    "Share controls shown only for the explicit Sale share option",
+    "Saved inactive shares retained, omitted from validation and Word",
+    "Entered shares print only in operative point 2",
+    "Historical acquisition and flat land UDS remain independent",
+    "Sale v14 ordinary opening reused without authority requirements"
+  ],
+  "checks": {
+    "typecheck": "passed",
+    "focusedTests": "113 passed",
+    "authorityAndShareTests": "20 passed",
+    "browser": "8 party visibility cases, save/reload, setup option; no page errors",
+    "defaultWordDownloads": "32 passed across four modes and eight property branches",
+    "build": "passed: production build, all generated-document regressions, 42 test files / 464 tests",
+    "diffCheck": "passed"
+  },
+  "deployed": false
+}

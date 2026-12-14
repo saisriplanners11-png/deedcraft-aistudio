@@ -5,6 +5,8 @@
 // `ph` names match the template exactly, including its own spelling
 // (`Executant Adhar Number`, `Market of Value Rs./-`).
 
+import { SALE_FINAL_OPTIONS } from './sale-final-fields';
+
 export type FieldType = 'text' | 'number' | 'money' | 'date' | 'month' | 'tel' | 'select' | 'textarea';
 
 export const LOCAL_AUTHORITY_OPTIONS = ['Municipal Corporation', 'Municipal Council', 'Gram Panchayat', 'GHMC'];
@@ -442,6 +444,7 @@ export type LinkOption = { id: string; label: string; telugu: string; note: stri
  * schedule via `supportingRecordRecital`-style recitals only where applicable.
  */
 export const LINK_OPTIONS: LinkOption[] = [
+  ...SALE_FINAL_OPTIONS,
   ...(['Rectification', 'Supplemental'] as const).map(kind => {
     const prefix = kind.toLowerCase() + 'Deed';
     return { id: prefix, label: kind + ' Deed', telugu: '', note: 'Enter this registered amendment to the link/title document separately for this property.', fields: [

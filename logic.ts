@@ -1,3 +1,5 @@
+import { partySharesEnabled } from './sale-options';
+import { SALE_FINAL_OPTIONS, saleFinalRecordErrors } from './sale-final-fields';
 import { partitionValuation, partitionCashErrors } from './partition';
 import { releaseErrors } from './release';
 import type { ReleaseData } from './release';
@@ -428,6 +430,11 @@ export function generationBlockers(state: AppState): MissingDetail[] {
       addRecordField(record, id, `Link document ${index + 2}: ${fieldLabel(id)}`, 'Every linked title document must be recited completely.', 'Linked/title deed or manual entry.', 1);
     }
   });
+  if (state.deedType === 'Sale') for (const [index, property] of scheduleRecords(state).entries()) for (const record of linkDocumentRecordsForSchedule(state, property.id)) {
+    for (const option of SALE_FINAL_OPTIONS.filter(option => record.values.linkOption === option.id || ((!record.values.linkOption || record.values.linkOption === 'linkDoc') && option.fields.some(field => !!record.values[field.id])))) {
+      for (const reason of saleFinalRecordErrors({...record.values,linkOption:option.id})) missing.push({id:'sale-final-'+record.id+'-'+option.id,label:'Schedule '+(index+1)+' · '+option.label,reason,source:'Link Deed & Enclosures',step:1});
+    }
+  }
   for (const side of ['executant', 'claimant'] as const) {
     partyRecords(state, side).forEach((record, index) => {
       const values = record.values;
@@ -472,6 +479,7 @@ export function generationBlockers(state: AppState): MissingDetail[] {
     });
   }
   for (const side of ['executant', 'claimant'] as const) {
+  if (!partySharesEnabled(state)) continue;
   const parties = partyRecords(state, side);
   const vendor = side === 'executant';
   const label = vendor ? 'Vendor' : 'Vendee';

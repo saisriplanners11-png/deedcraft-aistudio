@@ -1,7 +1,7 @@
 const PLACE_NAME_FIELDS = new Set([
   'locality', 'village', 'mandal', 'sro', 'linkSro',
   'rectificationDeedSro', 'supplementalDeedSro',
-  'developmentSro', 'supplementalSro',
+  'developmentSro', 'supplementalSro', 'previousLinkSro', 'earlierLinkSro',
   'localBodyName', 'permissionAuthorityName',
 ]);
 

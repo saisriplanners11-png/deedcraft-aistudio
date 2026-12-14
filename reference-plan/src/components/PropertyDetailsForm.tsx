@@ -115,7 +115,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
       const input = await planDocumentInput(file, controller.signal);
       const extracted = await parseDocumentFile(input, 'property', controller.signal);
       if (controller.signal.aborted) return;
-      
+
       const rawExecs = extracted.executants || (Array.isArray(extracted.executant) ? extracted.executant : (extracted.executant ? [extracted.executant] : []));
       const rawClaims = extracted.claimants || (Array.isArray(extracted.claimant) ? extracted.claimant : (extracted.claimant ? [extracted.claimant] : []));
       const validExecCount = rawExecs.filter(e => e && ((e.name && e.name.trim()) || (e.relativeName && e.relativeName.trim()))).length;
@@ -509,7 +509,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
         return;
       }
     }
-    
+
     onChange({
       ...property,
       plotNo: val,
@@ -615,7 +615,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
       const l = parseDimensionValue(updated.lengthRaw || updated.lengthFeet, isMeters, isMeters ? 10.97 : 36);
       updated.widthFeet = Math.round(w * 100) / 100;
       updated.lengthFeet = Math.round(l * 100) / 100;
-      
+
       const area = Math.round(w * l * 100) / 100;
       if (isMeters) {
         updated.plinthAreaSqMtrs = area;
@@ -771,7 +771,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-900 tracking-tight">1. Property Details</h2>
-            <p className="text-xs text-slate-500">Core property classification, measurements, and location hierarchy</p>
+
           </div>
         </div>
       </div>
@@ -899,9 +899,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
             </div>
           )}
 
-          <p className="text-[10px] text-slate-500">
-            Upload any sale deed, partition deed, gift deed, municipal tax receipt, or layout document. AI will accurately read House Number (H.No), Survey No, Plot No, Dimensions, Area, Boundaries & fill all templates.
-          </p>
+
         </div>
 
         {/* Total Area Sq.Yards */}
@@ -1015,9 +1013,7 @@ export const PropertyDetailsForm: React.FC<PropertyDetailsFormProps> = ({
                     {activeHousesList.length} {activeHousesList.length === 1 ? 'Structure' : 'Structures'}
                   </span>
                 </h3>
-                <p className="text-xs text-slate-600">
-                  ఇంటి లేదా భవనాల కొలతలు, రూఫ్ టైపు మరియు సందుల వివరాలు స్కెచ్‌లో ఆటోమేటిక్‌గా డ్రా అవుతాయి
-                </p>
+
               </div>
             </div>
           </div>

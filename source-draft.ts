@@ -18,7 +18,7 @@ import { definitionFor, instrumentIdForLegacyType, type InstrumentId } from './i
 import type { TemplateFieldCandidate, TemplateFieldValues } from './template-fields';
 import { isWrittenMobile } from './identity-contact';
 
-export const EXTRACTION_VERSION = 'evidence-v13-verified-pages';
+export const EXTRACTION_VERSION = 'evidence-v14-sale-history';
 export type Role = 'property' | 'executant' | 'claimant' | 'payment' | 'link' | 'unassigned' | 'party-person';
 export type Candidate = {
   id: string; field: string; value: string; role: Role; record: string;
@@ -472,7 +472,7 @@ export function appStateFor(draft: Draft): AppState {
     const fields = records.get(id) || {};
     fields[field] = value; records.set(id, fields);
   }
-  const forRole = (role: Role): ValueRecord[] => [...records].filter(([id]) => id.startsWith(role + '|') && !(role === 'executant' && saleDocumentForVariant(draft.variantId) !== 'ordinary' && draft.saleAuthority?.attorneys.some(attorney => id === 'executant|' + attorney.id))).map(([id, fields]) => ({ id: id.split('|')[1], values: fields, docNames: [] }));
+  const forRole = (role: Role): ValueRecord[] => [...records].filter(([id]) => id.startsWith(role + '|') && !(role === 'executant' && ['gpa', 'agpa'].includes(saleDocumentForVariant(draft.variantId)) && draft.saleAuthority?.attorneys.some(attorney => id === 'executant|' + attorney.id))).map(([id, fields]) => ({ id: id.split('|')[1], values: fields, docNames: [] }));
   const extractedProperties = forRole('property').filter(r => r.id !== 'transaction');
   // A newly added schedule must remain visible before any manual field or
   // upload has populated it. Preserve IDs discovered in older multi-property
@@ -548,7 +548,7 @@ export function appStateFor(draft: Draft): AppState {
   const defaultIfUnset = (field: string, value: string) => { if (!derived[field] && !unresolvedFields.includes(field)) derived[field] = value; };
   defaultIfUnset('propState', 'Telangana');
   for (const side of ['executant', 'claimant']) {
-    defaultIfUnset(`${side}PartyType`, side === 'executant' && saleDocumentForVariant(draft.variantId) !== 'ordinary' ? PARTY_CAPACITY_OPTIONS.find(p => p.startsWith('Principal'))! : 'Individual');
+    defaultIfUnset(`${side}PartyType`, side === 'executant' && ['gpa', 'agpa'].includes(saleDocumentForVariant(draft.variantId)) ? PARTY_CAPACITY_OPTIONS.find(p => p.startsWith('Principal'))! : 'Individual');
     if (!(side === 'executant' && draft.gpaExecutantsReplaced)) defaultIfUnset(`${side}Relation`, 'S/O');
   }
   for (const field of ['principalOverride','interestAmount','mortgagePartyMode','bankName','bankBranch','officialDesignation']) derived[field] = values[fieldKey('property', 'primary', field)] || '';
@@ -573,7 +573,7 @@ export function appStateFor(draft: Draft): AppState {
   }
   const partyDefaults = (side: 'executant' | 'claimant', values: Record<string, string>) => ({
     ...values,
-    [`${side}PartyType`]: values[`${side}PartyType`] || (side === 'executant' && saleDocumentForVariant(draft.variantId) !== 'ordinary' ? PARTY_CAPACITY_OPTIONS.find(p => p.startsWith('Principal'))! : 'Individual'),
+    [`${side}PartyType`]: values[`${side}PartyType`] || (side === 'executant' && ['gpa', 'agpa'].includes(saleDocumentForVariant(draft.variantId)) ? PARTY_CAPACITY_OPTIONS.find(p => p.startsWith('Principal'))! : 'Individual'),
     [`${side}Relation`]: values[`${side}Relation`] || (side === 'executant' && draft.gpaExecutantsReplaced ? '' : 'S/O'),
   });
   return {

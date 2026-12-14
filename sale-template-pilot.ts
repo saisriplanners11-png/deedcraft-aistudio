@@ -1,3 +1,4 @@
+import { SALE_FINAL_HASH, SALE_FINAL_OPTIONS, saleFinalRecordErrors } from './sale-final-fields';
 import { readZip, writeZip, replaceRunText, validateSaleDeedTemplate, fillSaleDeed, removeSourceTypingStamp, appendRegistrationPlans, type DeedTemplateSource } from './docx';
 import { compileStructuredTemplate, renderStructuredTemplate, separateStructuredReview, type StructuredContract } from './structured-template';
 import { sha256 } from './template-library-client';
@@ -20,11 +21,30 @@ const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
  * implementation while the remaining deed families migrate. */
 export async function prepareSaleTemplatePilot(bytes: Uint8Array): Promise<{ source: DeedTemplateSource; audit: { sourceHash: string; adaptedHash: string; retainedBindings: string[]; removedRegions: string[] } }> {
   const sourceHash = await sha256(bytes);
-  if (sourceHash !== SALE_PILOT_SOURCE_HASH) throw Error('Sale pilot source hash mismatch. Re-review and explicitly version a changed source.');
+  const finalSource = sourceHash === SALE_FINAL_HASH;
+  if (!finalSource && sourceHash !== SALE_PILOT_SOURCE_HASH) throw Error('Sale pilot source hash mismatch. Re-review and explicitly version a changed source.');
   const entries = await readZip(bytes);
   const document = entries.find(e => e.name === 'word/document.xml');
   if (!document) throw Error('Sale source is missing word/document.xml.');
-  let xml = separateStructuredReview(new TextDecoder().decode(document.data)).generation;
+  let sourceXml = new TextDecoder().decode(document.data);
+  if (finalSource) {
+    // Word saves do not retain the original XML comment. Recognize the exact
+    // approved trailing heading, then use the same body-level review boundary.
+    sourceXml = sourceXml.replace(paragraph, p => text(p).trim() === 'CURRENT TEMPLATE REVIEW CONTROLS - DO NOT PRINT' ? '<!--current-draft-audit-controls-->' + p : p);
+  }
+  let xml = separateStructuredReview(sourceXml).generation;
+  if (finalSource) {
+    xml = xml.replace('<w:body>', '<!--deed-name-case:opening=entered;later=title;other=preserve--><w:body><!--sale-final-v14-->');
+    xml = xml.replace(paragraph, p => {
+      const t = text(p).trim();
+      if (/^\d+\.\S/.test(t)) p = replaceRunText(p, /^(\d+)\./, m => m[1] + '. ');
+      if (/^<\s*(?:END\s+)?IF (?:UNDIVIDED SHARE|CONFIRMING PARTY\/CONSENTING PARTY\/LEGAL HEIR)\s*>$/i.test(t)) return '';
+      p = replaceRunText(p, /<Market of Value ₹\/->/g, () => '<Market of Value Rs./->');
+      p = replaceRunText(p, /<\s*State\s*>/g, () => '<Property State>');
+      // Conditions are evaluated per selected property/party in the Sale executor.
+      return p;
+    });
+  }
   // The later 21-11 master clarification supersedes this older review hint.
   // A source document cannot undo the user's permanent entered-case policy.
   xml = xml.replace('<!--deed-name-case:opening=upper;later=title;other=preserve-->', '<!--deed-name-case:opening=entered;later=title;other=preserve-->');
@@ -45,7 +65,7 @@ export async function prepareSaleTemplatePilot(bytes: Uint8Array): Promise<{ sou
     // The current Sale executor inserts optional allocations as operative point
     // 2 itself. Remove only this exact source slot to avoid a duplicate clause;
     // restore the following source numbers before that insertion renumbers them.
-    if (t === '2. The vendors convey the Schedule Property in the following undivided shares: <Optional Vendor Allocations>. The vendees acquire the Schedule Property in the following undivided shares: <Optional Vendee Allocations>.') return '';
+    if (t.replace(/^2\.\s*THE Vendors/, '2. The vendors') === '2. The vendors convey the Schedule Property in the following undivided shares: <Optional Vendor Allocations>. The vendees acquire the Schedule Property in the following undivided shares: <Optional Vendee Allocations>.') return '';
     for (const marker of [start, end, floor, typed, typedEnd]) if (t === marker) counts.set(marker, (counts.get(marker) || 0) + 1);
     const replacement = t === start ? '<PILOT CAPACITY CATALOGUE>' : t === end ? '<PILOT END CAPACITY>' : t === typed ? '<PILOT TYPING CATALOGUE>' : t === typedEnd ? '<PILOT END TYPING>' : undefined;
     if (replacement) return replaceRunText(p, /^[\s\S]+$/, () => replacement);
@@ -65,7 +85,7 @@ export async function prepareSaleTemplatePilot(bytes: Uint8Array): Promise<{ sou
   xml = xml.replace(paragraph, p => {
     const t = text(p).trim();
     if (/^NOW THIS SALE DEED WITNESSETH AS FOLLOWS/.test(t)) { operative = true; return p; }
-    if (operative && /^\d+\.\s/.test(t)) return replaceRunText(p, /^(\s*)(\d+)\./, m => m[1] + (Number(m[2]) > 2 ? Number(m[2]) - 1 : Number(m[2])) + '.');
+    if (operative && /^\d+\.\s*/.test(t)) return replaceRunText(p, /^(\s*)(\d+)\./, m => m[1] + (Number(m[2]) > 2 ? Number(m[2]) - 1 : Number(m[2])) + '.');
     if (t) operative = false;
     return p;
   });
@@ -121,7 +141,12 @@ export async function renderSaleTemplatePilot(bytes: Uint8Array, state: AppState
   if (attachments.typingStamp && (!attachments.typingStamp.name.trim() || !isMobileNumber(attachments.typingStamp.mobile))) errors.push('Enter the name and a 10-digit mobile number for the Typed By stamp.');
   if (errors.length) throw Error(errors.join(' '));
   const { source, audit } = await prepareSaleTemplatePilot(bytes);
+  if (audit.sourceHash === SALE_FINAL_HASH) {
+    const errors = scheduleRecords(state).flatMap((property, index) => linkDocumentRecordsForSchedule(state, property.id).flatMap(record => SALE_FINAL_OPTIONS.filter(option => record.values.linkOption === option.id || ((!record.values.linkOption || record.values.linkOption === 'linkDoc') && option.fields.some(field => !!record.values[field.id]))).flatMap(option => saleFinalRecordErrors({...record.values,linkOption:option.id}).map(error => 'Schedule '+(index+1)+': '+error))));
+    if (errors.length) throw Error(errors.join(' '));
+  }
   const values = mergeValues(state), schedules = scheduleMergesFor(state);
+  values['Sale Final v14'] = String(audit.sourceHash === SALE_FINAL_HASH);
   const placeName = (value: string | undefined, label: string) => value?.trim().replace(new RegExp('(?:\\s+' + label + ')+$', 'i'), '') || '';
   for (const schedule of schedules) for (const record of [schedule.values, schedule.titleValues].filter(Boolean) as Record<string,string>[]) {
     record.Village = placeName(record.Village, 'Village');

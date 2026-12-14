@@ -13,7 +13,7 @@ import { readZip, writeZip, replaceRunText, formatDeedSignatureCaptions } from '
 
 export const STRUCTURED_RELEASE_ID='category-1-structured-release-1';
 export const STRUCTURED_RELEASE_VERSIONS={
-  sale:'sale-deed-v13',release:'release-deed-v3',gift:'gift-deed-v8',
+  sale:'sale-deed-v14',release:'release-deed-v3',gift:'gift-deed-v8',
   municipal:'gift-municipal-v5',agreement:'agreement-sale-gpa-v6',gpa:'general-poa-v5',
   bank:'reconveyance-deed-v3',person:'reconveyance-person-v2',
 } as const;
@@ -39,7 +39,7 @@ export function structuredReleaseKey(state:AppState):StructuredReleaseKey{
     default:throw Error('No structured release template is registered for this deed.');
   }
 }
-export const structuredReleaseKeyForVersion=(id:string)=>Object.entries(STRUCTURED_RELEASE_VERSIONS).find(([,version])=>version===id)?.[0] as StructuredReleaseKey|undefined;
+export const structuredReleaseKeyForVersion=(id:string)=>Object.entries({...STRUCTURED_RELEASE_VERSIONS,...(id==='sale-deed-v13'?{sale:'sale-deed-v13'}:{})}).find(([,version])=>version===id)?.[0] as StructuredReleaseKey|undefined;
 
 export async function prepareStructuredRelease(key:StructuredReleaseKey,bytes?:Uint8Array){
   return handlers[key].prepare(bytes||await loadTemplate(STRUCTURED_RELEASE_VERSIONS[key]));
@@ -48,7 +48,7 @@ export async function prepareStructuredRelease(key:StructuredReleaseKey,bytes?:U
 /** One production dispatch path. Explicit custom sources never enter this path. */
 export async function renderStructuredRelease(state:AppState,versionId:string,bytes?:Uint8Array){
   const key=structuredReleaseKey(state);
-  if(STRUCTURED_RELEASE_VERSIONS[key]!==versionId)throw Error('The structured template does not match the selected deed/party opening.');
+  if(STRUCTURED_RELEASE_VERSIONS[key]!==versionId && !(key==='sale' && versionId==='sale-deed-v13'))throw Error('The structured template does not match the selected deed/party opening.');
   for(const side of ['executant','claimant'] as const){
     const ids=new Set<string>([(side==='executant'?state.primaryExecutantId:state.primaryClaimantId)||'primary']);
     for(const record of side==='executant'?state.additionalExecutants:state.additionalClaimants){
@@ -63,7 +63,7 @@ export async function renderStructuredRelease(state:AppState,versionId:string,by
   const document=parts.find(part=>part.name==='word/document.xml')!;
   let formHeading=0;
   const sourceXml=key==='bank'?formatDeedSignatureCaptions(new TextDecoder().decode(document.data),partyRecords(state,'executant').length,partyRecords(state,'claimant').length):new TextDecoder().decode(document.data);
-  const xml=sourceXml.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g,p=>{
+  const xml=sourceXml.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g,(p,offset:number)=>{
     const wording=[...p.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(m=>m[1]).join('');
     // A repeated identity must not repeat the source's continuation section.
     // The stamp executor has already installed the requested empty-paragraph
@@ -84,7 +84,9 @@ export async function renderStructuredRelease(state:AppState,versionId:string,by
         content=content.replace(/(<w:pPr\b[^>]*>)/,'$1<w:jc w:val="'+alignment+'"/>');
         return '<w:tc><w:tcPr><w:tcW w:w="2500" w:type="pct"/></w:tcPr>'+content+'</w:tc>';
       };
-      return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="'+Math.floor(width/2)+'"/><w:gridCol w:w="'+Math.floor(width/2)+'"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>'+cell(signatures[1],'left')+cell(signatures[2],'right')+'</w:tr></w:tbl>';
+      const nested=sourceXml.lastIndexOf('<w:tc>',offset)>sourceXml.lastIndexOf('</w:tc>',offset);
+      // Word requires a paragraph after a nested table at the end of a cell.
+      return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="'+Math.floor(width/2)+'"/><w:gridCol w:w="'+Math.floor(width/2)+'"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>'+cell(signatures[1],'left')+cell(signatures[2],'right')+'</w:tr></w:tbl>'+(nested?'<w:p/>':'');
     }
     return p;
   });

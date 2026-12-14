@@ -1,7 +1,7 @@
 {
   "candidateVersion": "sale-structured-pilot-1",
   "sourceHash": "ad5c7152db5e8bc0445fba71071f94b327caf1d3cea00cf3497671ce93a7cc55",
-  "outputDirectory": "tmp/sale-template-pilot/run-1796140424884",
+  "outputDirectory": "tmp/sale-template-pilot/run-1797231783751",
   "defaultsActivated": false,
   "sourceAudit": {
     "sourceHash": "ad5c7152db5e8bc0445fba71071f94b327caf1d3cea00cf3497671ce93a7cc55",
@@ -306,32 +306,32 @@
   "cases": [
     {
       "id": "ordinary-plot",
-      "sha256": "0d49891cdd2ddc00ce440df7cc624283d833b547a62647bbcf4f4b43bca227d2",
+      "sha256": "6aae3e8fd6d2671c40d62306b24735fb6d91bcedc50b876942259629ca3c1c90",
       "passed": true
     },
     {
       "id": "ordinary-open",
-      "sha256": "b2f09a54520586e9edfb662fc9b92ad1982ada890db53ed634eb8e1073694ea5",
+      "sha256": "91091b26a14212a9767996c76b4b562ee25782db65d9a272b3121fdccf7a658a",
       "passed": true
     },
     {
       "id": "ordinary-part",
-      "sha256": "43c8656d2b9ffa63aaa3a353d9481f9b8983f71eebd830f8b71b94ff940bc6cc",
+      "sha256": "ca88651ac1f8329d51c9eef94350a52d9e8c34a9f75a1dc2bdb95c138736b68d",
       "passed": true
     },
     {
       "id": "ordinary-dismantled",
-      "sha256": "60d8656bec7450331fe7bcf6365f10585797336db65c82e6bec946b55427940b",
+      "sha256": "cb8588f430fb518076fea246b01ca518be87382429dd877584593796a6f91457",
       "passed": true
     },
     {
       "id": "ordinary-house-finished",
-      "sha256": "c71edcc9c3a0d145ead543c735537d149792ea702984f948bc22edcb8cfaa376",
+      "sha256": "f9c92c8bf217f00d714f178cdb3ba200ad77234fec0a33513e2adc1f5b549b57",
       "passed": true
     },
     {
       "id": "ordinary-house-semi",
-      "sha256": "a4f5c1ddf9097c9db44c427ba6ecab2c0cddc2645d423612a1dfc60ee561166e",
+      "sha256": "54e4b1d9943e4d37ac8e0f620846a0dea70cfbf1a041d1e4b4991d79becc14da",
       "passed": true
     },
     {
@@ -346,32 +346,32 @@
     },
     {
       "id": "gpa-plot",
-      "sha256": "aa97c153543289dd93e36f8dbe90a669697a6b3eb8655eb13382db0ffd2f2871",
+      "sha256": "89151853801dc7a076c67f7809af002a4b6acae44ac7edd1bb9fc5e566b4fafe",
       "passed": true
     },
     {
       "id": "gpa-open",
-      "sha256": "9b5bf759b48b1773333a021a55cf7d4e1f4a138000fbf3826d2fc3dead3bf159",
+      "sha256": "b2312626c8f2042601a6043190cc4ec79f03ea477c21e441d61243dbbdcb350d",
       "passed": true
     },
     {
       "id": "gpa-part",
-      "sha256": "5ee1c1507e2bb50d309d653bf512ae9b5f788037214b7057b65fcfa136975ef2",
+      "sha256": "52f8a1e27349bf35f1bd9dd0cdc967495a02c106a58af155f563575e1ce71940",
       "passed": true
     },
     {
       "id": "gpa-dismantled",
-      "sha256": "e1f2f80484f06991f771e9bb84080ad6548d06cdb7dac47b470a84a39593c3b0",
+      "sha256": "b4c1dc7bacc38ce5700652ff93048b8438cd1d08e5d13aabd472faabcef33f4a",
       "passed": true
     },
     {
       "id": "gpa-house-finished",
-      "sha256": "4e026be1ace6f6adc363048d71352d08e7c35c2daa21175706c41daa35f2385e",
+      "sha256": "8803861e5a48352e3ad7f06c13171bd72b9952016bcd72093577236a2976f002",
       "passed": true
     },
     {
       "id": "gpa-house-semi",
-      "sha256": "15640499c871322710e9579e118df93c919b9165d1c845b3b99110bc54889262",
+      "sha256": "074287ecf583bfd8e0907580ab499a599ae3ff7c4765f83b75afa4f9429d14b8",
       "passed": true
     },
     {
@@ -386,32 +386,32 @@
     },
     {
       "id": "agpa-plot",
-      "sha256": "86aef2291a7d4a5f27712e6b0d7796e7adcae531136687b7d8c62aec0339a1af",
+      "sha256": "a6ed2dbfe42979f8df4d5de3fc9831346b5ac4502dee263841edb7bea50344a0",
       "passed": true
     },
     {
       "id": "agpa-open",
-      "sha256": "6aea4ae9b84bf874b5827d761b9a14bb93f3854ea2eb50f5b0c13bdb66efa76d",
+      "sha256": "94242cfa6f72482a432da923156f3382eead7f0229d0aac4f17168e7f4cf3380",
       "passed": true
     },
     {
       "id": "agpa-part",
-      "sha256": "1c4722487d4abe4830a5d817f81ef11db9e19f806a066834a92c020878c909e4",
+      "sha256": "e50f9ed09b7060a4d16ec45e27c983354475c8e8baacb1f159f3c58224c3f202",
       "passed": true
     },
     {
       "id": "agpa-dismantled",
-      "sha256": "f1eb731430a4ce5cbbea5f59130696948817efd8a4b71d04a596b4904fbd3507",
+      "sha256": "c03a300892e2a6bc7f7cfe552c4be9a6d54682d958f30bfbb27f381aef8b27b3",
       "passed": true
     },
     {
       "id": "agpa-house-finished",
-      "sha256": "7bdcdac6011eacd77c22a66132b43e03fad6864bf1fd16f639c6a1e5aff62a81",
+      "sha256": "c326ff6f6920b3d60e946a57c670d550d4b58dbd5345669954573b1f18ba2ae2",
       "passed": true
     },
     {
       "id": "agpa-house-semi",
-      "sha256": "00fe1c0fe99e74df45934a1f2262a168485e1e1750065dd2f37cc967809b3b24",
+      "sha256": "3e3aa8416c531beb188adb20a5be35c719a95b04937879f297273a71021fd359",
       "passed": true
     },
     {
@@ -426,27 +426,27 @@
     },
     {
       "id": "multiple",
-      "sha256": "1fa62801038b25de91e7de832138b9da4a9e89ec9f45e7202fb23858c2335c27",
+      "sha256": "0955db0fd78725dee622fce74cd4050fd8652ab4ceeaad7288548f397d80f55b",
       "passed": true
     },
     {
       "id": "sparse",
-      "sha256": "732ea0ec47da7085c6e3583fbebdbd1ec078512bc18588a19cb3c4a0c16394af",
+      "sha256": "085df3befb7d8d990012070dc52d5488c9483c1856b2d86ee79ee093d55b1587",
       "passed": true
     },
     {
       "id": "entity",
-      "sha256": "72e86153f4215bff0c859d7c219746a3f13809fb6ac73ed9afe54c3829f51a1b",
+      "sha256": "eb1dcb48f2e2d7a469995eed69654b12edaae3c7fb7324247aba4e27c3b048d7",
       "passed": true
     },
     {
       "id": "entered-case",
-      "sha256": "cc58b30b23f7b15c34965c6932f21cfe93a727cd99de39eaaefc8ed56cb388d7",
+      "sha256": "c5106a143d38ccb9a91517188084a8d8d72226a679794c862e119e9a4c406f53",
       "passed": true
     },
     {
       "id": "guardian",
-      "sha256": "a39a9a88c6bc9bdc22e322ecbec5320119da5d0241509a83ef746fb64403a4b7",
+      "sha256": "35048c1beb38f6bcb3eba83839c7b6a1e3330cc1d724a390ecf75889313449bf",
       "passed": true
     },
     {
@@ -456,17 +456,17 @@
     },
     {
       "id": "repeated-records",
-      "sha256": "cbebe8714967fa446072bc69a6ea2ca7cc1926c278b4bb4a91cb39da5b7f2259",
+      "sha256": "aa5da9aec74ceb22d7596ad6ec89a95758eb025a75eae5895a861ca7728d885c",
       "passed": true
     },
     {
       "id": "stamp-1",
-      "sha256": "26d6f7054324cbb1d54545b7401eb4d87f0089a105ade7664bcf75641480b88e",
+      "sha256": "7b1a9c660e0382f22758e60c96efc4c48b95b292632d76ce95f1eac7574d769f",
       "passed": true
     },
     {
       "id": "stamp-3",
-      "sha256": "2db77fbea4877af4f14939f1d480275c7b2212ea40fa6a919c63a777a397378b",
+      "sha256": "6c89680772656efd83f9e1481298db05862ffba74a93b73862aa9b8f783e42c3",
       "passed": true
     }
   ]

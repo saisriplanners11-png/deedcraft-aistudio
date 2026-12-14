@@ -6,6 +6,16 @@ const canonicalHash=bytes=>createHash('sha256').update(bytes.toString('utf8').re
 /** Historical pilot baselines remain frozen. Stage 9 pins each authorized successor. */
 export async function assertMigrationBaseline(file,actual,expected){
   if(actual===expected)return;
+  // User-approved Sale v14 successor; both the historical ancestor and exact
+  // implementation remain pinned. This never permits changing Word assets.
+  if(!file.endsWith('.docx')) {
+    const shares=JSON.parse(await readFile('notes/sale-undivided-baseline.json','utf8'));
+    const shareEntry=shares.files[file];
+    if(shareEntry?.previousHashes.includes(expected) && shareEntry.canonicalSha256===canonicalHash(await readFile(file)))return;
+    const sale=JSON.parse(await readFile('notes/sale-v14-integration-baseline.json','utf8'));
+    const entry=sale.files[file];
+    if(entry?.previousHashes.includes(expected) && entry.canonicalSha256===canonicalHash(await readFile(file)))return;
+  }
   const immutable=file==='AGENTS.md'||file==='MASTER_DEED_RULES.md'||file==='deed-preservation.ts'||file.endsWith('.docx')||file==='saved-deeds.ts'||file==='source-draft.ts';
   if(immutable&&!file.endsWith('.docx')){
     const frozen=await readFile('notes/staged-template-migration/stage-0/frozen/application-baseline/'+file);

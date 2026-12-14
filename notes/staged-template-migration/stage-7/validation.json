@@ -1,6 +1,6 @@
 {
   "candidateVersion": "agreement-sale-gpa-structured-pilot-1",
-  "outputDirectory": "tmp/agreement-sale-gpa-template-pilot/run-1796140488276",
+  "outputDirectory": "tmp/agreement-sale-gpa-template-pilot/run-1797231863650",
   "defaultsActivated": false,
   "sourceAudit": {
     "sourceHash": "6908e867f60398af93d78caaedbdf9b0d4877f56d288c24ec2a0fb497cf6a22f",
@@ -292,22 +292,22 @@
     {
       "id": "house-finished-With-Possession",
       "passed": true,
-      "sha256": "143799f3bf6f1f6d2f595975cc58f4da7605e851f6910204e6d06b58c473c0a4"
+      "sha256": "b7e66f36cbf1cf00dd6b0607449d6d04f7b1dd3a9e78c2a9e0bf517b8a3d571b"
     },
     {
       "id": "house-finished-Without-Possession",
       "passed": true,
-      "sha256": "2fc730542e55851d542fdd37415ae1d9ed73a4a937357aedb0575d4452617250"
+      "sha256": "0f14074e59c301f9210c7fce4c93f4ab42b8271b43185fd8670d4e959ec6f822"
     },
     {
       "id": "house-semi-With-Possession",
       "passed": true,
-      "sha256": "48f0432f902d626f46a5eff1cc41692ec18f37d1633a884f3b7489f8b9c33153"
+      "sha256": "35bdd2e3e37c91294e97feadd9008b751fa25e64dbd7919c29c7803cee66f480"
     },
     {
       "id": "house-semi-Without-Possession",
       "passed": true,
-      "sha256": "51f8973955fdecbdcd1588bd4a66c752ba78510505d9d301fb5c1b9f07841ddb"
+      "sha256": "6ac9afb528498216207a4c96dd3fe3262cdf843064dce5c89f144542a8804c61"
     },
     {
       "id": "flat-finished-With-Possession",
@@ -402,7 +402,7 @@
     {
       "id": "mixed-roofs",
       "passed": true,
-      "sha256": "4ed21c4421e1eb46f66eb5989ed268cd5dfd11fad0d940bb398abae8c476ef49"
+      "sha256": "453bc9507055e931d8c5d8547058b56ee22fa9dc2c00c1c74b0c8c8ca098a207"
     },
     {
       "id": "multiple-records",
@@ -432,7 +432,7 @@
     {
       "id": "month-date-optional-share",
       "passed": true,
-      "sha256": "6c050a60394c0f38eb05a62207317bc2f0ebc1974d69a6c84ecf802aeef7907a"
+      "sha256": "ba98a6be921b015140f92f67252950210de8497fb32d27c815b59eee5f827aa8"
     }
   ],
   "negativeChecks": [

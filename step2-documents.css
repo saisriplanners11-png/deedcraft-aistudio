@@ -1,0 +1,25 @@
+.wizard-app .documents-toolbar{position:sticky;top:0;z-index:5;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;background:var(--dc-paper);padding:14px;border:1px solid var(--dc-rule);border-radius:12px}
+.wizard-app .documents-toolbar .documents-intro{min-width:0;flex:1}
+.wizard-app .document-add-control{flex:0 1 auto;min-width:0}
+.wizard-app .document-added-notice{font-size:12px;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.wizard-app .documents-toolbar .document-picker{position:absolute;top:100%;left:0;right:0;max-height:60vh;overflow:auto;background:var(--dc-paper);border:1px solid var(--dc-rule);padding:16px;box-shadow:0 8px 24px #0002}
+.wizard-app .documents-step .document-card-heading{display:flex;align-items:flex-start;margin:0;gap:12px}
+.wizard-app .documents-step .document-card-heading h3{font-size:16px;margin:0;line-height:1.5}
+.wizard-app .documents-step .document-card-heading p{overflow-wrap:anywhere;margin:4px 0;font-size:13px}
+.wizard-app .documents-step .document-card-heading>div{flex:1;min-width:0}
+.wizard-app .documents-step .link-record [hidden]{display:none!important}
+.wizard-app .documents-step .link-record>div[id]{border-top:1px solid var(--dc-rule);margin-top:16px;padding-top:16px}
+.wizard-app .documents-step button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.wizard-app .documents-step button:focus-visible{outline:3px solid var(--dc-gold);outline-offset:3px}
+.wizard-app .document-entry-help{font-size:13px;line-height:1.6;margin:0;color:var(--dc-muted)}
+@media(max-width:620px){.wizard-app .documents-toolbar{gap:10px;padding:12px;flex-wrap:wrap}.wizard-app .documents-toolbar .documents-intro{flex-basis:55%}.wizard-app .documents-step .document-card-heading{flex-wrap:wrap}.wizard-app .documents-step .document-card-heading>button{margin-left:48px}.wizard-app .documents-step .picker-grid{grid-template-columns:minmax(0,1fr)}.wizard-app .documents-step .house-ptin-pair-row{min-width:0}.wizard-app .documents-step input{max-width:100%}}
+@media(max-width:620px){.wizard-app.modern-workspace .documents-step .document-card-heading{display:grid!important;grid-template-columns:36px minmax(0,1fr)!important}.wizard-app.modern-workspace .documents-step .document-card-heading>div{grid-column:2;min-width:0}.wizard-app.modern-workspace .documents-step .document-card-heading>button{grid-column:2;width:auto!important;min-width:120px;justify-self:start;margin:6px 0 0!important;word-break:normal;overflow-wrap:normal}.wizard-app.modern-workspace .documents-toolbar{top:0}.wizard-app.modern-workspace .documents-step .link-record{scroll-margin-top:200px}}
+
+.wizard-app.modern-workspace .documents-step .document-card-heading{display:flex!important;flex-wrap:nowrap;align-items:center}
+.wizard-app.modern-workspace .documents-step .document-card-heading>.document-card-toggle{display:grid;place-items:center;flex:0 0 44px;width:44px!important;min-width:44px;min-height:44px;margin:0!important;padding:8px;align-self:center}
+.wizard-app .documents-step .document-card-heading[draggable]{cursor:grab;user-select:none}
+.wizard-app .documents-step .document-card-toggle{cursor:pointer}
+.wizard-app .documents-step .record-drop-target{transition:transform .18s ease,opacity .18s ease,box-shadow .18s ease;border-radius:14px}
+.wizard-app .documents-step .record-drop-target.is-dragging{opacity:.5;transform:scale(.985)}
+.wizard-app .documents-step .record-drop-target.is-drag-over{box-shadow:0 -3px 0 var(--dc-gold);transform:translateY(3px)}
+@media(prefers-reduced-motion:reduce){.wizard-app .documents-step .record-drop-target{transition:none;transform:none!important}}

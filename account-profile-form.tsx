@@ -37,7 +37,7 @@ export function AccountProfileForm({ user, onDone }: { user: User; onDone: () =>
   return <main className="dc-auth dc-profile">
     <section className="dc-auth-intro">
       <div className="dc-auth-brand"><span aria-hidden="true">D</span> DeedCraft</div>
-      <div><h2>Your account details.</h2><p>Manage your contact details, communication address and email.</p></div>
+      <div><h2>Your account details.</h2></div>
       <button className="dc-profile-signout" type="button" disabled={busy} onClick={() => void perform(async () => {
         const { error } = await auth.auth.signOut();
         if (error) throw error;
@@ -98,7 +98,7 @@ export function AccountProfileForm({ user, onDone }: { user: User; onDone: () =>
       }}>
         {field('fullName', 'Full name', 'name')}
         <label>Mobile number<input type="tel" required autoComplete="tel" value={profile.mobileNumber} maxLength={24} placeholder="+91" onChange={event => setProfile(previous => ({ ...previous, mobileNumber: event.target.value }))} /></label>
-        <p>Enter the country code with your contact number.</p>
+
         {field('businessName', 'Business or office name (optional)', 'organization')}
         <label>Profession (optional)<input list="dc-professions" value={profile.profession} maxLength={120}
           onChange={event => setProfile(previous => ({ ...previous, profession: event.target.value }))} /></label>

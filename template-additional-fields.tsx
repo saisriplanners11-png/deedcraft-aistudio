@@ -26,7 +26,7 @@ export function TemplateAdditionalFields({ draft, contract, instances, dispatch,
   if (!visible.length) return null;
   const groups = [...new Map(visible.map(instance => [instance.record.scope + ':' + instance.record.id, instance.record])).values()];
   return <section className={inline ? 'placed-template-field' : 'panel template-additional-fields'}>
-    {!inline && <><h2>Additional template fields</h2><p>Enter values or upload evidence. AI proposals are used only after you accept them. Optional blank fields print as write-in spaces.</p>
+    {!inline && <><h2>Additional template fields</h2>
     <button type="button" disabled={busy} onClick={onReadSaved}>Read new fields from saved documents</button>
     {busy && <button type="button" onClick={onCancel}>Cancel additional-field read</button>}
     {message && <p role="status">{message}</p>}</>}

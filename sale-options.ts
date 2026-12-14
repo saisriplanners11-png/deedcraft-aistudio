@@ -7,6 +7,7 @@ export const SALE_DOCUMENT_OPTIONS = [
   { id: 'ordinary', label: 'Ordinary Sale' },
   { id: 'gpa', label: 'Sale through GPA' },
   { id: 'agpa', label: 'Sale through AGPA' },
+  { id: 'undivided', label: 'Sale with Undivided Share' },
 ] as const;
 export type SaleDocument = typeof SALE_DOCUMENT_OPTIONS[number]['id'];
 export type AuthorityDocument = { id: string; name: string; dataUrl: string; size: number };
@@ -21,8 +22,8 @@ export type SaleAuthority = {
   documentNo: string; bookNumber?: string; documentDate: string; sro: string; sroCode: string; adjustedAmount: string; attorneys: SaleAttorney[]; documents?: AuthorityDocument[]; extractions?: AuthorityExtraction[] };
 export const emptySaleAuthority = (): SaleAuthority => ({ documentNo: '', documentDate: '', sro: '', sroCode: '', adjustedAmount: '', attorneys: [] });
 export const saleDocumentLabel = (mode: SaleDocument = 'ordinary') => SALE_DOCUMENT_OPTIONS.find(option => option.id === mode)?.label || 'Ordinary Sale';
-export const saleDocumentForVariant = (variant = ''): SaleDocument => variant === 'sale-deed-by-gpa-holder' ? 'gpa' : variant === 'sale-through-existing-agpa' ? 'agpa' : 'ordinary';
-export const saleVariant = (mode: SaleDocument) => mode === 'gpa' ? 'sale-deed-by-gpa-holder' : mode === 'agpa' ? 'sale-through-existing-agpa' : 'outright-absolute-sale-deed';
+export const saleDocumentForVariant = (variant = ''): SaleDocument => variant === 'sale-with-undivided-share' ? 'undivided' : variant === 'sale-deed-by-gpa-holder' ? 'gpa' : variant === 'sale-through-existing-agpa' ? 'agpa' : 'ordinary';
+export const saleVariant = (mode: SaleDocument) => mode === 'undivided' ? 'sale-with-undivided-share' : mode === 'gpa' ? 'sale-deed-by-gpa-holder' : mode === 'agpa' ? 'sale-through-existing-agpa' : 'outright-absolute-sale-deed';
 
 export function salePropertyErrors(state: AppState): string[] {
   return scheduleRecords(state).flatMap((record, index) => {
@@ -47,7 +48,7 @@ export function authorityPartyValues(values: Record<string, string>, prefix: 'Pr
 }
 
 export function saleAuthorityErrors(state: AppState): string[] {
-  if (!state.saleDocument || state.saleDocument === 'ordinary') return [];
+  if (state.saleDocument !== 'gpa' && state.saleDocument !== 'agpa') return [];
   const authority = state.saleAuthority || emptySaleAuthority();
   const errors: string[] = [];
   for (const key of ['documentNo', 'documentDate', 'sro', 'sroCode'] as const) if (!authority[key].trim()) errors.push(`Authority ${key === 'documentNo' ? 'document number' : key === 'documentDate' ? 'document date' : key === 'sro' ? 'Sub-Registrar Office' : 'SRO code'} is required.`);
@@ -64,7 +65,6 @@ export function saleAuthorityErrors(state: AppState): string[] {
   if (!authority.attorneys.length) errors.push('Add at least one attorney.');
   for (const [index, attorney] of authority.attorneys.entries()) {
     if (attorney.values.Mobile?.trim() && !isMobileNumber(attorney.values.Mobile)) errors.push(`Attorney ${index + 1}: ${MOBILE_NUMBER_ERROR}`);
-    if (attorney.values.SharePercentage?.trim() && vendeeShareCents(attorney.values.SharePercentage) === null) errors.push(`Attorney ${index + 1}: enter a share percentage greater than 0 and no more than 100, with up to two decimal places.`);
     const missing = Object.entries(required).filter(([key]) => !attorney.values[key]?.trim()).map(([, label]) => label);
     if (missing.length) errors.push(`Attorney ${index + 1}: enter ${missing.join(', ')}.`);
     if (!attorney.principalIds.length) errors.push(`Attorney ${index + 1}: select the represented principals.`);
@@ -72,3 +72,6 @@ export function saleAuthorityErrors(state: AppState): string[] {
   }
   return errors;
 }
+
+/** Current transaction shares require the explicit Sale share option. */
+export const partySharesEnabled = (state: Pick<AppState, 'deedType' | 'saleDocument'>): boolean => state.deedType !== 'Sale' || state.saleDocument === 'undivided';

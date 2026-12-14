@@ -371,9 +371,7 @@ export default function App() {
                   Registration Software
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium">
-                Standard Cadastral Registration Plan Preparation & Proportional Sketch
-              </p>
+
             </div>
           </div>
 
@@ -670,9 +668,7 @@ export default function App() {
                             CAD Vector
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500">
-                          Proportional 4-edge plot with exact dimensions, road & North arrow
-                        </p>
+
                       </div>
                     </div>
 
@@ -1041,9 +1037,7 @@ export default function App() {
                               className="max-h-[360px] w-full object-contain rounded"
                             />
                           </div>
-                          <p className="text-[10px] text-slate-400 text-center">
-                            Handwritten sketch uploaded by user / మీరు అప్‌లోడ్ చేసిన ఒరిజినల్ డ్రాయింగ్
-                          </p>
+
                         </div>
 
                         {/* Right: Exact CAD Vector Drawing */}

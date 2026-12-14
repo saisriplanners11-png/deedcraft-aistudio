@@ -45,7 +45,7 @@ export const TextField: React.FC<FieldProps> = ({
         >
           {label}
         </span>
-        {hint && <span className="text-[11px] text-slate-500">{hint}</span>}
+
       </div>
       {multiline ? (
         <textarea
@@ -102,7 +102,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
         >
           {label}
         </span>
-        {hint && <span className="text-[11px] text-slate-500">{hint}</span>}
+
       </div>
       <select
         value={value}
@@ -176,7 +176,7 @@ export const DateCalendarField: React.FC<DateCalendarFieldProps> = ({
     <label className="block space-y-1.5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-xs font-medium text-slate-700">{label}</span>
-        {hint && <span className="text-[11px] text-slate-500">{hint}</span>}
+
       </div>
       <input
         type="date"

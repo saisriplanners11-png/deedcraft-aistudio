@@ -56,7 +56,7 @@ export function TemplateLibrary({ onClose, onPublished }: { onClose: () => void;
     if (input.current) input.current.value = '';
   }
   return <main id="workspace-main" tabIndex={-1} className="template-library saved-deeds-dashboard">
-    <div className="template-heading"><div><p className="eyebrow">SHARED LIBRARY</p><h1>Deed templates</h1><p>View the Word formats used to prepare your deeds.</p></div><button onClick={onClose}>Back to deeds</button></div>
+    <div className="template-heading"><div><p className="eyebrow">SHARED LIBRARY</p><h1>Deed templates</h1></div><button onClick={onClose}>Back to deeds</button></div>
     <div className="template-intro">Published templates supply the Word wording and layout. DeedCraft applies the current deed rules when generating a document. The Word template download is the unfilled source; use a current-rule sample below to inspect the generated result. {listing?.preservationVersion && <>Shared rule version: <strong>{listing.preservationVersion}</strong>.</>}</div>
     {error && <p className="notice" role="alert">{error} <button disabled={busy} onClick={() => void run(refresh)}>Refresh library</button></p>}
     {notice && <p className="notice" role="status">{notice}</p>}

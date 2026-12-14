@@ -97,8 +97,8 @@ export function AccountGate({ children }: { children: ReactNode }) {
     <section className="dc-auth-intro">
       <div className="dc-auth-brand"><span aria-hidden="true">D</span> DeedCraft</div>
       <div><h2>Your drafting workspace.</h2>
-      <p>Prepare deeds, applications and property plans in one place.</p></div>
-      <p>Draft details sync to your account. Source files stay on the device where you add them.</p>
+      </div>
+
     </section>
     <section className="dc-auth-panel" aria-labelledby="dc-auth-title">
     <LanguageToggle />

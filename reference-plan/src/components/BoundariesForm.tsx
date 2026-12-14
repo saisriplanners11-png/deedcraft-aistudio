@@ -127,9 +127,7 @@ export const BoundariesForm: React.FC<BoundariesFormProps> = ({
             <h2 className="text-lg font-bold text-slate-900 tracking-tight">
               3. Boundary & Dimension Details
             </h2>
-            <p className="text-xs text-slate-500">
-              Surrounding properties, cardinal dimensions, road alignments, and unit system
-            </p>
+
           </div>
         </div>
 
@@ -440,9 +438,7 @@ export const BoundariesForm: React.FC<BoundariesFormProps> = ({
               <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
                 Active Road Sides [ROAD_SIDE]
               </label>
-              <p className="text-[11px] text-slate-500">
-                Road widths are derived directly from the Boundary details entered above (e.g. 30'-0" Wide Road).
-              </p>
+
             </div>
             <label className="inline-flex items-center gap-1.5 cursor-pointer bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200 shrink-0">
               <input

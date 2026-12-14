@@ -26,6 +26,8 @@ export function WorkflowNavigation({ steps, current, completed, attention, title
     const item = active.getBoundingClientRect();
     if (item.top < bounds.top) container.scrollTop -= bounds.top - item.top;
     else if (item.bottom > bounds.bottom) container.scrollTop += item.bottom - bounds.bottom;
+    if (item.left < bounds.left) container.scrollLeft -= bounds.left - item.left;
+    else if (item.right > bounds.right) container.scrollLeft += item.right - bounds.right;
   }, [current, expanded]);
 
   const ToggleIcon = expanded ? PanelLeftClose : PanelLeftOpen;

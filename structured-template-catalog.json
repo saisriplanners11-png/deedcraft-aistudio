@@ -78,5 +78,15 @@
     "sha256": "55d3221818cff2ed4567a4589b62b8b4f494a42cc1b4d87832e8cdf138eab91a",
     "sourceDocument": "Reconveyance - Person to Person - Structured Template - New Additions Highlighted.docx",
     "category1Sha256": "6b32c029b346035ff88f3a370e85b49d71031f89662fd10a5eb9a91a255d6ecf"
+  },
+  {
+    "key": "sale",
+    "id": "sale-deed-v14",
+    "instrumentId": "sale",
+    "previousId": "sale-deed-v13",
+    "asset": "structured-templates/sale-deed-v14.docx",
+    "sha256": "e007d5376175d9d380c3c82239b03650969a51efcd1890b4a06c89310913f96e",
+    "sourceDocument": "SALE DEED FINAL (3).docx",
+    "category1Sha256": "6f481e73d6a3bfc0cad1ded363b2a4d4a352de09c9f22af0d83bb2365f27d3f8"
   }
 ]

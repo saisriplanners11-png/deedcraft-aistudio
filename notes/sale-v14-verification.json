@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-14",
+  "template": "sale-deed-v14",
+  "preservationVersion": "2026-12-12.6",
+  "source": "SALE DEED FINAL (3).docx",
+  "sha256": "e007d5376175d9d380c3c82239b03650969a51efcd1890b4a06c89310913f96e",
+  "typecheck": "passed",
+  "build": {
+    "result": "passed",
+    "testFiles": 41,
+    "tests": 461,
+    "log": "sale-v14-build.log"
+  },
+  "downloads": {
+    "cases": 70,
+    "rejections": 5,
+    "report": "tmp/sale-v14-verification/latest.json"
+  },
+  "productionBrowser": {
+    "cases": 32,
+    "errors": [],
+    "log": "sale-v14-production-browser.log"
+  },
+  "liveExtraction": {
+    "result": "passed",
+    "records": [
+      "previousRegisteredDeed",
+      "earlierRegisteredDeed",
+      "jointAcquisition",
+      "rera"
+    ],
+    "syntheticEvidence": true,
+    "log": "sale-v14-live.log"
+  },
+  "word": {
+    "documents": 31,
+    "allOpenedWithoutRepair": true,
+    "pages": 171,
+    "pageBoundsIssues": [],
+    "report": "tmp/sale-v14-browser/visual/word-render-report.json"
+  },
+  "productionLibrary": {
+    "result": "passed",
+    "currentRuleSamples": 25,
+    "retained": [
+      "sale-deed-v12",
+      "sale-deed-v13"
+    ],
+    "log": "sale-v14-library.log"
+  },
+  "deployment": "not deployed"
+}

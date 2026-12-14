@@ -64,7 +64,7 @@ export function PartitionWorkspace({
           <div className="partition-heading">
             <div>
               <h2>Parties & their schedules</h2>
-              <p>Each party receives one schedule with any number of property parts.</p>
+
             </div>
             <button type="button" onClick={addParty}>
               Add party
@@ -220,10 +220,7 @@ export function PartitionWorkspace({
       {step === 1 && titleRecords.length > 0 && (
         <div className="partition-copy">
           <h3>Reuse a title reference</h3>
-          <p>
-            The copied record can be edited independently. Its original uploaded evidence stays with
-            the source part.
-          </p>
+
           <label className="field">
             <span>Title reference</span>
             <select value={sourceRecordId} onChange={(event) => setCopySource(event.target.value)}>
@@ -338,9 +335,7 @@ export function PartitionWorkspace({
               <strong>{amount(valuation.totals[index]?.paise ?? null)}</strong>
             </div>
           ))}
-          <p>
-            Schedule totals include property values or the cash settlement amount. The highest whole schedule is excluded; ties exclude the earliest displayed schedule.
-          </p>
+
           <p>
             Excluded highest-valued schedule{' '}
             <strong>

@@ -7,19 +7,21 @@ const validation = await rt.validateSaleDeedTemplate(bytes);
 assert(validation.valid, validation.errors.join('\n'));
 const source = { kind: 'custom', name: 'Sale v10', bytes, hash: '', validation };
 async function render(state, selectedSource = source) {
+  state.deedType = state.deedType === 'Gift' ? 'Gift' : 'Sale';
   const schedules = rt.scheduleMergesFor(state);
   const result = await rt.fillSaleDeed(rt.mergeValues(state), schedules[0].variant, rt.rewritesFor(state), schedules, selectedSource);
   assert.deepEqual(result.unmapped, []);
   return rt.docxToText(new Uint8Array(await result.blob.arrayBuffer()));
 }
-for (const mode of ['ordinary', 'gpa', 'agpa']) for (const vendors of [1, 2]) for (const vendees of [1, 2]) {
-  const state = rt.sampleState(mode + '-plot');
+for (const mode of ['ordinary', 'gpa', 'agpa', 'undivided']) for (const vendors of [1, 2]) for (const vendees of [1, 2]) {
+  const state = rt.sampleState((mode === 'undivided' ? 'ordinary' : mode) + '-plot');
+  state.saleDocument = mode;
   if (vendors > 1) state.additionalExecutants = [{ id: 'vendor-2', values: { ...state.form, executantName: 'SECOND VENDOR' }, docNames: [] }];
   if (vendees > 1) state.additionalClaimants = [{ id: 'vendee-2', values: { ...state.form, claimantName: 'SECOND VENDEE' }, docNames: [] }];
   // Explicit percentages appear even for a single party.
   state.vendorSharesBySchedule = { primary: { primary: '50', 'vendor-2': '50' } };
   state.vendeeSharesBySchedule = { primary: { primary: '50', 'vendee-2': '50' } };
-  if (mode !== 'ordinary' && vendors > 1) state.saleAuthority.attorneys[0].principalIds.push('vendor-2');
+  if (['gpa','agpa'].includes(mode) && vendors > 1) state.saleAuthority.attorneys[0].principalIds.push('vendor-2');
   const text = await render(state);
   const [vendorBlock, remaining] = text.split('IN FAVOUR OF');
   assert(remaining, 'Missing party boundary');
@@ -28,22 +30,23 @@ for (const mode of ['ordinary', 'gpa', 'agpa']) for (const vendors of [1, 2]) fo
   const operativeStart = text.indexOf('NOW THIS SALE DEED WITNESSETH AS FOLLOWS:');
   const scheduleStart = text.indexOf('SCHEDULE OF PROPERTY', operativeStart);
   const operative = text.slice(operativeStart, scheduleStart);
-  assert.match(operative, /following undivided shares:/i);
+  if (mode === 'undivided') assert.match(operative, /following undivided shares:/i);
+  else assert.doesNotMatch(text, /following undivided shares:|50%/i);
   assert.doesNotMatch(text.slice(scheduleStart), /following undivided shares:/i);
   assert.doesNotMatch(text.slice(0, operativeStart), /holding.*undivided share|following undivided shares:/i);
   assert.equal(share.test(vendorBlock), false, `${mode}: ${vendors} vendor(s), ${vendees} vendee(s) — vendor clause`);
   assert.equal(share.test(vendeeBlock), false, `${mode}: ${vendors} vendor(s), ${vendees} vendee(s) — vendee clause`);
   if (vendors > 1) assert.doesNotMatch(vendorBlock, /50%/);
   if (vendees > 1) assert.doesNotMatch(vendeeBlock, /50%/);
-  if (vendors === 1 && vendees === 1) assert.match(text, /50%/);
+  if (mode === 'undivided' && vendors === 1 && vendees === 1) assert.match(text, /50%/);
 }
 const singleFlat = await render(rt.sampleState('ordinary-flat-finished'));
 assert.match(singleFlat, /undivided share of land/i, 'Flat land-area UDS is independent of party ownership allocation');
-const multiSchedule = await render(rt.sampleState('multiple'));
+const multiSchedule = await render({...rt.sampleState('multiple'),saleDocument:'undivided'});
 assert.match(multiSchedule, /following undivided shares:[^\n]*50% \(100 Sq\. Yards\)/);
 const entity = rt.sampleState('entity');
 assert.doesNotMatch(await render(entity), /holding\s+(?:an\s+)?undivided share of/i);
-console.log('PASS: Sale party shares appear only in operative clauses across 12 ordinary/GPA/AGPA combinations; multiple schedules, entities and flat land UDS remain supported.');
+console.log('PASS: Sale party shares appear only in operative clauses across 16 Sale mode/party combinations; multiple schedules, entities and flat land UDS remain supported.');
 
 for (const wording of ['50%', 'short', 'unsupported']) {
   const entries = await rt.readZip(bytes);
@@ -56,8 +59,8 @@ for (const wording of ['50%', 'short', 'unsupported']) {
   });
   document.data = new TextEncoder().encode(xml);
   const replacement = { ...source, bytes: await rt.writeZip(entries) };
-  for (const mode of ['ordinary', 'gpa', 'agpa']) {
-    const state = rt.sampleState(mode + '-plot');
+  for (const mode of ['undivided']) {
+    const state = rt.sampleState('ordinary-plot');state.saleDocument='undivided';
     state.vendorSharesBySchedule = { primary: { primary: '50' } };
     state.vendeeSharesBySchedule = { primary: { primary: '50' } };
     if (wording === 'unsupported') {
@@ -69,7 +72,7 @@ for (const wording of ['50%', 'short', 'unsupported']) {
     state.additionalClaimants = [{ id: 'vendee-2', values: { ...state.form, claimantName: 'SECOND VENDEE' }, docNames: [] }];
     state.vendorSharesBySchedule = { primary: { primary: '40', 'vendor-2': '60' } };
     state.vendeeSharesBySchedule = { primary: { primary: '40', 'vendee-2': '60' } };
-    if (mode !== 'ordinary') state.saleAuthority.attorneys[0].principalIds.push('vendor-2');
+    if (['gpa','agpa'].includes(mode)) state.saleAuthority.attorneys[0].principalIds.push('vendor-2');
     const output = await render(state, replacement);
     assert.match(output, /40%/); assert.match(output, /60%/);
     assert.doesNotMatch(output, /50%/);
@@ -87,7 +90,7 @@ for (const mode of ['ordinary', 'gpa', 'agpa']) {
   state.vendeeSharesBySchedule = { primary: { primary: '40', 'vendee-2': '60' } };
   const text = await render(state);
   assert.doesNotMatch(text.split('IN FAVOUR OF')[0], /holding.*undivided share/i);
-  assert.match(text.split('IN FAVOUR OF')[1], /40%/);
+  assert.doesNotMatch(text, /40%|60%/);
 }
 console.log('PASS: blank percentages omit all share clauses for multiple ordinary/GPA/AGPA parties; vendor and vendee entry are independent.');
 
@@ -95,11 +98,11 @@ for (const mode of ['gpa', 'agpa']) {
   const state = rt.sampleState(mode + '-plot');
   state.saleAuthority.attorneys[0].values.SharePercentage = '37.25';
   const text = await render(state);
-  assert.match(text, /37\.25%/i);
+  assert.doesNotMatch(text, /37\.25%/i);
   state.saleAuthority.attorneys[0].values.SharePercentage = '';
   assert.doesNotMatch(await render(state), /37\.25%|holding.*undivided share/i);
 }
-console.log('PASS: explicit attorney percentages appear independently of principal count and blank values omit the clause in GPA and AGPA.');
+console.log('PASS: inactive attorney percentages are omitted in GPA and AGPA without clearing saved values.');
 
 for (const category of ['ordinary-plot', 'ordinary-house-finished', 'ordinary-flat-finished']) {
   const state = rt.sampleState(category); state.deedType = 'Gift'; state.form.giftRelationship = 'daughter';
@@ -116,8 +119,9 @@ for (const category of ['ordinary-plot', 'ordinary-house-finished', 'ordinary-fl
 }
 console.log('PASS: Gift party/schedule percentages are omitted for plot, house and flat while saved allocations and flat land UDS survive.');
 
-for (const mode of ['ordinary', 'gpa', 'agpa', 'gift']) {
-  const state = rt.sampleState((mode === 'gift' ? 'ordinary' : mode) + '-plot');
+for (const mode of ['undivided', 'gift']) {
+  const state = rt.sampleState((['gift','undivided'].includes(mode) ? 'ordinary' : mode) + '-plot');
+  if (mode === 'undivided') state.saleDocument='undivided';
   if (mode === 'gift') { state.deedType = 'Gift'; state.form.giftRelationship = 'daughter'; }
   state.form.executantName = 'FIRST OWNER'; state.form.claimantName = 'FIRST RECIPIENT';
   state.additionalExecutants = [
@@ -147,4 +151,4 @@ for (const mode of ['ordinary', 'gpa', 'agpa', 'gift']) {
   if (mode === 'gift') assert.doesNotMatch(text, /holding.*undivided share|following undivided shares|50%|30%|25%|15%/i);
   else { assert.match(text, /50%/); assert.match(text, /30%/); assert.match(text, /25%/); assert.match(text, /15%/); }
 }
-console.log('PASS: independent partial percentages for three executants and claimants in Sale/GPA/AGPA/Gift; blank parties remain without share wording or placeholders.');
+console.log('PASS: independent partial percentages for three executants and claimants in the explicit Sale share option and Gift omission; blank parties remain without share wording or placeholders.');

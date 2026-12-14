@@ -70,11 +70,11 @@ export function Note({ tag, children, tone = 'gold' }: { tag: string; children: 
 export function Section({ title, telugu, aside, children }: { title: string; telugu?: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="deed-section" style={css(`background:${C.paper};border:1px solid ${C.rule};border-top:2px solid ${C.ink}`)}>
-      <div style={css(`padding:13px 18px;border-bottom:1px solid ${C.rule};display:flex;align-items:baseline;gap:12px;flex-wrap:wrap`)}>
+      {(title || aside) && <div style={css(`padding:13px 18px;border-bottom:1px solid ${C.rule};display:flex;align-items:baseline;gap:12px;flex-wrap:wrap`)}>
         <h2 style={css(`margin:0;font-family:${C.serif};font-size:17px;font-weight:600`)}>{title}</h2>
         {aside ? <span style={css('margin-left:auto')}>{aside}</span> : null}
-      </div>
-      <div style={css('padding:18px')}>{children}</div>
+      </div>}
+      <div className="deed-section-content" style={css('padding:18px')}>{children}</div>
     </section>
   );
 }
@@ -101,7 +101,7 @@ export function Input({
   const [blankExecutionDay, setBlankExecutionDay] = React.useState(false);
   const monthOnlyExecution = field.id === 'executionDate' && (blankExecutionDay || /^\d{4}-\d{2}$/.test(value));
   const FieldContainer = field.id === 'executionDate' ? 'div' : 'label';
-  const help = fieldHelp(field);
+  const help = undefined;
   const span = field.span || 1;
   const readOnly = field.derived;
   // A derived field can receive an explicit display value from a parent, or
@@ -307,9 +307,6 @@ export function FieldGroup({
         ) : undefined
       }
     >
-      {group.note ? (
-        <p style={css(`margin:0 0 16px;font-size:12px;color:${C.body};line-height:1.6;max-width:80ch`)}>{group.note}</p>
-      ) : null}
       <div className={groupAgreementRows ? 'flat-agreement-rows' : `deed-field-grid${visibleFields.some(field => field.id === 'stampPaperCount') ? ' stamp-paper-grid' : ''}`} style={css(`display:grid;grid-template-columns:repeat(${groupAgreementRows ? 1 : group.cols || 4},minmax(0,1fr));gap:16px 18px`)}>
         {groupAgreementRows ? <>
           {agreementRows.map(ids => <div key={ids[0]} className={`flat-agreement-row columns-${ids.length}`}>

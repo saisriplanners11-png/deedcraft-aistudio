@@ -1,6 +1,6 @@
 {
   "candidateVersion": "general-poa-structured-pilot-1",
-  "outputDirectory": "tmp/general-poa-template-pilot/run-1796140504677",
+  "outputDirectory": "tmp/general-poa-template-pilot/run-1797231881411",
   "defaultsActivated": false,
   "sourceAudit": {
     "sourceHash": "02ef7a8e78027fbca3b41e5da494953709eaf20dae8f126c75771cd73e7306bc",
@@ -271,22 +271,22 @@
     {
       "id": "house-finished-General-Power-of-Attorney",
       "passed": true,
-      "sha256": "b7ecc59208b5ac309160e04fb383c55463c7d635a72b76c629a73f208e030389"
+      "sha256": "b8fc1ea5f608dafaf4791117c77e75b8f95fe2ae9a6ae3603318a0ab80d74ff7"
     },
     {
       "id": "house-finished-General-Power-of-Attorney-Family",
       "passed": true,
-      "sha256": "8ae84f39c632b97593a1a5f92b2c6dbdb9d27f002b74f7a740e78252a4125d8a"
+      "sha256": "20963d6043d125b774be26e53fbd2b862a38ff24ed9df86d88a330924cbf8f94"
     },
     {
       "id": "house-semi-General-Power-of-Attorney",
       "passed": true,
-      "sha256": "4ba00abd64186a1f82e45ecb95a0e5fefda03183fdadb4df577382f84023c605"
+      "sha256": "681f08dba1b2aff496bb6acaa4f352b13e1e4a6fb98f415c0cbf214d1941d7df"
     },
     {
       "id": "house-semi-General-Power-of-Attorney-Family",
       "passed": true,
-      "sha256": "d948bbe874dbdb6e7ec063ff8d1e395fc15c27ac289518e1f35b43313e7d2da0"
+      "sha256": "0f50bbd11020267229dcb75f3a264a29cb1112949c6a4f10c9af4f69abb040e0"
     },
     {
       "id": "flat-finished-General-Power-of-Attorney",
@@ -381,7 +381,7 @@
     {
       "id": "mixed-roofs",
       "passed": true,
-      "sha256": "6d7bc7f5bb166ae0c111af3246abb6dd2a2eac5c3aa2dd8df226d62b48e40720"
+      "sha256": "c40df10b795ac2bfcaf979ffa8b2a50ae0181f969c373772f4a8156e3d41ce5d"
     },
     {
       "id": "multiple-records",
@@ -411,7 +411,7 @@
     {
       "id": "month-date-optional-share",
       "passed": true,
-      "sha256": "943ed87cfba186c9a25397e66dafbfa190a4b3083ebece5f8ef5474d70dad02f"
+      "sha256": "67bd7239263ee0e2526726ce55791996237682b516b7dfb4fb1c3ac00de151d0"
     },
     {
       "id": "mixed-family-relationships",

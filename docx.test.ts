@@ -5,6 +5,7 @@ import {
   validateSaleDeedTemplate, MAX_CUSTOM_TEMPLATE_BYTES, type DeedTemplateSource,
 } from './docx';
 import { ALL_FIELDS, newStructureDetail } from './fields';
+import { SALE_FINAL_OPTIONS } from './sale-final-fields';
 import { initialState } from './logic';
 import { mergeValues, rewritesFor, scheduleMergesFor, variantFor } from './merge';
 import { newPayment } from './payments';
@@ -626,6 +627,9 @@ describe('sale deed template merge', () => {
 
   it('fills every mapped placeholder in the selected house schedule', async () => {
     const form = Object.fromEntries(ALL_FIELDS.map(field => [field.id, field.type === 'date' ? '2026-01-02' : '1']));
+    // This fixture exercises the retained legacy renderer. New historical facts
+    // are covered by the v14 matrix and must not be invented for this old source.
+    for (const option of SALE_FINAL_OPTIONS) for (const field of option.fields) form[field.id] = '';
     form.executantName = 'Vendor Name';
     form.claimantName = 'Purchaser Name';
     form.executantAadhaar = '1111 1111 1111';
@@ -903,7 +907,7 @@ describe('sale deed template merge', () => {
     form.executantName = 'Vendor One';
     form.claimantName = 'Purchaser One';
     const state = {
-      ...initialState, deedType: 'Sale', category: 'Vacant Plot', form,
+      ...initialState, deedType: 'Sale', saleDocument: 'undivided' as const, category: 'Vacant Plot', form,
       primaryExecutantId: 'uploaded-vendor',
       additionalExecutants: [{ id: 'vendor-2', docNames: [], values: { ...form, executantName: 'Vendor Two' } }],
       additionalClaimants: [{ id: 'buyer-2', docNames: [], values: { ...form, claimantName: 'Purchaser Two' } }],
@@ -953,7 +957,7 @@ describe('sale deed template merge', () => {
 
   it('keeps a single vendor unnumbered and omits an unspecified buyer share', async () => {
     const state = {
-      ...initialState, deedType: 'Sale', category: 'Vacant Plot',
+      ...initialState, deedType: 'Sale', saleDocument: 'undivided' as const, category: 'Vacant Plot',
       form: { ...initialState.form, executantName: 'Only Vendor', claimantName: 'First Buyer' },
       additionalClaimants: [{ id: 'buyer-2', docNames: [], values: { claimantName: 'Second Buyer' } }],
       vendeeSharesBySchedule: { primary: { primary: '70' } },

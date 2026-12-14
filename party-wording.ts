@@ -14,7 +14,7 @@ export function partyWording(text: string, vendors: number, vendees: number, app
     change(new RegExp('\\b' + source + '(\\s+(?:hereby|further|also)\\s+|\\s+)(?:is/are|is|are)\\b', 'gi'), title + '$1' + (plural ? 'are' : 'is'));
     change(new RegExp('\\b' + source + '(\\s+(?:hereby|further|also)\\s+|\\s+)(?:has/have|has|have)\\b', 'gi'), title + '$1' + (plural ? 'have' : 'has'));
     for (const verb of ['acknowledge', 'admit', 'discharge', 'sell', 'convey', 'transfer', 'assign', 'declare', 'undertake', 'agree', 'covenant', 'accept', 'nominate', 'constitute', 'appoint', 'confirm', 'assure', 'represent', 'ratify']) {
-      const singular = verb.endsWith('y') ? verb.slice(0, -1) + 'ies' : verb + 's';
+      const singular = /[^aeiou]y$/.test(verb) ? verb.slice(0, -1) + 'ies' : verb + 's';
       change(new RegExp('\\b' + source + '(\\s+(?:hereby|further|also)\\s+|\\s+)(?:' + verb + '(?:/s)?|' + singular + ')\\b', 'gi'), title + '$1' + (plural ? verb : singular));
     }
   }
@@ -28,7 +28,7 @@ export function partyWording(text: string, vendors: number, vendees: number, app
       let replacement = clause.replace(/owner\/s/gi, subject ? 'owners' : 'owner').replace(/possessor\/s/gi, subject ? 'possessors' : 'possessor')
         .replace(/his\/her\/their/gi, subject ? 'their' : 'his/her').replace(/him\/her\/them/gi, subject ? 'them' : 'him/her')
         .replace(/himself\/herself\/themselves/gi, subject ? 'themselves' : 'himself/herself')
-        .replace(/\b(sell|convey|transfer|assign|nominate|constitute|appoint|assure|represent|undertake|covenant|agree|confirm|ratify|acknowledge|admit|declare|accept)\/s\b/gi, (_, verb) => subject ? verb : verb.endsWith('y') ? verb.slice(0, -1) + 'ies' : verb + 's')
+        .replace(/\b(sell|convey|transfer|assign|nominate|constitute|appoint|assure|represent|undertake|covenant|agree|confirm|ratify|acknowledge|admit|declare|accept)\/s\b/gi, (_, verb) => subject ? verb : /[^aeiou]y$/.test(verb) ? verb.slice(0, -1) + 'ies' : verb + 's')
         .replace(/has\/have/gi, subject ? 'have' : 'has').replace(/is\/are/gi, subject ? 'are' : 'is');
       if (firstSubject && subject && /\bhereby\b/i.test(clause)) {
         const head = replacement.split(/\bthat\b/i)[0];

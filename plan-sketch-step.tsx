@@ -166,7 +166,7 @@ export function PlanSketchStep({ state, scheduleId, doc, selected, sourcePlans =
       {selected && <span style={css(`font-size:12px;color:${C.gold};padding:8px`)}>This plan is selected for this schedule.</span>}
     </div>
     {sourcePlans.length > 1 && <Section title="Conflicting verified source plans">
-      <p style={css('font-size:12px')}>The uploaded source plans disagree. Choose one for this schedule after comparing it with the documents.</p>
+
       <div style={css('display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px')}>
         {sourcePlans.map((source, index) => <div key={index} style={css(`border:1px solid ${C.rule};padding:8px`)}>
           <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(source.svg)}`} alt={source.label} style={{width:'100%',height:210,objectFit:'contain'}} />
@@ -182,7 +182,7 @@ export function PlanSketchStep({ state, scheduleId, doc, selected, sourcePlans =
       <Button kind="gold" disabled={!syncChecked.length} onClick={applyDeedFacts}>Apply selected deed facts to plan</Button>
     </Section>}
     {showApply && <Section title="Review fields to copy into deed">
-      <p style={css('font-size:12px')}>Select only verified values. Area and party details need particular care; the deed revision will need approval again.</p>
+
       {deedChanges.map(c => <label key={keyFor(c)} style={css('display:block;padding:6px 0;font-size:12px')}>
         <input type="checkbox" checked={checked.includes(keyFor(c))} onChange={() => toggle(keyFor(c))} /> {c.label}: {c.before || 'blank'} → {c.after}
       </label>)}
@@ -197,7 +197,7 @@ export function PlanSketchStep({ state, scheduleId, doc, selected, sourcePlans =
       </FileDropZone>
       {uploadError && <p role="alert">{uploadError}</p>}
       {extracted && <div style={css(`padding:12px;border:1px solid ${C.rule}`)}>
-        <p>Review and edit the extracted details before applying. Blank fields stay blank.</p>
+
         <div style={css('display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px')}>
           {REVIEW_FIELDS.map(field => <label key={field} style={css('font-size:11px')}>{field}<input value={String(extracted[field] ?? '')} onChange={e => setExtracted({ ...extracted, [field]: field==='areaSqYards' ? (e.target.value ? Number(e.target.value) : '') : e.target.value })} style={css(`display:block;width:100%;padding:6px;border:1px solid ${C.rule}`)} /></label>)}
         </div>

@@ -1,6 +1,7 @@
 import { releaseBindingErrors, releasedExtent, releasedSquareMetres, releasedTotal, releaseShareLabel, type ReleasePartyShare } from './release';
 import { ENCLOSURE_RECITALS, type EnclosureRecords, type EnclosureRecitalKind } from './enclosure-records';
 import { partyWording } from './party-wording';
+import { SALE_FINAL_OPTIONS } from './sale-final-fields';
 import { municipalCouncilRecital, uniqueMunicipalLinks } from './municipal-gift';
 import { LINK_ISSUING_AUTHORITIES, linkEnclosureValues } from './link-enclosure';
 import { partyPronouns } from './party-pronouns';
@@ -448,7 +449,7 @@ function joinSplitPartyRecitals(xml: string): string {
     }
     chunks[index] = joined + boundary;
   }
-  return xml.slice(0, start) + chunks.join('') + xml.slice(end);
+  return xml.slice(0, start) + (body.includes('<!--sale-final-v14-->') ? '<!--sale-final-v14-->' : '') + chunks.join('') + xml.slice(end);
 }
 
 function protectDeedTemplateSource(xml: string, profile: PreservationProfile): string {
@@ -459,7 +460,7 @@ function protectDeedTemplateSource(xml: string, profile: PreservationProfile): s
     // Recognized older source aliases cannot collapse independent facts.
     if (/^THIS SALE DEED/i.test(text)) { change(/<State>/gi, '<Property State>'); change(/DD[-/.]?MM[-/.]?YYYY|<Date>/gi, '<Execution Date>'); }
     if (/^<ATTORNEY NAME>/i.test(text) && /Power of Attorney Document No\./i.test(text)) {
-      if (!/<Represented Principals>/i.test(text)) change(/<ATTORNEY NAME>/i, '<ATTORNEY NAME> (representing <Represented Principals>)');
+      if (!xml.includes('<!--sale-final-v14-->') && !/<Represented Principals>/i.test(text)) change(/<ATTORNEY NAME>/i, '<ATTORNEY NAME> (representing <Represented Principals>)');
       change(/<Sub Registrar>/gi, '<Authority SRO>');
       change(/<Sub Registrar Code>/gi, '<Authority SRO Code>');
       if (/General Power of Attorney Document No\.<G\.P\.A\.Doct\.No\.>,/i.test(text)) change(/<G\.P\.A\.Doct\.No\.>,/i, '<G.P.A.Doct.No.> in Book <Authority Book Number>,');
@@ -580,7 +581,7 @@ export async function validateSaleDeedTemplate(
     const customTags = angleTags(xml);
     if (paragraphs.includes('<IF SALE DEED WITH G.P.A>') || paragraphs.includes('<IF SALE DEED WITH A.G.P.A>')) {
       for (const mode of ['gpa', 'agpa']) {
-        try { await selectSaleOpening(body, { 'Sale Document Mode': mode }); }
+        try { await selectSaleOpening(body, { 'Sale Document Mode': mode, 'Sale Final v14': String(xml.includes('<!--sale-final-v14-->')) }); }
         catch (error: any) { errors.push(error.message); }
       }
     }
@@ -821,8 +822,8 @@ function boldDeedText(text: string): string {
 }
 
 /** Template-owned emphasis: keep headings, bold identifying values, regular body labels. */
-const EMPHASISED_DEED_FIELD = /^(?:(?:Link |(?:A\.)?G\.P\.A\.)Doct\.No\.|(?:Rectification Deed|Supplemental(?: Deed| Agreement)?|Development) (?:Doc(?:ument)? )?No\.?|(?:Sub[- ]Registrar(?: Office)?|(?:Authority|Development|Supplemental|Rectification Deed|Supplemental Deed) SRO)(?: Code)?|Document (?:Issuing Authority|Number|No\.?)|(?:Principal|Intrest|Interest|Mortgage|Total)?\s*Amount|MORTGAGE AMOUNT|(?:Market of Value|Total Value of Property|Share Value of Property) Rs\.\/-|(?:Total |Declared |Sale )?(?:Consideration|Market Value)|Extent(?: in Sq\.(?:yards|Meters))?|Area|Total Land Extent|UDS|(?:Shared )?(?:Built-up|Plinth|Car Parking|Ground Floor|First Floor) Area|(?:Shared )?(?:Sq\.yards|Sq\.Meters)|Village|Survey No\.|Plot Nos?\.?|Flat No\.?|Municipal House Nos\.?|Bearing H\.No\.(?: \(Part\))?|Subject House No\.|(?:V\.L\.T\.?No\.?|P\.T\.I\. ?No\.?|Pattadar Pass Book No\.?|Pass Book Khata No\.?|Nala Order No\.?|House Permission No\.|Layout File No\.|House Tax Receipt|PTIN Number|Assessment Number|UTR No\.|Cheque No\.|DD No\.|Transaction ID|Reference No\.|LRS Application No\.|LRS Proceeding No\.))$/i;
-const DEED_RECITAL_HEADING = /^\s*(?:[•●]\s*)?(?:Registered Deed|Rectification Deed|Supplemental Deed|Vacant Land Tax\/Assessment|Approved Layout|Title Deed|Nala Order|Property Tax|Tax\/Assessment & Identification Particulars|House Permission|L\.R\.S\.-2020 Application|L\.R\.S\. Proceeding|RTGS\/?NEFT|Cheque|Demand Draft|UPI\/Online|Cash|Housing Loan|Through Bank)\s*:?/i;
+const EMPHASISED_DEED_FIELD = /^(?:(?:Previous|Earlier) Link Doct\.No\.|(?:Previous|Earlier) Sub Registrar(?: Code)?|REGISTRATION NO\.|(?:Link |(?:A\.)?G\.P\.A\.)Doct\.No\.|(?:Rectification Deed|Supplemental(?: Deed| Agreement)?|Development) (?:Doc(?:ument)? )?No\.?|(?:Sub[- ]Registrar(?: Office)?|(?:Authority|Development|Supplemental|Rectification Deed|Supplemental Deed) SRO)(?: Code)?|Document (?:Issuing Authority|Number|No\.?)|(?:Principal|Intrest|Interest|Mortgage|Total)?\s*Amount|MORTGAGE AMOUNT|(?:Market of Value|Total Value of Property|Share Value of Property) Rs\.\/-|(?:Total |Declared |Sale )?(?:Consideration|Market Value)|Extent(?: in Sq\.(?:yards|Meters))?|Area|Total Land Extent|UDS|(?:Shared )?(?:Built-up|Plinth|Car Parking|Ground Floor|First Floor) Area|(?:Shared )?(?:Sq\.yards|Sq\.Meters)|Village|Survey No\.|Plot Nos?\.?|Flat No\.?|Municipal House Nos\.?|Bearing H\.No\.(?: \(Part\))?|Subject House No\.|(?:V\.L\.T\.?No\.?|P\.T\.I\. ?No\.?|Pattadar Pass Book No\.?|Pass Book Khata No\.?|Nala Order No\.?|House Permission No\.|Layout File No\.|House Tax Receipt|PTIN Number|Assessment Number|UTR No\.|Cheque No\.|DD No\.|Transaction ID|Reference No\.|LRS Application No\.|LRS Proceeding No\.))$/i;
+const DEED_RECITAL_HEADING = /^\s*(?:[•●]\s*)?(?:Registered Deed|Previous Registered Deed|Earlier Registered Deed|Rera Registration Details|Rectification Deed|Supplemental Deed|Vacant Land Tax\/Assessment|Approved Layout|Title Deed|Nala Order|Property Tax|Tax\/Assessment & Identification Particulars|House Permission|L\.R\.S\.-2020 Application|L\.R\.S\. Proceeding|RTGS\/?NEFT|Cheque|Demand Draft|UPI\/Online|Cash|Housing Loan|Through Bank)\s*:?/i;
 
 export function formatDeedTemplateEmphasis(paragraph: string): string {
   const fields = angleTags(paragraph);
@@ -954,7 +955,7 @@ function fillParagraph(p: string, values: Map<string, string>, missing: Set<stri
   if (!values.get(norm('Authority Book Number'))) p = replaceRunText(p, /\s+in Book\s*<Authority Book Number>\s*,?/gi, () => ',');
   // The supplied template accidentally uses the housing-loan bank placeholder
   // twice. The second value is the separately collected loan branch.
-  if (/Housing Loan:\s*Amount of Rs\./i.test(plainText(p))) {
+  if (/Housing Loan:\s*Amount of (?:Rs\.|₹)/i.test(plainText(p))) {
     p = replaceRunText(p, /<Housing Loan Bank>\s*,\s*<Housing Loan Bank>\s+Branch/i, () => '<Housing Loan Bank>, <Housing Loan Branch> Branch');
     p = replaceRunText(p, /,\s*<Housing Loan Branch>\s+Branch(?=,?\s*Cheque)/i, match =>
       values.get(norm('Housing Loan Branch')) ? match[0] : '');
@@ -971,7 +972,7 @@ function fillParagraph(p: string, values: Map<string, string>, missing: Set<stri
   p = replaceRunText(p, /\s+on\s+<Date>/gi, match =>
     values.get(norm('Date')) ? match[0] : '');
   if (!values.get(norm('District Registrar'))) p = replaceRunText(p, /\s+and\s+within the Registration District:\s*<District Registrar>/gi, () => '');
-  if (!values.has(norm('Release Variant'))) {
+  if (!values.has(norm('Release Variant')) && !/<Other Original Joint Purchasers>|<Historical Vendor Share>|jointly purchased below shown Registered Deed document|^\s*AFTER THE vendor having/i.test(plainText(p))) {
   partyWording(plainText(p), Number(values.get(norm('Ownership Vendor Count')) || 1), Number(values.get(norm('Ownership Vendee Count')) || 1), (find, replacement) => { p = replaceRunText(p, find, match => match[0].replace(find, replacement)); }, Number(values.get(norm('Authority Attorney Count')) || values.get(norm('Ownership Vendee Count')) || 1));
   const pronounValues = Object.fromEntries(['Executant Gender', 'Claimant Gender', 'Attorney Gender', 'Ownership Vendor Count', 'Ownership Vendee Count', 'Authority Attorney Count'].map(key => [key, values.get(norm(key)) || '']));
   partyPronouns(plainText(p), pronounValues, (find, replacement) => { p = replaceRunText(p, find, () => replacement); });
@@ -1150,7 +1151,12 @@ function removeOptionalTitleRecitals(body: string, values: Map<string, string>, 
     { test: /^Supplemental Deed:/i, keep: () => has('Supplemental Deed No.') },
     { test: /jointly executed a Registered Development Agreement/i, keep: () => has('Document No.') },
     { test: /was allotted to the share of the Vendor/i, keep: () => has('Supplemental Agreement No.') },
-    { test: /Registered Deed:/i, keep: () => has('Link Doc Type', 'Link Doct.No.') },
+    { test: /^Previous Registered Deed:/i, keep: () => has('Previous Link Doc Type', 'Previous Link Doct.No.') },
+    { test: /^Earlier Registered Deed:/i, keep: () => has('Earlier Link Doc Type', 'Earlier Link Doct.No.') },
+    { test: /jointly purchased below shown Registered Deed/i, keep: () => has('Other Original Joint Purchasers', 'Original Acquisition Extent') },
+    { test: /^\s*AFTER THE vendor having/i, keep: () => has('Historical Vendor Share', 'Historical Vendor Share Extent in Sq.yards') },
+    { test: /^Rera Registration Details:/i, keep: () => has('REGISTRATION NO.') },
+    { test: /^Registered Deed:/i, keep: () => has('Link Doc Type', 'Link Doct.No.') },
     { test: /Vacant Land Tax\/Assessment/i, keep: () => has('V.L.T. No.') },
     { test: /Approved Layout:/i, keep: () => has('Layout File No.') },
     { test: /Title Deed:/i, keep: () => has('Pattadar Pass Book No', 'Pass Book Khata No') },
@@ -1176,13 +1182,26 @@ function removeOptionalTitleRecitals(body: string, values: Map<string, string>, 
     const rule = optional.find(item => item.test.test(titleText));
     if (rule && !rule.keep()) return '';
     if (/Tax\/Assessment & Identification Particulars:/i.test(titleText) && has('Partial House Identification')) {
-      return replaceRunText(chunk, /under\s+Assessment\s+No\.\s*<\s*P\.T\.I\.\s*No\.\s*>/i, () => '<Partial House Identification>');
+      return replaceRunText(chunk, /under\s+Assessment\s+No\.\s*<\s*P\.T\.I\.\s*No\.\s*>(?:\s*bearing\s+H\.No\.\s*<\s*(?:Subject House No\.|Bearing H\.No\.(?: \(Part\))?)\s*>)?/i, () => '<Partial House Identification>');
     }
     if (/jointly executed a Registered Development Agreement/i.test(titleText) && !has('Stilt Floors') && !has('Upper Floors')) {
       return replaceRunText(chunk, /for the development and construction of\s*<Stilt Floors>\s*Stilt\s*\+\s*<Upper Floors>\s*Upper Floors/i, () => 'for the development and construction');
     }
     return chunk;
   }).join('');
+}
+
+/** Repeat complete source recitals with one independently scoped historical record. */
+function saleFinalTitleRewrites(schedule: ScheduleMerge): Rewrite[] {
+  const records = schedule.saleFinalRecords || {};
+  const definitions: [RegExp, string, string[]][] = [
+    [/^Previous Registered Deed:/i, 'previousRegisteredDeed', ['Previous Link Doct.No.']],
+    [/^Earlier Registered Deed:/i, 'earlierRegisteredDeed', ['Earlier Link Doct.No.']],
+    [/jointly purchased below shown Registered Deed/i, 'jointAcquisition', ['Other Original Joint Purchasers', 'Original Acquisition Extent']],
+    [/^\s*AFTER THE vendor having/i, 'jointAcquisition', ['Historical Vendor Share', 'Historical Vendor Share Extent in Sq.yards']],
+    [/^Rera Registration Details:/i, 'rera', ['REGISTRATION NO.']],
+  ];
+  return definitions.map(([find, key, required]) => ({ find, replace: '', records: (records[key] || []).filter(record => required.every(name => !!record[name])) }));
 }
 
 function assertEnclosureRepetition(xml: string, schedules: ScheduleMerge[]): void {
@@ -1334,6 +1353,10 @@ function prepareTemplate(body: string): PreparedTemplate {
     if (amendments.length && !/(?:Rectification|Supplemental) Deed:/i.test(plainText(titles[name]))) {
       titles[name] = titles[name].replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph => /^Registered Deed:/i.test(plainText(paragraph).trim()) ? paragraph + amendments.join('') : paragraph);
     }
+    const rera = chunks.slice(flow + 1, payment).find(chunk => /^Rera Registration Details:/i.test(plainText(chunk).trim()));
+    if (rera && !/Rera Registration Details:/i.test(plainText(titles[name]))) {
+      titles[name] = titles[name].replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, p => /^AND WHEREAS,/i.test(plainText(p).trim()) ? rera + p : p);
+    }
     // The supplemental agreement is independent of the registered title deed.
     titles[name] = titles[name].replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph =>
       /was allotted to the share of the Vendor/i.test(plainText(paragraph))
@@ -1463,7 +1486,7 @@ async function selectSaleOpening(body: string, values: Record<string, string>): 
     const sections = topLevelChildren(referenceBody).map(child => referenceBody.slice(child.start, child.end));
     const first = sections.findIndex(chunk => plainText(chunk).trim() === markers[selected]);
     const last = sections.findIndex((chunk, index) => index > first && (plainText(chunk).trim() === markers[selected + 1] || /^1\.\s*FLOW OF TITLE & LINK DEED DETAILS:/.test(plainText(chunk).trim())));
-    const required = angleTags(sections.slice(first + 1, last).join('')).filter(tag => !/share/i.test(tag));
+    const required = angleTags(sections.slice(first + 1, last).join('')).filter(tag => !/share/i.test(tag) && !(values['Sale Final v14'] === 'true' && norm(tag) === norm('Represented Principals')));
     const present = new Set(angleTags(opening).map(norm));
     const missing = [...new Set(required)].filter(tag => !present.has(norm(tag)));
     if (missing.length) throw new Error(`This replacement template would omit GPA/AGPA details: ${missing.join(', ')}. Restore these fields from the latest default before downloading.`);
@@ -1473,7 +1496,7 @@ async function selectSaleOpening(body: string, values: Record<string, string>): 
     paragraph = replaceRunText(paragraph, /<Sub Registrar>/gi, () => '<Authority SRO>');
     paragraph = replaceRunText(paragraph, /<Sub Registrar Code>/gi, () => '<Authority SRO Code>');
     // Explicit links remain visible when several principals appoint different attorneys.
-    if (!/<Represented Principals>/i.test(plainText(paragraph))) {
+    if (values['Sale Final v14'] !== 'true' && !/<Represented Principals>/i.test(plainText(paragraph))) {
       paragraph = replaceRunText(paragraph, /<ATTORNEY NAME>/i, () => '<ATTORNEY NAME> (representing <Represented Principals>)');
     }
     return mode === 'gpa' ? replaceRunText(paragraph, /<[^<>]+>|\brepresenting\b/gi,
@@ -1632,6 +1655,7 @@ export type ScheduleMerge = {
   /** Flow-of-title values and registered link deeds owned by this schedule. */
   titleValues?: Record<string, string>;
   titleLinkRecords?: Record<string, string>[];
+  saleFinalRecords?: Record<string, Record<string, string>[]>;
   enclosureRecords?: EnclosureRecords;
   amendmentRecords?: { rectification: Record<string, string>[]; supplemental: Record<string, string>[] };
   /** Source-backed recitals shown only when supporting files were uploaded. */
@@ -2549,6 +2573,12 @@ export async function fillSaleDeed(
   if (!doc) throw new Error('Template is missing word/document.xml.');
 
   let xml = protectDeedTemplateSource(new TextDecoder().decode(doc.data), 'sale');
+  const available = new Set(angleTags(xml).map(norm));
+  for (const schedule of schedules) for (const option of SALE_FINAL_OPTIONS) for (const record of schedule.saleFinalRecords?.[option.id] || []) {
+    for (const field of option.fields) for (const ph of typeof field.ph === 'string' ? [field.ph] : field.ph || []) {
+      if (record[ph] && !available.has(norm(ph))) throw new Error('The selected Sale template would omit '+option.label+': <'+ph+'>. Use Sale v14 or restore this binding in the custom source.');
+    }
+  }
   assertTitleAmendmentBindings(xml, schedules);
   assertEnclosureRepetition(xml, schedules);
   const hasSaleOpenings = plainText(xml).includes('<IF SALE DEED>');
@@ -2562,8 +2592,8 @@ export async function fillSaleDeed(
   let body = Object.keys(prepared.clauses).length ? prepared.body : selectOperativeClauses(prepared.body, variant.startsWith('IF FLAT') ? 'IF FLAT' : variant);
   // Older templates have no Through Bank sample. Reuse their payment paragraph
   // formatting so the new mode is also emitted when such a template is used.
-  if (!/Through Bank:\s*Amount of Rs\./i.test(plainText(body)) && rewrites.some(rewrite => rewrite.find.source.startsWith('Through Bank:') && rewrite.records?.length)) {
-    const paymentParagraph = topLevelChildren(body).find(child => /Cash:\s*Amount of Rs\./i.test(plainText(body.slice(child.start, child.end))));
+  if (!/Through Bank:\s*Amount of (?:Rs\.|₹)/i.test(plainText(body)) && rewrites.some(rewrite => rewrite.find.source.startsWith('Through Bank:') && rewrite.records?.length)) {
+    const paymentParagraph = topLevelChildren(body).find(child => /Cash:\s*Amount of (?:Rs\.|₹)/i.test(plainText(body.slice(child.start, child.end))));
     if (paymentParagraph) {
       const paragraph = body.slice(paymentParagraph.start, paymentParagraph.end);
       const bankParagraph = replaceRunText(paragraph, /[\s\S]+/, () => 'Through Bank: Amount of Rs.<Amount>/- paid through bank by the Vendee/s, namely <Claimant Name>, to the Vendor/s, namely <Executant Name>.');
@@ -2607,8 +2637,8 @@ export async function fillSaleDeed(
     const titleBlocks = (await Promise.all(selected.map(async (schedule, scheduleIndex) => {
       const titleValues = new Map<string, string>();
       for (const [key, value] of Object.entries(schedule.titleValues || values)) titleValues.set(norm(key), value ?? '');
-      const titleRewrites: Rewrite[] = [...enclosureRewrites(schedule), ...amendmentRewrites(schedule), ...(schedule.titleLinkRecords?.length
-        ? [{ find: /(?:\(a\)\s+)?Registered Deed:/i, replace: '', records: schedule.titleLinkRecords }]
+      const titleRewrites: Rewrite[] = [...saleFinalTitleRewrites(schedule), ...enclosureRewrites(schedule), ...amendmentRewrites(schedule), ...(schedule.titleLinkRecords?.length
+        ? [{ find: /^(?:\(a\)\s+)?Registered Deed:/i, replace: '', records: schedule.titleLinkRecords }]
         : [])];
       let block = removeOptionalTitleRecitals(
         await preserveFlatAgreementRecitals(prepared.titles[schedule.variant] || children.slice(flowStart, flowEnd).map(child => body.slice(child.start, child.end)).join(''), titleValues, schedule.variant),
@@ -2628,6 +2658,11 @@ export async function fillSaleDeed(
       if (!block) return '';
       const clauseValues = new Map(Object.entries(schedule.values).map(([key, value]) => [norm(key), value ?? '']));
       return restartClauseNumbering(block, entries).replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph => {
+        if (/TO AVOID future legal complications/i.test(plainText(paragraph)) && values['Sale Final v14'] === 'true') {
+          if (clauseValues.get(norm('Sale Additional Parties')) !== 'true') return '';
+          paragraph = replaceRunText(paragraph, /Confirming Party\/ies, Consenting Party\/ies and\/or Legal Heir\/s/, () => clauseValues.get(norm('Sale Additional Party Roles')) || '');
+          paragraph = replaceRunText(paragraph, /identified herein have/, () => 'identified herein ' + clauseValues.get(norm('Sale Additional Party Verb')));
+        }
         if (selected.length > 1) paragraph = replaceRunText(paragraph, /3\. OPERATIVE CLAUSES & COVENANTS:/, () => `3. OPERATIVE CLAUSES & COVENANTS - SCHEDULE ${index + 1}:`);
         return fillParagraph(paragraph, clauseValues, missing, []);
       });

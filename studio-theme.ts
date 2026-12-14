@@ -1,4 +1,5 @@
 import themeCss from './studio-theme.css?inline';
+import alignmentCss from './form-alignment.css?inline';
 
 // Vite shares this theme across the deed, application and plan entry points.
 // Install it after their extracted styles so legacy entry-specific CSS cannot
@@ -10,7 +11,7 @@ function applyTheme(css: string) {
     style.id = 'deedcraft-studio-theme';
     document.head.appendChild(style);
   }
-  style.textContent = css;
+  style.textContent = css + '\n' + alignmentCss;
 }
 applyTheme(themeCss);
 

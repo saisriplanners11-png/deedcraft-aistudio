@@ -1147,7 +1147,7 @@ export default function App() {
                   <h1 className="text-base font-semibold text-slate-900">
                     {activeMeta.fullTitle}
                   </h1>
-                  <p className="text-xs text-slate-500 mt-1">{activeMeta.subtitle}</p>
+
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3">

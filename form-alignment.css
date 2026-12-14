@@ -1,0 +1,179 @@
+/* Screen-only form layout. Word documents, previews and printable plans keep
+   their own geometry. Queries use each section's width, including nested cards. */
+@media screen {
+  .wizard-app.modern-workspace .deed-section-content {
+    container: form-fields / inline-size;
+    min-width: 0;
+  }
+  .wizard-app.modern-workspace .shell:not([data-step="10"]) .stage :is(.deed-field-grid,.payment-fields) {
+    grid-template-columns: minmax(0,1fr)!important;
+    gap: 12px 16px!important;
+    align-items: start;
+    min-width: 0;
+  }
+  .wizard-app.modern-workspace .shell:not([data-step="10"]) .stage .deed-field {
+    grid-column: auto!important;
+    min-width: 0;
+    gap: 5px!important;
+  }
+  .wizard-app.modern-workspace .shell:not([data-step="10"]) .stage .deed-field:is([data-span="full"],[data-span="wide"]),
+  .wizard-app.modern-workspace .shell:not([data-step="10"]) .stage .deed-field:has(textarea) {
+    grid-column: 1 / -1!important;
+  }
+  .wizard-app.modern-workspace .shell:not([data-step="10"]) .deed-field>span:first-child {
+    min-height: 20px;
+    align-items: baseline!important;
+    gap: 4px 6px!important;
+  }
+  .wizard-app.modern-workspace .shell:not([data-step="10"]) .deed-field>span:first-child>span:first-child {
+    font: 600 13px/1.5 var(--workspace-font)!important;
+    letter-spacing: normal!important;
+    overflow-wrap: anywhere;
+  }
+  .wizard-app.modern-workspace .shell:not([data-step="10"]) :is(.setup-field,.field)>span {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .wizard-app.modern-workspace .shell:not([data-step="10"]) .stage :is(input,select,textarea):not([type=checkbox],[type=radio],[type=file],[type=range],[type=color]) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 40px!important;
+    height: 40px;
+    padding: 8px 10px!important;
+    font: 400 14px/1.5 var(--workspace-font)!important;
+    border-radius: 7px;
+  }
+  .wizard-app.modern-workspace .shell:not([data-step="10"]) .stage textarea {
+    height: auto!important;
+    min-height: 76px!important;
+    resize: vertical;
+  }
+  .wizard-app.modern-workspace .stage :is(input[type=checkbox],input[type=radio]) {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    min-height: 18px;
+    margin: 0;
+    align-self: center;
+  }
+  .wizard-app.modern-workspace .stage :is(.field,.setup-field,.deed-field,.payment-party-field) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .wizard-app.modern-workspace .stage :is(.field,.setup-field) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+  .wizard-app.modern-workspace .stage :is(.panel,.party-record-card,.property-schedule-card) {
+    padding: 16px;
+    min-width: 0;
+  }
+  .wizard-app.modern-workspace .party-type-selector .deed-field-grid {
+    grid-template-columns: minmax(0,1fr)!important;
+  }
+  .wizard-app.modern-workspace .party-type-selector .deed-section>div:last-child {
+    padding: 0!important;
+  }
+  .wizard-app.modern-workspace .party-identity-upload { margin: 8px 0 12px; }
+  .wizard-app.modern-workspace :is(.workflow-section-heading,.party-card-heading,.property-card-heading,.finish-section-heading) {
+    padding-bottom: 12px;
+    gap: 12px;
+  }
+  .wizard-app.modern-workspace .draft-option {
+    min-height: 76px;
+    padding: 14px 16px;
+    gap: 12px;
+  }
+  .wizard-app.modern-workspace .draft-option-icon { padding: 8px; }
+  .wizard-app.modern-workspace .deed-quick-choices { gap: 10px; padding: 14px 16px 0; }
+  .wizard-app.modern-workspace .deed-quick-choices button { min-height: 60px; padding: 10px 12px; }
+  .wizard-app.modern-workspace .paper-setup-columns { align-items: stretch; }
+  .wizard-app.modern-workspace .paper-setup-columns .setup-card-content { padding: 12px 20px 20px; }
+  .wizard-app.modern-workspace .setup-card-content>.dc-icon-button { float: right; margin: 0 0 6px 8px; }
+  .wizard-app.modern-workspace .setup-card-content .property-type-control { clear: both; }
+  .wizard-app.modern-workspace .add-document-row[aria-label="Property schedules"] { justify-content: flex-start; gap: 8px; }
+  .wizard-app.modern-workspace .document-picker { padding: 16px; }
+  .wizard-app.modern-workspace .document-picker .picker-grid {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr));
+    gap: 10px;
+    align-items: stretch;
+  }
+  .wizard-app.modern-workspace .document-picker .picker-tile,
+  .wizard-app.modern-workspace .document-picker .picker-tile.selected { min-height: 60px; padding: 10px 12px; }
+  .wizard-app.modern-workspace .document-picker>.add-document-row { margin-bottom: 12px; }
+  .wizard-app.modern-workspace .document-picker>.primary { margin-top: 12px!important; }
+  .wizard-app.modern-workspace .stage :is(.document-upload,.payment-upload) { gap: 12px; }
+  .wizard-app.modern-workspace :is(.upload-copy,.document-card-heading>div,.party-card-heading>div) { min-width: 0; overflow-wrap: anywhere; }
+  .wizard-app.modern-workspace .release-particulars { gap: 14px 16px; }
+  .wizard-app.modern-workspace .release-particulars fieldset { padding: 14px; gap: 12px 16px; }
+  .wizard-app.modern-workspace .partition-cash {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr));
+    gap: 12px 16px;
+    align-items: start;
+    margin: 14px 0;
+  }
+  .wizard-app.modern-workspace .partition-cash>:is(h2,h3,p,fieldset) { grid-column: 1 / -1; }
+  .wizard-app.modern-workspace .partition-party-row { gap: 14px; padding: 14px 0; flex-wrap: wrap; }
+  .wizard-app.modern-workspace .partition-party-row>div { min-width: min(100%,220px); }
+  .wizard-app.modern-workspace .partition-actions { align-items: end; gap: 10px; margin: 8px 0; }
+  .wizard-app.modern-workspace .partition-actions .field { flex: 1 1 200px; }
+  .wizard-app.modern-workspace .partition-total { gap: 12px; flex-wrap: wrap; }
+  .wizard-app.modern-workspace .typing-stamp-fields { grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); }
+  .wizard-app.modern-workspace .payment-fields {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr))!important;
+  }
+  .wizard-app.modern-workspace .shell:not([data-step="10"]) .stage .payment-fields {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr))!important;
+  }
+}
+@container form-fields (min-width:460px) {
+  .wizard-app.modern-workspace .shell:not([data-step="10"]) .stage .deed-field-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr))!important;
+  }
+}
+@container form-fields (min-width:760px) {
+  .wizard-app.modern-workspace .shell:not([data-step="10"]) .stage .deed-field-grid {
+    grid-template-columns: repeat(3,minmax(0,1fr))!important;
+  }
+  .wizard-app.modern-workspace .shell:not([data-step="10"]) .stage .deed-field[data-span="wide"] {
+    grid-column: span 2!important;
+  }
+}
+@media screen and (max-width:767px) {
+  .wizard-app.modern-workspace .workflow-navigation { max-height: 200px; padding: 8px 12px; }
+  .wizard-app.modern-workspace .workflow-rail-content { margin-top: 8px; gap: 6px; }
+  .wizard-app.modern-workspace .workflow-steps {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0 0 4px;
+  }
+  .wizard-app.modern-workspace .workflow-steps>.paper-rail-group { display: none; }
+  .wizard-app.modern-workspace .workflow-steps>li { flex: 0 0 auto; max-width: 240px; }
+  .wizard-app.modern-workspace .workflow-steps button { min-height: 40px; padding: 8px 10px; }
+  .wizard-app.modern-workspace .workflow-mobile-navigation { padding: 4px 0; }
+  .wizard-app.modern-workspace .workflow-mobile-navigation label>span { display: none; }
+  .wizard-app.modern-workspace .stage { padding: 14px 12px 20px; }
+  .wizard-app.modern-workspace :is(.panel,.party-record-card,.property-schedule-card) { padding: 12px; }
+  .wizard-app.modern-workspace :is(.paper-party-fields,.schedule-sheet-fields,.paper-setup-columns) {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .wizard-app.modern-workspace .schedule-sheet-fields>div:nth-child(2) { border: 0; padding-left: 0; }
+  .wizard-app.modern-workspace .paper-setup-columns>.setup-card+.setup-card { border-left: 0; border-top: 1px solid var(--dc-rule); }
+  .wizard-app.modern-workspace .shell:not([data-step="10"]) .stage :is(input,select,textarea):not([type=checkbox],[type=radio],[type=file],[type=range],[type=color]) {
+    font-size: 16px!important;
+    min-height: 44px!important;
+    height: 44px;
+  }
+  .wizard-app.modern-workspace .stage button { min-height: 40px; }
+  .wizard-app.modern-workspace .stage :is(.document-upload,.payment-upload) { flex-wrap: wrap; }
+  .wizard-app.modern-workspace .stage :is(.document-upload,.payment-upload)>button { max-width: 100%; }
+  .wizard-app.modern-workspace .release-particulars,
+  .wizard-app.modern-workspace .release-particulars fieldset { grid-template-columns: minmax(0,1fr); }
+}

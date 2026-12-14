@@ -9,7 +9,7 @@ import type { DraftPlanParty, PartyDetails, PlanDocument } from './step13-refere
 
 
 function draftParties(state: AppState): DraftPlanParty[] {
-  const hasAuthority = !!state.saleDocument && state.saleDocument !== 'ordinary';
+  const hasAuthority = !!(state.saleDocument === 'gpa' || state.saleDocument === 'agpa');
   const recordsFor = (side: 'executant' | 'claimant') => partyRecords(state, side).map((record, index): DraftPlanParty => {
     const id = index ? record.id : (side === 'executant' ? state.primaryExecutantId : state.primaryClaimantId) || 'primary';
     const prefix = side + '|';

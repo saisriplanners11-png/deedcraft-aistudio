@@ -1,9 +1,10 @@
+import './step2-documents.css';
 import { partitionPartLabel } from './partition';
 import { LanguageToggle } from './ui-language/LanguageToggle';
 import { PartitionPreview } from './partition-preview';
 import { PartitionWorkspace } from './partition-workspace';
 import { session } from './account';
-import { RecordMove } from './record-move';
+import { RecordMove, RecordDropTarget } from './record-move';
 import { ReleaseFields } from './release-fields';
 import { releaseErrors } from './release';
 import { inRecordOrder } from './source-draft';
@@ -25,7 +26,8 @@ import { hasPaymentStep, stepsFor, adjacentWorkflowStep, normalizeWorkflowStep }
 import { isEntity, partyDisplayName, representativeDesignationOptions } from './party-entities';
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Pencil, ArrowLeft, ArrowRight, Check, FileText, FolderOpen, LayoutGrid, Moon, Plus, Search, Sun, Files, ListChecks, CircleCheck, Users, CreditCard, UserRound, Building2, House } from 'lucide-react';
+import { GripVertical, ChevronDown, ChevronUp, Pencil, ArrowLeft, ArrowRight, Check, FileText, FolderOpen, LayoutGrid, Moon, Plus, Search, Sun, Files, ListChecks, CircleCheck, Users, CreditCard, UserRound, Building2, House } from 'lucide-react';
+import { SALE_FINAL_OPTIONS, SALE_FINAL_OPTION_IDS } from './sale-final-fields';
 import { ALL_FIELDS, HOUSE_PTIN_PAIR_CATEGORIES, PROPERTY_DIMENSIONS, PARTY_CAPACITY_OPTIONS, PERSON_FIELDS, partyKey, personField, GROUPS, groupsForStep, LINK_OPTIONS, TITLE_SECTION_IDS, newPartyRepresentative, newStructureDetail, newStructureDetails, partyEntityFields, ROOF_NATURE_OPTIONS, STRUCTURE_TYPE_OPTIONS, type PartyRepresentative, type PartyType, type StructureDetails } from './fields';
 import { STEPS, DEEDS, DRAFTS, CATEGORIES } from './reference';
 import { SaleAuthorityEditor } from './sale-authority-ui';
@@ -33,7 +35,7 @@ import { FileDropZone } from './file-drop-zone';
 import { defaultTemplateForDraft, savedTemplateStatus, templateIsEarlier, updateSavedDeedTemplate } from './template-version-status';
 import { POA_RELATIONSHIPS, isGeneralPoa, isFamilyPoa, poaRelationship, poaRelationshipErrors, poaValues } from './poa-options';
 import { GIFT_RELATIONSHIPS, giftRelationshipValues } from './gift-options';
-import { SALE_DOCUMENT_OPTIONS, saleVariant, saleAuthorityErrors, salePropertyErrors } from './sale-options';
+import { SALE_DOCUMENT_OPTIONS, partySharesEnabled, saleVariant, saleAuthorityErrors, salePropertyErrors } from './sale-options';
 import { HOUSE_OPTIONS, FLAT_OPTIONS, propertyChoice, flatLabel, flatStage, isFinishedHouse } from './flat-options';
 import {
   appStateFor, draftReducer, EXTRACTION_VERSION, fieldKey, newDraft,
@@ -88,7 +90,7 @@ import './workspace-fonts.css';
 import './workspace.css';
 import './draft-options.css';
 import { WorkflowNavigation } from './workflow-navigation';
-import { ScreenGuide, GettingStartedGuide } from './screen-guide';
+import { GettingStartedGuide } from './screen-guide';
 import { DocumentUpload, ReviewIssues } from './workflow-ui';
 import { DEED_DEFINITIONS, INSTRUMENT_IDS, definitionFor } from './instruments';
 import { releaseGate } from './legal-registry';
@@ -156,7 +158,7 @@ function StructureDetailsTable({ value, defaultRoof, authority, onChange, onNoti
         </tr>})}</tbody>
       </table>
     </div>
-    <p style={{ margin: '10px 0 0', fontSize: 11, color: C.muted }}>Add one row per structure. A floor may have more than one structure.</p>
+
     <p><strong>Grand total: {grandTotal ? `₹${formatDeedAmount(grandTotal)}` : '—'}</strong></p>
   </Section>;
 }
@@ -172,8 +174,8 @@ function HousePtinPairsEditor({
     save(rows.map(row => row.id === id ? { ...row, ...patch } : row));
   return <section className="house-ptin-pairs" aria-label="House number and PTIN pairs">
     <div className="house-ptin-pairs-heading">
-      <h3>House number and PTIN</h3>
-      <p>Add one row for each subject house number. Existing values stay in their rows when you add another.</p>
+
+
     </div>
     <div className="house-ptin-pairs-list">
       {rows.map((row, index) => <div className="house-ptin-pair-row" key={row.id}>
@@ -193,7 +195,7 @@ function HousePtinPairsEditor({
       </div>)}
     </div>
     <button type="button" className="quiet house-ptin-add" onClick={() => save([...rows, newPropertyHousePtinPair()])}>
-      + Add H.No./PTIN pair
+      + Add identifier row
     </button>
   </section>;
 }
@@ -233,7 +235,7 @@ function UnverifiedReviewDialog({ review, onConfirm, onDismiss }: {
     <div className="dc-card" style={{ width: 'min(540px,100%)', background: C.paper, border: `1px solid ${C.rule}`, boxShadow: '0 24px 60px rgba(22,19,15,.28)', padding: '22px 24px 20px' }}>
       <p style={{ margin: 0, fontSize: 11, fontWeight: 700, letterSpacing: '.08em', color: C.gold }}>CONFIRM SOURCE READING</p>
       <h2 id="unverified-review-title" style={{ margin: '6px 0 8px', fontFamily: C.serif, fontSize: 21, color: C.ink }}>Verify {label}</h2>
-      <p style={{ margin: '0 0 12px', fontSize: 12, color: C.body, lineHeight: 1.55 }}>The automated reads disagreed. Check the source text before adding this value to the deed.</p>
+
       <p style={{ margin: '0 0 6px', fontSize: 11, color: C.mutedSoft }}>{review.sourceName} · page {candidate.page || 'source'}</p>
       <blockquote style={{ margin: '0 0 14px', padding: '10px 12px', borderLeft: `3px solid ${C.goldLight}`, background: C.ground, fontSize: 12, lineHeight: 1.55 }}>{candidate.quote}</blockquote>
       <label style={{ display: 'block', fontSize: 12, color: C.body }}>Confirmed value
@@ -257,7 +259,7 @@ function SourceFeedback({ sources }: { sources: Source[]; visibleFields?: string
   const finished = sources.filter(source => source.status === 'done');
   if (!sources.length) return null;
   return <div role="status" className="source-review-status">
-    {pending && <p>Reading documents. You can keep editing.</p>}
+    {pending && <p>Reading document…</p>}
     {finished.map(source => <p key={source.id}>Read: {source.name}. Check the filled fields against the original.</p>)}
     {needsClearerUpload && <p className="notice">Some details could not be filled. Enter them below or upload a clearer copy.</p>}
   </div>;
@@ -422,10 +424,13 @@ function TitlePointCard({ option, record, ordinal, form, onField, onUpload, sour
     return () => { current = false; };
   }, [active, instrument, variant, templateSource]);
   const showLinkEnclosure = option.id === 'linkDoc' || !!kind;
-  const label = kind ? titleAmendmentLabel(kind) : option.id === 'linkDoc' ? 'Registered Deed' : option.id === 'permissions' ? 'House Permission' : option.label;
+  const label = kind ? titleAmendmentLabel(kind) : option.id === 'linkDoc' ? 'Link Deed' : option.id === 'permissions' ? 'House Permission' : option.label;
+  const [expanded, setExpanded] = useState(false);
   return <section className="panel link-record" aria-label={`${label} ${ordinal || 1}`} tabIndex={-1} data-record-id={record} data-title-point={option.id} data-title-amendment={kind}>
-    <div className="document-card-heading"><span className="document-card-icon"><FileText size={20} aria-hidden="true" /></span><div><h2>{label}{ordinal ? ` ${ordinal}` : ''}</h2><p>Upload pages for this record, or enter its details. Use Add another for a separate document.</p></div><span className="document-source-count">{sources.length ? `${sources.length} source${sources.length === 1 ? '' : 's'}` : 'Manual / upload'}</span></div>
-    <DocumentUpload label={`Add ${option.id === 'linkDoc' ? 'a registered deed' : option.label.toLowerCase()}`} busy={busy} multiple onUpload={onUpload} />
+    <div className="document-card-heading" draggable tabIndex={0} title="Drag to reorder, or use Alt + Up / Down" aria-label={label + ". Drag to reorder, or use Alt and arrow keys"}><span className="document-card-icon"><GripVertical size={20} aria-hidden="true" /></span><div><h3>{label}{ordinal ? ' ' + ordinal : ''}</h3></div><button type="button" className="quiet document-card-toggle" draggable={false} onDragStart={event => { event.preventDefault(); event.stopPropagation(); }} aria-label={(expanded ? 'Collapse ' : 'Expand ') + label + ' ' + (ordinal || 1)} aria-expanded={expanded} aria-controls={'document-body-' + record} onClick={() => setExpanded(value => !value)}>{expanded ? <ChevronUp size={20} aria-hidden="true" /> : <ChevronDown size={20} aria-hidden="true" />}</button></div>
+    <div id={'document-body-' + record} hidden={!expanded}>
+
+    <DocumentUpload label={`Upload ${option.id === 'linkDoc' ? 'a Link Deed' : option.label.toLowerCase()}`} busy={busy} multiple onUpload={onUpload} />
     <SourceFeedback sources={sources} visibleFields={visibleFields.map(field => field.id)} />
     {option.id === 'landLayoutLrs' ? [
       ['Vacant Land Tax / Assessment', 'vltNo'],
@@ -433,7 +438,11 @@ function TitlePointCard({ option, record, ordinal, form, onField, onUpload, sour
       ['LRS 2020 Application', 'lrsApplicationNo', 'lrsApplicationDate'],
       ['LRS Proceeding', 'lrsProceedingNo', 'lrsProceedingDate'],
     ].map(([title, ...ids]) => <FieldGroup key={title} group={{ placementSection: 'link-' + option.id, step: 1, title, note: '', fields: visibleFields.filter(field => ids.includes(field.id)) }} form={form} setField={onField} />)
-      : <FieldGroup group={{ placementSection: 'link-' + option.id, step: 1, title: kind ? label + ' details' : option.label, note: kind ? 'Details of this amendment to the original link/title deed.' : option.note, fields: visibleFields }} form={form} setField={onField} />}
+      : <FieldGroup group={{ placementSection: 'link-' + option.id, step: 1, title: '', note: '', fields: visibleFields }} form={form} setField={onField} />}
+    {instrument === 'sale' && option.id === 'linkDoc' && <details className="sale-title-history"><summary>Historical title and RERA particulars from this Link Deed</summary>
+
+      {SALE_FINAL_OPTIONS.map(history => <FieldGroup key={history.id} group={{placementSection:'link-'+history.id,step:1,title:history.label,note:history.note,fields:history.fields.filter(field => !field.hidden)}} form={form} setField={onField} />)}
+    </details>}
     {showLinkEnclosure && <div className="deed-field-grid">
       <label className="deed-field"><span>Document issuing authority</span>
         <select value={form.municipalLinkAuthority} onChange={event => onField('municipalLinkAuthority', event.target.value)}>
@@ -445,54 +454,58 @@ function TitlePointCard({ option, record, ordinal, form, onField, onUpload, sour
     </div>}
     {kind && <div className="notice title-amendment-preview" aria-label="Applicable deed recital">
       <strong role="status">{titleAmendmentLabel(kind)} recital selected</strong>
-      <p>This record’s document number, date, Sub-Registrar Office and SRO code fill this recital automatically.</p>
+
       {previewError ? <p role="alert">{previewError}</p> : templates[kind] ? <p className="title-amendment-prose">{titleAmendmentPreview(templates[kind]!, amendmentValues, kind)}</p> : previewLoaded ? <p role="alert">The selected Word template has no {titleAmendmentLabel(kind)} recital. Use the current default or restore that paragraph to include this record.</p> : <p>Loading the selected Word recital…</p>}
-      {!(form.linkDocNo || form[kind + 'DeedNo']) && <p>Enter the document number to include this recital in the deed.</p>}
+
     </div>}
-    {onDelete && <IconButton label={`Delete ${option.label} details`} onClick={onDelete} />}
+    {onDelete && <IconButton label={`Delete ${label} details`} onClick={onDelete} />}
+    </div>
   </section>;
 }
 
 function addDocumentsAndOpenCard(add: () => string[]) {
-  let records: string[] = [];
-  flushSync(() => { records = add(); });
-  const record = records[0];
-  if (!record) return;
-  const card = document.querySelector<HTMLElement>('.link-record[data-record-id="' + CSS.escape(record) + '"]');
-  card?.focus({ preventScroll: true });
-  card?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  const x = window.scrollX, y = window.scrollY;
+  const focused = document.activeElement as HTMLElement | null;
+  let added: string[] = [];
+  flushSync(() => { added = add(); });
+  focused?.focus({ preventScroll: true }); window.scrollTo(x, y);
+  document.dispatchEvent(new CustomEvent('step2-document-added', { detail: added }));
 }
 
-function AddLinkDocument({ onAdd }: { onAdd: (optionId: string) => string }) {
+function AddLinkDocument({ onAdd, sale = false }: { sale?: boolean; onAdd: (optionId: string) => string }) {
   const [picking, setPicking] = useState(false);
+  const [added, setAdded] = useState<string[]>([]);
+  const [notice, setNotice] = useState('');
   const trigger = useRef<HTMLButtonElement>(null);
-  const cancel = () => {
-    flushSync(() => setPicking(false));
-    trigger.current?.focus();
+  useEffect(() => { const announce = (event: Event) => { setAdded((event as CustomEvent<string[]>).detail); setNotice('Document added.'); }; document.addEventListener('step2-document-added', announce); return () => document.removeEventListener('step2-document-added', announce); }, []);
+  const close = () => { flushSync(() => setPicking(false)); trigger.current?.focus({ preventScroll: true }); };
+  const continueWith = (ids: string[]) => {
+    const x = window.scrollX, y = window.scrollY;
+    flushSync(() => { setAdded(ids.map(onAdd)); setNotice(ids.length + (ids.length === 1 ? ' document added.' : ' documents added.')); setPicking(false); });
+    trigger.current?.focus({ preventScroll: true }); window.scrollTo(x, y);
   };
-  const continueWith = (ids: string[]) => addDocumentsAndOpenCard(() => {
-    setPicking(false);
-    return ids.map(onAdd);
-  });
-
-  return picking
-    ? <div className="document-picker"><MultiPicker onCancel={cancel} onContinue={continueWith} /></div>
-    : <div className="document-add"><span className="document-card-icon"><FolderOpen size={22} aria-hidden="true" /></span><div><h3>Add supporting documents</h3><p>Choose the document type, then upload it or enter its details by hand.</p></div><button ref={trigger} type="button" className="primary" onClick={() => setPicking(true)}>+ Add / upload document</button></div>;
+  return <div className="document-add-control"><button ref={trigger} type="button" className="primary" aria-expanded={picking} onClick={() => setPicking(value => !value)}>+ Add document</button>
+    {picking && <div className="document-picker"><MultiPicker sale={sale} onCancel={close} onContinue={continueWith} /></div>}
+    <div className="document-added-notice"><span role="status">{notice}</span>{added.length > 0 && <button type="button" className="quiet" onClick={() => {
+      const card = document.querySelector<HTMLElement>('.link-record[data-record-id="' + CSS.escape(added[0]) + '"]');
+      if (!card) return; card.querySelector<HTMLButtonElement>('[aria-expanded="false"]')?.click(); card.focus({ preventScroll: true }); card.scrollIntoView({ block: 'center' });
+    }}>View document</button>}</div>
+  </div>;
 }
 
 /** Checkbox-style tile picker for choosing one or several document types before any upload happens. */
-function MultiPicker({ onContinue, onCancel }: { onContinue: (ids: string[]) => void; onCancel: () => void }) {
+function MultiPicker({ onContinue, onCancel, sale = false }: { sale?: boolean; onContinue: (ids: string[]) => void; onCancel: () => void }) {
   const [selected, setSelected] = useState<string[]>([]);
   const toggle = (id: string) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   return <>
     <div className="add-document-row">
-      <span>Which document(s) are you adding? Select as many as you have ready.</span>
+      <span>Document type</span>
       <button type="button" className="quiet" onClick={onCancel}>Cancel</button>
     </div>
     <div className="picker-grid">
-      {TITLE_SECTION_IDS.map(id => LINK_OPTIONS.find(o => o.id === id)!).map(o => (
+      {[...TITLE_SECTION_IDS, ...(sale ? SALE_FINAL_OPTION_IDS : [])].map(id => LINK_OPTIONS.find(o => o.id === id)!).map(o => (
         <button key={o.id} type="button" className={`picker-tile${selected.includes(o.id) ? ' selected' : ''}`} aria-pressed={selected.includes(o.id)} onClick={() => toggle(o.id)}>
-          <b>{o.label}</b>
+          <b>{o.id === 'linkDoc' ? 'Link Deed' : o.label}</b>
         </button>
       ))}
     </div>
@@ -522,7 +535,7 @@ function PartyRecordCard({
 }) {
   const state = appStateFor(draft);
   const ownParty = partyRecords(state, role).find((party, index) => (index ? party.id : (role === 'executant' ? state.primaryExecutantId : state.primaryClaimantId) || 'primary') === record);
-  const savedPartyType = (resolved.values[fieldKey(role, record, role + 'PartyType')] || (role === 'executant' && state.saleDocument !== 'ordinary' ? PARTY_CAPACITY_OPTIONS.find(p => p.startsWith('Principal'))! : 'Individual')) as PartyType;
+  const savedPartyType = (resolved.values[fieldKey(role, record, role + 'PartyType')] || (role === 'executant' && (state.saleDocument === 'gpa' || state.saleDocument === 'agpa') ? PARTY_CAPACITY_OPTIONS.find(p => p.startsWith('Principal'))! : 'Individual')) as PartyType;
   const sharedReleasorForm = draft.instrumentId === 'release' || draft.instrumentId === 'reconveyance';
   const partyType = sharedReleasorForm && savedPartyType === 'Bank' ? 'Company' : savedPartyType;
   const entity = isEntity({ [role + 'PartyType']: partyType }, role);
@@ -555,7 +568,7 @@ function PartyRecordCard({
     </Section>;
   };
   return <PlacementRecord scope={role} id={record}><section className="panel party-record-card">
-    <div className="party-card-heading"><span className="record-heading-icon">{entity ? <Building2 size={21} aria-hidden="true" /> : <UserRound size={21} aria-hidden="true" />}</span><div><h2>{label || (role === 'executant' ? 'Executant' : 'Claimant')}</h2><p>{(entity ? entityForm[role + 'EntityName'] : resolved.values[fieldKey(role, record, role + 'Name')]) || (role === 'executant' ? 'Party transferring the property rights' : 'Party receiving the property rights')}</p></div><span className="record-kind">{partyType}</span></div>
+    <div className="party-card-heading"><span className="record-heading-icon">{entity ? <Building2 size={21} aria-hidden="true" /> : <UserRound size={21} aria-hidden="true" />}</span><div><h2>{label || (role === 'executant' ? 'Executant' : 'Claimant')}</h2><p>{(entity ? entityForm[role + 'EntityName'] : resolved.values[fieldKey(role, record, role + 'Name')]) || ''}</p></div><span className="record-kind">{partyType}</span></div>
     {partyType !== 'Bank' && <div className="party-type-selector"><FieldGroup group={{ step, title: 'Party type', fields: GROUPS.flatMap(g => g.fields).filter(f => f.id === role + 'PartyType') }} form={{ [role + 'PartyType']: partyType }} setField={(id, value) => onCapacityChange ? onCapacityChange(value) : edit(role, record, id, value)} /></div>}
     {relationshipFields}
     {entity ? <>
@@ -573,7 +586,7 @@ function PartyRecordCard({
     </> : <>
       <div className="party-identity-upload"><ScopedSectionUpload label="party identity" busy={busy} onUpload={onUpload} /><SourceFeedback sources={sources} /></div>
       {role === 'claimant' && (partyType === 'Minor' || isMinorParty(ownParty?.values || {}, role)) && <Section title="Assigned guardians">
-        <p>Add each guardian as another claimant with Party type Guardian, then select them here. Each guardian’s details are entered on their own card.</p>
+
         {partyRecords(state, 'claimant').map((party, index) => ({ ...party, id: index ? party.id : state.primaryClaimantId || 'primary' })).filter(party => party.id !== record && (party.values.claimantPartyType || '').startsWith('Guardian')).map(party => <label className="entity-same-address" key={party.id}><input type="checkbox" checked={guardianIds(ownParty?.values || {}).includes(party.id)} onChange={event => { const ids = guardianIds(ownParty?.values || {}); edit(role, record, 'claimantGuardianIds', (event.target.checked ? [...ids, party.id] : ids.filter(id => id !== party.id)).join(',')); }} />{party.values.claimantName || 'Unnamed guardian'}</label>)}
         {guardianIds(ownParty?.values || {}).length > 0 && <button type="button" className="quiet" onClick={() => edit(role, record, 'claimantGuardianIds', '')}>Clear assigned guardians</button>}
         {!partyRecords(state, 'claimant').some(party => (party.values.claimantPartyType || '').startsWith('Guardian')) && <p>No Guardian claimants yet. Use Add blank claimant below.</p>}
@@ -584,7 +597,7 @@ function PartyRecordCard({
         {!partyType.startsWith('Guardian') && <ScopedSectionUpload label="guardian Aadhaar / ID" busy={busy} onUpload={files => upload(files, { role, record }, ('guardian:' + role) as ExtractionProfile)} />}
         <FieldGroup group={{ step, title: role === 'executant' ? 'Guardian and court permission' : 'Guardian details', fields: ALL_FIELDS.filter(field => field.id.startsWith(role) && ((partyType.startsWith('Guardian') ? field.id === role + 'GuardianRelationship' || field.id.includes('Ward') : field.id.includes('Guardian')) || (role === 'executant' && field.id.includes('Court')))) }} form={Object.fromEntries(ALL_FIELDS.filter(field => field.id.startsWith(role)).map(field => [field.id, resolved.values[fieldKey(role, record, field.id)] || '']))} setField={(id, value) => edit(role, record, id, value)} />
       </Section>}
-      <RecordFieldGroup role={role} record={record} category={category} step={step} resolved={resolved} edit={edit} hidePartyType fallbackValues={{ [role + 'Relation']: ownParty?.values[role + 'Relation'] || '' }} requireIdentityRelation={role === 'executant' && state.saleDocument !== 'ordinary'} afterField={id => id.endsWith('PinCode') ? shareFields : null} />
+      <RecordFieldGroup role={role} record={record} category={category} step={step} resolved={resolved} edit={edit} hidePartyType fallbackValues={{ [role + 'Relation']: ownParty?.values[role + 'Relation'] || '' }} requireIdentityRelation={role === 'executant' && (state.saleDocument === 'gpa' || state.saleDocument === 'agpa')} afterField={id => id.endsWith('PinCode') ? shareFields : null} />
     </>}
     {onDelete && <IconButton label={`Delete ${label || role}`} onClick={onDelete} />}
   </section></PlacementRecord>;
@@ -697,7 +710,7 @@ function ReviewQueue({ sources, record, edit, hiddenFields }: { sources: Source[
     .filter(({ candidate }) => candidate.status === 'uncertain' && candidate.role === 'property' && !dismissed.includes(candidate.id) && !hiddenFields?.has(candidate.field));
   if (!candidates.length) return null;
   return <Section title="Review visible source details">
-    <p style={{ margin: '0 0 12px', fontSize: 12, color: C.body }}>These details were read from the source but did not pass automatic verification. Confirm only what you can see in the quoted source.</p>
+
     {candidates.map(({ source, candidate }) => <div key={`${source.id}:${candidate.id}`} className="source" style={{ margin: '8px 0' }}>
       <strong>{ALL_FIELDS.find(field => field.id === candidate.field)?.label || candidate.field}: {candidate.value}</strong>
       <small> · {source.name}, page {candidate.page || 'source'}</small>
@@ -710,7 +723,6 @@ function ReviewQueue({ sources, record, edit, hiddenFields }: { sources: Source[
 }
 
 export default function WizardApp() {
-  const [showFieldHelp, setShowFieldHelp] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try { return localStorage.getItem('deedcraft-theme') === 'dark' ? 'dark' : 'light'; }
     catch { return 'light'; }
@@ -799,7 +811,7 @@ export default function WizardApp() {
   const defaultSource = useMemo<DeedTemplateSource>(() => defaultPin ? { kind: 'library', ...defaultPin } : BUILT_IN_TEMPLATE_SOURCE, [defaultPin]);
   const activeTemplateSource = templateMode === 'custom' && customTemplate ? customTemplate : defaultSource;
   const usesV7 = activeTemplateSource.kind === 'custom' ? !!activeTemplateSource.validation.saleOpenings : activeTemplateSource.kind === 'built-in' || !!activeTemplateSource.saleOpenings;
-  const authorityErrors = isRelease ? [...releaseErrors(state), ...salePropertyErrors(state)] : isReconveyance ? reconveyanceErrors(state) : generalPoa ? [...poaRelationshipErrors(state), ...salePropertyErrors(state)] : agreementSaleGpa ? salePropertyErrors(state) : draft.instrumentId === 'gift' ? [...(!municipalGift && !giftRelationshipValues(state).Relationship ? ['Select the relationship of the Donee to the Donor.'] : []), ...salePropertyErrors(state), ...(municipalGift ? scheduleRecords(state).flatMap(record => MUNICIPAL_GIFT_CATEGORIES.includes(record.category) ? [] : ['Municipal Gift supports open place, plot, dismantled house and part open place only.']) : [])] : [...saleAuthorityErrors(state), ...(usesV7 ? salePropertyErrors(state) : []), ...(!usesV7 && state.saleDocument && state.saleDocument !== 'ordinary' ? ['Choose or upgrade to the v7 template for sale through GPA/AGPA.'] : [])];
+  const authorityErrors = isRelease ? [...releaseErrors(state), ...salePropertyErrors(state)] : isReconveyance ? reconveyanceErrors(state) : generalPoa ? [...poaRelationshipErrors(state), ...salePropertyErrors(state)] : agreementSaleGpa ? salePropertyErrors(state) : draft.instrumentId === 'gift' ? [...(!municipalGift && !giftRelationshipValues(state).Relationship ? ['Select the relationship of the Donee to the Donor.'] : []), ...salePropertyErrors(state), ...(municipalGift ? scheduleRecords(state).flatMap(record => MUNICIPAL_GIFT_CATEGORIES.includes(record.category) ? [] : ['Municipal Gift supports open place, plot, dismantled house and part open place only.']) : [])] : [...saleAuthorityErrors(state), ...(usesV7 ? salePropertyErrors(state) : []), ...(!usesV7 && (state.saleDocument === 'gpa' || state.saleDocument === 'agpa') ? ['Choose or upgrade to the v7 template for sale through GPA/AGPA.'] : [])];
   const generationReady = deedRelease.ready;
   const minorDownloadErrors = mergeValues(state)['Minor Representation Errors'] || '';
   const fieldContract = activeTemplateSource.kind === 'built-in' ? EMPTY_FIELD_CONTRACT : activeTemplateSource.fieldContract || EMPTY_FIELD_CONTRACT;
@@ -1603,14 +1615,14 @@ export default function WizardApp() {
   };
   const dismissUnverified = () => setPendingReviews(queue => queue.slice(1));
 
-  return <TemplatePlacementSurface step={libraryView || templatesView ? -1 : step} activePropertyId={activePropertyId} draft={draft} contract={fieldContract} instances={templateFieldResolution.instances} dispatch={dispatch} onExtract={(files, record) => void runTemplateExtraction(files, record)} onReadSaved={() => void readSavedTemplateFields()} onCancel={cancelTemplateExtraction} sourceFiles={sourceFiles} busy={extractingTemplateFields} message={templateFieldMessage}><div className={`wizard-app modern-workspace${showFieldHelp ? ' show-field-help' : ''}`} data-theme={theme}>
+  return <TemplatePlacementSurface step={libraryView || templatesView ? -1 : step} activePropertyId={activePropertyId} draft={draft} contract={fieldContract} instances={templateFieldResolution.instances} dispatch={dispatch} onExtract={(files, record) => void runTemplateExtraction(files, record)} onReadSaved={() => void readSavedTemplateFields()} onCancel={cancelTemplateExtraction} sourceFiles={sourceFiles} busy={extractingTemplateFields} message={templateFieldMessage}><div className={`wizard-app modern-workspace`} data-theme={theme}>
     {downloadWarning && downloadWarning.draftId === draft.id && downloadWarning.revision === draft.revision && downloadWarning.templateKey === templateKey &&
         <dialog className="download-warning-dialog" ref={element => { if (element && !element.open) element.showModal(); }}
           onCancel={() => setDownloadWarning(null)} aria-labelledby="download-warning-title">
           <h2 id="download-warning-title">Review download issues</h2>
           <ul>{downloadWarning.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
           {downloadWarning.kind === 'word' && <p>If the selected template cannot be rendered, the download will use the deed’s default template when available or include the entered details for review.</p>}
-          {downloadWarning.kind === 'telugu' && <p>The Telugu copy requires a renderable Word deed and uses the app’s AI service to translate the deed text.</p>}
+
           <button type="button" autoFocus onClick={() => setDownloadWarning(null)}>Cancel</button>
           {notices.length > 0 && <button type="button" onClick={() => { setDownloadWarning(null); goto(8); }}>Find details to fix</button>}
           <button type="button" className="primary" onClick={() => {
@@ -1672,7 +1684,7 @@ export default function WizardApp() {
           </div>
         </aside>}
       </div>}
-      {loadingLibrary ? <p role="status">Loading saved deeds…</p> : savedDeeds.length === 0 && <section className="library-empty"><div className="empty-document"><FileText size={32} strokeWidth={1.5} aria-hidden="true" /></div><p className="eyebrow">FROM DOCUMENTS TO A DRAFT</p><h2>Your next deed starts here</h2><p>Bring your documents, review the details, and prepare your deed in one guided workspace.</p><button type="button" className="primary" disabled={creatingDeed} aria-busy={creatingDeed} onClick={() => void createDeed()}>{creatingDeed ? 'Preparing your workspace…' : 'Create your first deed'} <ArrowRight size={17} aria-hidden="true" /></button><small>Your entries are saved automatically as you work.</small><ol className="getting-started"><li><b>01</b><span><strong>Set up your deed</strong>Choose the instrument and property type.</span></li><li><b>02</b><span><strong>Add & review details</strong>Upload documents or enter details manually.</span></li><li><b>03</b><span><strong>Review & download</strong>Resolve open checks and generate your deed.</span></li></ol></section>}
+      {loadingLibrary ? <p role="status">Loading saved deeds…</p> : savedDeeds.length === 0 && <section className="library-empty"><div className="empty-document"><FileText size={32} strokeWidth={1.5} aria-hidden="true" /></div><p className="eyebrow">FROM DOCUMENTS TO A DRAFT</p><h2>Your next deed starts here</h2><button type="button" className="primary" disabled={creatingDeed} aria-busy={creatingDeed} onClick={() => void createDeed()}>{creatingDeed ? 'Preparing your workspace…' : 'Create your first deed'} <ArrowRight size={17} aria-hidden="true" /></button><small>Your entries are saved automatically as you work.</small><ol className="getting-started"><li><b>01</b><span><strong>Set up your deed</strong>Choose the instrument and property type.</span></li><li><b>02</b><span><strong>Add & review details</strong>Upload documents or enter details manually.</span></li><li><b>03</b><span><strong>Review & download</strong>Resolve open checks and generate your deed.</span></li></ol></section>}
       <details className="paper-library-tools"><summary>Saved-deed backups and help</summary>
       <div className="library-toolbar"><button type="button" disabled={backupBusy || loadingLibrary} onClick={() => void exportSavedBackup()}>Export saved-deeds backup</button><input ref={backupInput} type="file" hidden accept=".json,application/json" onChange={event => void importSavedBackup(event.target.files?.[0])} /><button type="button" disabled={backupBusy || loadingLibrary} onClick={() => backupInput.current?.click()}>Import saved-deeds backup</button><small>The backup includes deed details, uploaded files and custom templates. Keep the file private when moving it to another computer.</small></div>
       {backupNotice && <p role="status">{backupNotice}</p>}
@@ -1688,10 +1700,9 @@ export default function WizardApp() {
         {draft.sources.filter(source => source.error?.includes('Reading was interrupted')).map(source => <div className="notice" key={source.id} role="alert">Upload interrupted: {source.name}. <button type="button" onClick={() => retryUpload(source)}>Retry upload</button></div>)}
         <header className="compact-step-header">
           <button type="button" className="workflow-back" onClick={goBack}><ArrowLeft size={16} aria-hidden="true" /> Back</button>
-          <div className="stage-head"><div className="step-title-line"><h1 id="workspace-title" tabIndex={-1}>{step < 0 ? 'Draft overview' : (workflowSteps.find(item => item.id === step)?.label || STEPS[step].label)}</h1><span className="step-position">{step < 0 ? 'Overview' : `Step ${displayedStep} of ${workflowSteps.length}`}</span></div>{step !== 9 && <p>{step >= 0 ? (workflowSteps.find(item => item.id === step)?.sub || STEPS[step].sub) : `Everything you need to prepare your ${deedDefinition.label.toLowerCase()}, in one place.`}</p>}
+          <div className="stage-head"><div className="step-title-line"><h1 id="workspace-title" tabIndex={-1}>{step < 0 ? 'Draft overview' : (workflowSteps.find(item => item.id === step)?.label || STEPS[step].label)}</h1><span className="step-position">{step < 0 ? 'Overview' : `Step ${displayedStep} of ${workflowSteps.length}`}</span></div>
           {step >= 0 && step < 8 && notices.some(issue => issue.step === step) && <div className="step-quick-actions"><a href="#step-review">Details to check</a></div>}</div>
         </header>
-        {step >= 0 && step !== 9 && <ScreenGuide key={step} step={step} gift={draft.instrumentId === 'gift'} municipal={municipalGift} showFieldHelp={showFieldHelp} onFieldHelpChange={setShowFieldHelp} />}
         {[-1, 3, 6, 7, 8].includes(step) && <TemplateAdditionalFields draft={draft} contract={fieldContract} instances={templateFieldResolution.instances.filter(instance => !instance.field.placement)} dispatch={dispatch} onExtract={(files, record) => void runTemplateExtraction(files, record)} onReadSaved={() => void readSavedTemplateFields()} onCancel={cancelTemplateExtraction} sourceFiles={sourceFiles} busy={extractingTemplateFields} message={templateFieldMessage} filterScope={step === 3 ? 'property' : step === 6 ? 'executant' : step === 7 ? 'claimant' : undefined} />}
         {fieldContract.fields.some(field => field.placement) && (extractingTemplateFields || templateFieldMessage) && <div className="notice"><p role="status">{templateFieldMessage}</p>{extractingTemplateFields && <button type="button" onClick={cancelTemplateExtraction}>Cancel additional-field read</button>}</div>}
 
@@ -1701,7 +1712,7 @@ export default function WizardApp() {
             <div className="dashboard-hero-copy">
               <span className="dashboard-kicker">CURRENT DRAFT <span aria-hidden="true">·</span> {deedDefinition.label}</span>
               <h2 id="dashboard-title">Your deed, at a glance</h2>
-              <p>Pick up where you left off and see what still needs attention.</p>
+
               <button type="button" className="dashboard-cta" onClick={() => goto(nextStep.id)}>{vm.filled === 0 ? 'Start drafting' : `Continue with ${nextStep.label}`} <span aria-hidden="true">→</span></button>
             </div>
             <div className="dashboard-progress" aria-label={`${vm.pct}% of applicable fields entered`}>
@@ -1753,7 +1764,7 @@ export default function WizardApp() {
           {!isPartition && <ScheduleSwitcher records={propertyRecords} activeId={activePropertyId} onReorder={ids => dispatch({ type: 'record-order', scope: 'property', ids })} onSelect={id => dispatch({ type: 'active-property', id })} />}
           <div className="paper-setup-columns">
           <section className="setup-card" aria-labelledby="setup-deed-title">
-            <div className="workflow-section-heading"><div><h2 id="setup-deed-title">Deed &amp; draft form</h2><p>Select the legal instrument and the form to use.</p></div></div>
+            <div className="workflow-section-heading"><div><h2 id="setup-deed-title">Deed &amp; draft form</h2></div></div>
             <div className="setup-card-content setup-fields">
               <PlacementSlot sectionId="setup-deed" anchorFieldId="instrumentId" position="before" />
               <label className="setup-field"><span>Deed type </span>
@@ -1779,19 +1790,19 @@ export default function WizardApp() {
           </section>
           {isPartition && <PartitionWorkspace draft={draft} state={state} dispatch={dispatch} step={step} onNavigate={goto} />}
           {!partitionCashActive && <section className="setup-card" aria-labelledby="setup-property-title">
-            <div className="workflow-section-heading"><div><h2 id="setup-property-title">Property type </h2><p>Choose the property covered by this schedule.</p></div></div>
+            <div className="workflow-section-heading"><div><h2 id="setup-property-title">Property type </h2></div></div>
             <div className="setup-card-content"><PlacementSlot sectionId="setup-property" anchorFieldId="category" position="before" />{!isPartition && <IconButton label={`Delete property schedule ${activePropertyIndex + 1}`} onClick={() => dispatch({ type: 'remove-record', role: 'property', record: activePropertyId })} />}
               <ScheduleTypeControl partition={isPartition} municipal={municipalGift} key={activePropertyId} scheduleNumber={isPartition ? (draft.partitionData?.schedules.find(schedule => schedule.partIds.includes(activePropertyId))?.partIds.indexOf(activePropertyId) ?? 0) + 1 : activePropertyIndex + 1} category={propertyRecords.find(record => record.id === activePropertyId)?.category || ''} stage={propertyRecords.find(record => record.id === activePropertyId)?.values[propertyRecords.find(record => record.id === activePropertyId)?.category === 'Flat' ? 'flatStage' : 'houseStage'] || ''} onChange={(value, stage) => { edit('property', activePropertyId, 'category', value); if (stage) edit('property', activePropertyId, value === 'Flat' ? 'flatStage' : 'houseStage', stage); }} /><PlacementSlot sectionId="setup-property" anchorFieldId="category" position="after" /><PlacementSlot sectionId="setup-property" /></div>
           </section>}
           </div>
-          <p className="workflow-footnote">Your choices carry forward to the document and property sections.</p>
+
         </div>}
 
         {isRelease && [4,8].includes(step) && <ReleaseFields state={state} draft={draft} dispatch={dispatch} schedules={propertyRecords} onValue={(id,value)=>edit('property','primary',id,value)} />}
         {isReconveyance && [4,8].includes(step) && <section className="panel repayment-panel" aria-label="Reconveyance repayment">
           <header>
             <h2>Reconveyance repayment</h2>
-            <p>The repayment total combines principal and interest from the linked mortgages. You can adjust the principal below.</p>
+
           </header>
           <div className="repayment-breakdown">
             <div>
@@ -1815,10 +1826,10 @@ export default function WizardApp() {
             <input readOnly value={formatDeedAmount(repayment.total)} />
           </label>
         </section>}
-        {municipalGift && [0, 8].includes(step) && <section className="panel" aria-label="Municipal Gift details"><h2>Municipal Gift</h2><p>Enter the recipient in Claimant Details, including their identity, address and representatives where applicable.</p><p><strong>Claimant:</strong> {partyRecords(state, 'claimant').map(record => partyDisplayName(record.values, 'claimant')).filter(Boolean).join(', ') || 'Complete Claimant Details.'}</p><p>Supports open place, plot, dismantled house and part open place.</p></section>}
+        {municipalGift && [0, 8].includes(step) && <section className="panel" aria-label="Municipal Gift details"><h2>Municipal Gift</h2><p><strong>Claimant:</strong> {partyRecords(state, 'claimant').map(record => partyDisplayName(record.values, 'claimant')).filter(Boolean).join(', ') || 'Complete Claimant Details.'}</p></section>}
         {draft.instrumentId === 'gift' && !municipalGift && [0, 7, 8].includes(step) && <section className="panel gift-relationship-panel" aria-label="Gift relationship">
           <h2>Donee relationship to Donor</h2>
-          <p>Choose how the Donee is related to the Donor. This is separate from the identity-card relation (S/O, W/O or D/O).</p>
+
           <label className="field"><span>Relationship for gift</span><select aria-label="Relationship for gift" value={state.form.giftRelationship || ''} onChange={event => edit('property', 'primary', 'giftRelationship', event.target.value)}>
             <option value="">Choose relationship</option>
             {GIFT_RELATIONSHIPS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
@@ -1833,7 +1844,7 @@ export default function WizardApp() {
           const records = inRecordOrder(recordOptions('link').filter(record => propertyForLinkRecord(record) === activePropertyId), draft.recordOrder?.[scope], id => id);
           const activeProperty = propertyRecords.find(record => record.id === activePropertyId);
           const category = activeProperty?.category || '';
-          const options = [...TITLE_SECTION_IDS, 'landLayoutLrs'].map(id => LINK_OPTIONS.find(option => option.id === id)!);
+          const options = [...TITLE_SECTION_IDS, ...(draft.instrumentId === 'sale' ? SALE_FINAL_OPTION_IDS : []), 'landLayoutLrs'].map(id => LINK_OPTIONS.find(option => option.id === id)!);
           const sectionRecords = (id: string) => records.filter(record => {
             const saved = resolved.values[fieldKey('link', record, 'linkOption')] || 'linkDoc';
             return saved === id || (id === 'landLayoutLrs' && saved === 'layoutLrs');
@@ -1843,14 +1854,15 @@ export default function WizardApp() {
           <section className="property-context" aria-label="Selected property type">
             <span className="document-card-icon"><LayoutGrid size={20} aria-hidden="true" /></span>
             <div><span className="property-context-label">{isPartition ? partitionPartLabel(draft.partitionData, activePropertyId) : `Schedule ${activePropertyIndex + 1}`} · Property type</span><strong>{category ? category === 'Flat' ? flatLabel(activeProperty?.values.flatStage) : category : 'Property type not selected'}</strong></div>
-            <button type="button" className="quiet" onClick={() => goto(0)}>{category ? 'Change property type in Step 1' : 'Choose property type in Step 1'}</button>
+            <button type="button" className="quiet" onClick={() => goto(0)}>{category ? 'Change type' : 'Choose type'}</button>
           </section>
           {!category ? <Empty>Choose this schedule's property type in Step 1 to add its documents.</Empty> : <>
-          <div className="documents-intro"><div><h2>Documents for this property</h2><p>Upload a Link Document here once. It can also fill jurisdiction, property and valuation fields. Check the filled details, and add other records only if they apply.</p></div><span>{records.length} document{records.length === 1 ? '' : 's'} added</span></div>
+          <div className="documents-toolbar"><div className="documents-intro"><div><h2>Documents</h2></div></div><AddLinkDocument sale={draft.instrumentId === 'sale'} key={activePropertyId} onAdd={addLinkDocument} /></div>
+
           {records.map(record => {
             const option = options.find(item => sectionRecords(item.id).includes(record));
             if (!option) return null;
-                const form = Object.fromEntries([...option.fields.map(field => field.id), 'municipalLinkAuthority', 'municipalLinkEnclosure'].map(field => [field, resolved.values[fieldKey('link', record, field)] || '']));
+                const form = Object.fromEntries([...option.fields.map(field => field.id), ...(draft.instrumentId === 'sale' && option.id === 'linkDoc' ? SALE_FINAL_OPTIONS.flatMap(history => history.fields.map(field => field.id)) : []), 'municipalLinkAuthority', 'municipalLinkEnclosure'].map(field => [field, resolved.values[fieldKey('link', record, field)] || '']));
                 if (option.id === 'houseTax' && !form.bltNo) form.bltNo = resolved.values[fieldKey('link', record, 'assessmentPtinNo')] || '';
                 const ensureRecord = () => {
                   if (!resolved.values[fieldKey('link', record, 'linkOption')]) {
@@ -1858,17 +1870,18 @@ export default function WizardApp() {
                     edit('link', record, 'linkOption', option.id);
                   }
                 };
-                return <div key={record}><RecordMove scope={scope} id={record} ids={records} onChange={ids => dispatch({ type: 'record-order', scope, ids })} /><TitlePointCard ordinal={sectionRecords(option.id).indexOf(record) + 1} option={isReconveyance && option.id === 'linkDoc' ? { ...option, fields: option.fields.map(field => ['mortgageAmount','mortgageInterestAmount'].includes(field.id) ? { ...field, hidden: false } : field) } : option.id === 'houseTax' ? { ...option, fields: option.fields.filter(field => !['bearingHNo', 'bltNo', 'assessmentPtinNo'].includes(field.id)) } : option} record={record} form={form}
+                return <RecordDropTarget key={record} scope={scope} id={record} ids={records} onChange={ids => dispatch({ type: 'record-order', scope, ids })}><TitlePointCard ordinal={sectionRecords(option.id).indexOf(record) + 1} option={isReconveyance && option.id === 'linkDoc' ? { ...option, fields: option.fields.map(field => ['mortgageAmount','mortgageInterestAmount'].includes(field.id) ? { ...field, hidden: false } : field) } : option.id === 'houseTax' ? { ...option, fields: option.fields.filter(field => !['bearingHNo', 'bltNo', 'assessmentPtinNo'].includes(field.id)) } : option} record={record} form={form}
                   instrument={draft.instrumentId} variant={draft.variantId} templateSource={activeTemplateSource}
                   onField={(field, value) => { ensureRecord(); edit('link', record, field, value); }}
                   onUpload={files => { ensureRecord(); void runUpload(files, { role: 'link', record, propertyRecord: activePropertyId }, `phase1:${option.id}` as ExtractionProfile); }}
                   sources={draft.sources.filter(source => source.assignment?.role === 'link' && source.assignment.record === record)}
                   busy={!!sourceBusyFor('link', record)}
                   onDelete={() => clearLinkRecord(record)} />
-              {option.id !== 'landLayoutLrs' && sectionRecords(option.id).at(-1) === record && <div className="add-document-row"><button type="button" className="quiet" onClick={() => addDocumentsAndOpenCard(() => [addLinkDocument(option.id)])}>+ Add another {option.label}</button></div>}
-            </div>;
+              {option.id !== 'landLayoutLrs' && sectionRecords(option.id).at(-1) === record && <div className="add-document-row"><button type="button" className="quiet" onClick={() => addDocumentsAndOpenCard(() => [addLinkDocument(option.id)])}>+ Add another {option.id === 'linkDoc' ? 'Link Deed' : option.label}</button></div>}
+            </RecordDropTarget>;
           })}
           {(HOUSE_PTIN_PAIR_CATEGORIES.includes(category) || category === 'Flat' || sectionRecords('houseTax').length > 0 || sectionRecords('assessment').length > 0) && <section className="panel" aria-label="Property tax identification">
+            <h2>Schedule {activePropertyIndex + 1} · Property H.No. / PTIN</h2>
             <HousePtinPairsEditor
               serialized={housePtinPairsForSources({ ...activeProperty?.values, category }, state.linkRecordsBySchedule?.[activePropertyId] || [])}
               legacyHouseNo={(['Part open place', 'Demolished'].includes(category) ? activeProperty?.values.nearHNo || activeProperty?.values.bearingHNo : activeProperty?.values.bearingHNo) || ''}
@@ -1882,7 +1895,7 @@ export default function WizardApp() {
             <SourceFeedback sources={draft.sources.filter(source => source.profile === 'flat-agreements' && source.assignment?.record === activePropertyId)} />
             <PlacementRecord scope="property" id={activePropertyId}><FieldGroup group={{ ...GROUPS.find(group => group.title === 'Landowner–developer agreements')!, step: 1, title: 'Development & flat-allotment registration', placementSection: 'flat-agreement-documents', note: '' }} form={Object.fromEntries(['flatStage', ...GROUPS.find(group => group.title === 'Landowner–developer agreements')!.fields.map(field => field.id)].map(field => [field, resolved.values[fieldKey('property', activePropertyId, field)] || '']))} setField={(field, value) => edit('property', activePropertyId, field, value)} /></PlacementRecord>
           </section>}
-          <AddLinkDocument onAdd={addLinkDocument} />
+
           </>}
         </div>;
         })()}
@@ -1921,7 +1934,7 @@ export default function WizardApp() {
             }
             const sectionNames = [...propertyGroups.map(group => group.title), ...(isHouseCategory(record.category) ? ['Structure Details'] : [])];
             return <section className="panel property-schedule-card" key={record.id}>
-              <div className="property-card-heading"><span className="record-heading-icon"><House size={21} aria-hidden="true" /></span><div><h2>{isPartition ? partitionPartLabel(draft.partitionData, id) + ' · Property details' : multipleProperties ? `Schedule ${i + 1} · Property details` : 'Property details'}</h2><p>Identification, extent and boundaries for this schedule</p></div><span className="record-kind">{isPartition ? partitionPartLabel(draft.partitionData, id) : `Schedule ${i + 1}`}</span>{!isPartition && <IconButton label={`Delete property schedule ${i + 1}`} onClick={() => dispatch({ type: 'remove-record', role: 'property', record: id })} />}</div>
+              <div className="property-card-heading"><span className="record-heading-icon"><House size={21} aria-hidden="true" /></span><div><h2>{isPartition ? partitionPartLabel(draft.partitionData, id) + ' · Property details' : multipleProperties ? `Schedule ${i + 1} · Property details` : 'Property details'}</h2></div><span className="record-kind">{isPartition ? partitionPartLabel(draft.partitionData, id) : `Schedule ${i + 1}`}</span>{!isPartition && <IconButton label={`Delete property schedule ${i + 1}`} onClick={() => dispatch({ type: 'remove-record', role: 'property', record: id })} />}</div>
               <ScheduleTypeControl partition={isPartition} municipal={municipalGift} scheduleNumber={i + 1} category={record.category} stage={record.values[record.category === 'Flat' ? 'flatStage' : 'houseStage'] || ''} onChange={(value, stage) => { edit('property', id, 'category', value); if (stage) edit('property', id, value === 'Flat' ? 'flatStage' : 'houseStage', stage); }} />
               {multipleProperties && <div className="add-document-row"><IconButton icon={Pencil} label={`Edit documents for property ${i + 1}`} onClick={() => { dispatch({ type: 'active-property', id }); goto(1); }} /></div>}
               <SourceFeedback sources={draft.sources.filter(s => s.assignment?.role === 'link' && (s.assignment.propertyRecord || 'primary') === id)} visibleFields={[...GROUPS.filter(g => g.step === 3).flatMap(g => g.fields.map(f => f.id)), 'category', 'unit']} />
@@ -1947,7 +1960,7 @@ export default function WizardApp() {
                 onChange={value => dispatch({ type: 'structure-details', propertyId: id, value })}
                 onNotice={setMessage}
               />}
-              {merge && !isPartition && <details className="property-wording"><summary><FileText size={16} aria-hidden="true" /><span>Preview schedule wording<small>Read the generated property description</small></span></summary><Section title="Schedule of property" telugu="ఆస్తి వివరణ"><SchedulePreview merge={templateBoundPreview.schedules[activePropertyIndex] || merge} templateSource={activeTemplateSource} /></Section></details>}
+              {merge && !isPartition && <details className="property-wording"><summary><FileText size={16} aria-hidden="true" /><span>Preview schedule wording</span></summary><Section title="Schedule of property" telugu="ఆస్తి వివరణ"><SchedulePreview merge={templateBoundPreview.schedules[activePropertyIndex] || merge} templateSource={activeTemplateSource} /></Section></details>}
             </section>;
           })}
           {propertyRecords.length === 0 && <Empty>No property identified yet. Fill in property details above first.</Empty>}
@@ -1976,9 +1989,9 @@ export default function WizardApp() {
             </div>)}
             <div aria-live="polite"><h3>Total Consideration MV</h3><strong>{vm.persayINR || 'Enter the land extent and basic rate for each schedule.'}</strong></div>
           </section>
-          {draft.instrumentId === 'gift' ? <section className="panel"><h2>Gift document value</h2><p>Enter the consideration / declared value to print in every total market-value and estimate field. The Gift itself remains without monetary consideration (Nil).</p><FieldGroup group={{ step: 4, title: 'Declared value', fields: [{ ...ALL_FIELDS.find(field => field.id === 'consid')!, label: 'Consideration / declared document value (₹)' }] }} form={state.form} setField={(id, value) => edit('property', 'primary', id, value)} /></section> : <><section className="panel" aria-label="Consideration value">
+          {draft.instrumentId === 'gift' ? <section className="panel"><h2>Gift document value</h2><FieldGroup group={{ step: 4, title: 'Declared value', fields: [{ ...ALL_FIELDS.find(field => field.id === 'consid')!, label: 'Consideration / declared document value (₹)' }] }} form={state.form} setField={(id, value) => edit('property', 'primary', id, value)} /></section> : <><section className="panel" aria-label="Consideration value">
             <h2>Consideration value</h2>
-            <p>The agreed sale consideration for this deed. Calculated market value remains available for validation and duty calculations.</p>
+
             <strong style={{ fontSize: 22, color: C.ink }}>{vm.considINR || 'Enter sale consideration'}</strong>
             {hasPaymentStep(state.deedType) && vm.balanceN < 0 && <p role="status">Recorded payments exceed the consideration by {vm.balanceINR}. <button type="button" className="quiet" onClick={() => goto(5)}>Review payments</button></p>}
           </section>
@@ -1990,10 +2003,10 @@ export default function WizardApp() {
         </LinkStageGate>}
 
         {step === 5 && draft.instrumentId !== 'partition' && hasPaymentStep(state.deedType) && <section className="panel payments">
-          <div className="finish-section-heading"><span className="finish-heading-icon"><CreditCard size={22} aria-hidden="true" /></span><div><h2>Payment summary</h2><p>Add each payment separately. Upload proof to read its details, or enter them below.</p></div></div>
+          <div className="finish-section-heading"><span className="finish-heading-icon"><CreditCard size={22} aria-hidden="true" /></span><div><h2>Payment summary</h2></div></div>
           <div className="payment-summary-grid"><div><span>Sale consideration</span><strong>{vm.considINR || 'Not entered'}</strong><button type="button" className="quiet" onClick={() => goto(4)}>Edit consideration <ArrowRight size={13} aria-hidden="true" /></button></div><div><span>Payments recorded</span><strong>{vm.paidINR || '₹0'}</strong><small>{state.payments.length} payment {state.payments.length === 1 ? 'record' : 'records'}</small></div><div className={vm.payMatched ? 'is-reconciled' : ''}><span>{vm.payMatched ? 'Reconciliation' : vm.balanceN < 0 ? 'Overpaid by' : 'Balance remaining'}</span><strong>{!state.form.consid.trim() ? 'Awaiting value' : vm.payMatched ? 'Matched' : vm.balanceINR || '₹0'}</strong><small>{vm.payMatched ? 'Payments match the consideration' : 'Compare payments with the sale consideration'}</small></div></div>
           <div className="payment-list-heading"><h3>Payment records</h3><span>Choose a method for each payment</span></div>
-          {!state.payments.length && <div className="payment-empty"><CreditCard size={22} aria-hidden="true" /><div><strong>No payment records yet</strong><p>Choose a payment method below to add the first record.</p></div></div>}
+          {!state.payments.length && <div className="payment-empty"><CreditCard size={22} aria-hidden="true" /><div><strong>No payment records yet</strong></div></div>}
           {state.payments.map((p, i) => (
             <div key={p.id}><RecordMove scope="payment" id={p.id} ids={state.payments.map(item => item.id)} onChange={ids => dispatch({ type: 'record-order', scope: 'payment', ids })} /><PaymentCard index={i} payment={p} canRemove={true}
               vendors={paymentPartyOptions('executant', executantRecords)} vendees={paymentPartyOptions('claimant', claimantRecords)}
@@ -2010,7 +2023,7 @@ export default function WizardApp() {
         {(step === 6 || step === 7) && (() => {
           const role: 'executant' | 'claimant' = step === 6 ? 'executant' : 'claimant';
           const noun = isPartition ? 'Partitioner' : isRelease || isReconveyance ? (step === 6 ? 'Releasor' : 'Releasee') : generalPoa ? step === 6 ? 'Principal' : 'Attorney' : step === 6 ? 'Executant' : 'Claimant';
-          const combined = !isPartition && !isRelease && !isReconveyance && role === 'executant' && state.saleDocument !== 'ordinary';
+          const combined = !isPartition && !isRelease && !isReconveyance && role === 'executant' && (state.saleDocument === 'gpa' || state.saleDocument === 'agpa');
           const records = partyRecordIds(role).filter(id => !combined || !state.saleAuthority?.attorneys.some(attorney => attorney.id === id));
           const changeCapacity = async (id: string, value: string) => {
             try {
@@ -2041,7 +2054,7 @@ export default function WizardApp() {
                     {resolved.values[fieldKey(role, record, 'poaRelationship')] === 'other' && <label className="field"><span>Family relationship wording</span><input aria-label="Family relationship wording" required value={resolved.values[fieldKey(role, record, 'poaRelationshipCustom')] || ''} onChange={event => edit(role, record, 'poaRelationshipCustom', event.target.value)} /><small>Enter this attorney’s relationship to the listed principal(s).</small></label>}
                     {!poaRelationship({ poaRelationship: resolved.values[fieldKey(role, record, 'poaRelationship')] || '', poaRelationshipCustom: resolved.values[fieldKey(role, record, 'poaRelationshipCustom')] || '' }) && <p role="status" className="notice">Choose this attorney’s family relationship before generating the GPA.</p>}
                   </div>}
-                shareFields={!isPartition && !isRelease && !isReconveyance && <>
+                shareFields={!isPartition && !isRelease && !isReconveyance && partySharesEnabled(state) && <>
                   <PartyShareFields role={role} record={record} parties={records} schedules={propertyRecords}
                     shares={(role === 'executant' ? draft.vendorSharesBySchedule : draft.vendeeSharesBySchedule) || {}} manual={draft.manual} dispatch={dispatch} />
                 </>}
@@ -2061,7 +2074,7 @@ export default function WizardApp() {
 
         {step === 8 && <section className="panel reverify">
           <section className="template-field-summary" aria-label="Configured template fields"><h2>Template fields</h2>{templateFieldResolution.instances.filter(instance => instance.field.placement).map(instance => <div key={`${instance.field.id}:${instance.record.scope}:${instance.record.id}`}><strong>{instance.record.label} — {instance.field.label}</strong><span>{instance.value || '____'}</span>{instance.error && <p role="alert">{instance.error}</p>}<button type="button" onClick={() => gotoTemplateField(instance)}>Edit in {PLACEMENT_CATALOG.find(step => step.id === instance.field.placement?.stepId)?.label}</button></div>)}</section>
-          <div className="finish-banner"><span className="finish-banner-icon"><ListChecks size={26} aria-hidden="true" /></span><div><span className="finish-kicker">FINAL REVIEW</span><h2>Give your deed a final check</h2><p>Review outstanding details and read the property schedule before downloading.</p></div><div className="finish-banner-metric"><strong>{vm.checks.filter(c => c.ok).length}<span> / {vm.checks.length}</span></strong><span>readiness checks complete</span></div></div>
+          <div className="finish-banner"><span className="finish-banner-icon"><ListChecks size={26} aria-hidden="true" /></span><div><span className="finish-kicker">FINAL REVIEW</span><h2>Give your deed a final check</h2></div><div className="finish-banner-metric"><strong>{vm.checks.filter(c => c.ok).length}<span> / {vm.checks.length}</span></strong><span>readiness checks complete</span></div></div>
           {generalPoa && <section aria-label="GPA appointment recital"><h2>Appointment recital</h2><p>{poaValues(state)['Poa Appointment Recital']}</p>{poaRelationshipErrors(state).map(error => <p key={error} role="status">{error}</p>)}</section>}
           <ReviewIssues steps={workflowSteps} issues={notices} onNavigate={goto} onNavigateIssue={issue => { const instance = templateFieldResolution.instances.find(instance => issue.id === `template:${instance.field.id}:${instance.record.scope}:${instance.record.id}`); if (instance) gotoTemplateField(instance); else goto(issue.step); }} /><details className="completed-checks"><summary>View all readiness checks · {vm.checks.filter(c => c.ok).length} of {vm.checks.length} complete</summary>
           <ul className="checks">{vm.checks.map((c: any) => <li key={c.label} className={c.ok ? 'ok' : ''}><span className="mark">{c.mark}</span><span><b>{c.label}</b><small>{c.note}</small></span></li>)}</ul>
@@ -2085,7 +2098,7 @@ export default function WizardApp() {
               </label>
             </div>
             {templateMode === 'custom' && <FileDropZone className="custom-template" disabled={validatingTemplate}>
-              <p>Start from the DeedCraft template, preserve its tagged placeholders and section markers, and change the wording or formatting you need.</p>
+
               <div className="template-actions">
                 <button type="button" className="gold" disabled={validatingTemplate} onClick={() => templateInput.current?.click()}>{validatingTemplate ? 'Checking…' : customTemplate ? 'Replace template' : 'Upload .docx template'}</button>
                 <input ref={templateInput} type="file" disabled={validatingTemplate} accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={event => void chooseTemplate(event.target.files?.[0])} />
@@ -2167,7 +2180,7 @@ export default function WizardApp() {
       </main>
       {step >= 0 && <footer className="navigation">
           <button type="button" onClick={goBack}>← Back</button>
-          <span><strong>Saved as you work</strong><small>You can go back and change any detail.</small></span>
+          <span><strong>Saved</strong></span>
           {step < 9 && <button className="primary" onClick={() => goto(followingStep)}>Next step →</button>}
       </footer>}
     </div>}

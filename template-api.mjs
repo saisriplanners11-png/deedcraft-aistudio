@@ -182,7 +182,7 @@ export function createTemplateApi(options = {}) {
     }
     for(const [family,definition] of Object.entries(runtime.TEMPLATE_FAMILIES)){
       const next=structuredCatalog.find(asset=>asset.id===definition.defaultId||asset.previousId===definition.defaultId);
-      if(next && (!current.active[family]||!wasRestored(current,family)&&current.active[family]===next.previousId)){
+      if(next && (!current.active[family]||!wasRestored(current,family)&&(current.active[family]===next.previousId || (next.id==='sale-deed-v14' && current.active[family]==='sale-deed-v12')))){
         current.history.push({versionId:next.id,previousVersionId:current.active[family],at:new Date().toISOString(),action:'structured-release'});
         current.active[family]=next.id;changed=true;
       }
