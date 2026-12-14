@@ -148,18 +148,22 @@
     },
     "gift-template-pilot.ts": {
       "previousHashes": [
-        "0b37656caed41d74527e095bb9134ee61cd704b4bcc03f497009a2d59e4ed10a"
+        "0b37656caed41d74527e095bb9134ee61cd704b4bcc03f497009a2d59e4ed10a",
+        "6b79597412b34896181aa3e6fda2dd55d72bd793d7d71e55abe6ad1e54a76052",
+        "c19e4238fde0f2a875d2399afe5e5dea1fbe4a1ee7badbc9c5db5a1f52594c9b"
       ],
-      "sha256": "6b79597412b34896181aa3e6fda2dd55d72bd793d7d71e55abe6ad1e54a76052",
-      "canonicalSha256": "c19e4238fde0f2a875d2399afe5e5dea1fbe4a1ee7badbc9c5db5a1f52594c9b",
+      "sha256": "487f51236dc891ac094edebce5f5c2ce774c54b43828929b519b617f5805ad6a",
+      "canonicalSha256": "48d1ccc062952895a74df2a9e773083c4c5c3d07cfc3b70b36bbcd8770a656e5",
       "implementationChanged": true
     },
     "municipal-gift-template-pilot.ts": {
       "previousHashes": [
-        "6bedc87a8d72e584283a4d8e38bdda2ed6022447997324f7e16cca218fa4dfa8"
+        "6bedc87a8d72e584283a4d8e38bdda2ed6022447997324f7e16cca218fa4dfa8",
+        "dc7902dd835a6f6dd37d22ca426b6ede6de2e7044091c01091cf2d15305b4caf",
+        "9f79e9b5b016bdaf581e79673e9cd8878d60f5a4ba3443f0445935a2ac6bf2aa"
       ],
-      "sha256": "dc7902dd835a6f6dd37d22ca426b6ede6de2e7044091c01091cf2d15305b4caf",
-      "canonicalSha256": "9f79e9b5b016bdaf581e79673e9cd8878d60f5a4ba3443f0445935a2ac6bf2aa",
+      "sha256": "b94684e0be6b5cef9b1cfeba1d9520f6d0f1352e072799a84282c172672439ce",
+      "canonicalSha256": "a9110c2b01d3e7cc13c6f9faf2403fb99307ac3419276b0d97710850ae36f803",
       "implementationChanged": true
     },
     "reconveyance.ts": {
@@ -188,10 +192,12 @@
     },
     "reconveyance-template-pilot.ts": {
       "previousHashes": [
-        "aecadb108a85e6488c47eb3e47684e752aa457950a5e34d6b0d4015f5b018748"
+        "aecadb108a85e6488c47eb3e47684e752aa457950a5e34d6b0d4015f5b018748",
+        "3016506db7cf283fe27ac6be2991efd9438a97a09115cdf49258921c679726e1",
+        "3dcf5d430edb838b85e8f7c37a42f9065cd98a3303153756abd6b7416f330498"
       ],
-      "sha256": "3016506db7cf283fe27ac6be2991efd9438a97a09115cdf49258921c679726e1",
-      "canonicalSha256": "3dcf5d430edb838b85e8f7c37a42f9065cd98a3303153756abd6b7416f330498",
+      "sha256": "d09c78ed1214b2d33559eb49c707310eaa70ba90a00c1e9b9b432de5a946a994",
+      "canonicalSha256": "aded4eb0f366448f9d37ab48a9b80104f49b2dc2809ddf34e8cffb087ad81d1a",
       "implementationChanged": true
     },
     "reconveyance-pilot-company.ts": {
@@ -266,10 +272,11 @@
         "bad1e106485dd3ccea2643d22935217f82b2a62283b6ab57b5719c6207d43c3e",
         "58f3d7afce381817719821190932fb007bfa967d3fc8ea2b12a1f111bc0ad59c",
         "b81b800e4f7be12c7ab13fdb8640335376405d0b2c3ee48165ec31a00dbacba1",
-        "55a8f60ee66882aaedff5d672ebf02f09edc1ba4748bdda27ab2365a7ce0a1f9"
+        "55a8f60ee66882aaedff5d672ebf02f09edc1ba4748bdda27ab2365a7ce0a1f9",
+        "25f1432e33c1ac183f3757e00e8e4f826e5c49a43059d0ad9417a6dbc57a9db9"
       ],
-      "sha256": "25f1432e33c1ac183f3757e00e8e4f826e5c49a43059d0ad9417a6dbc57a9db9",
-      "canonicalSha256": "25f1432e33c1ac183f3757e00e8e4f826e5c49a43059d0ad9417a6dbc57a9db9",
+      "sha256": "8532cbb6036e3448c4c6badcb72318c3d6fe7ae07120b3132992dedadad0be09",
+      "canonicalSha256": "743711bebb796040aa776ee2aa8d74255303fad711482335907975d69e3f2739",
       "implementationChanged": true
     },
     "template-api.mjs": {

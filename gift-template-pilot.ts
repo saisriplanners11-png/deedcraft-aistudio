@@ -11,6 +11,7 @@ import { isMobileNumber } from './deed-format';
 import { partyEntityFields, type PartyType } from './fields';
 import { isEntity } from './party-entities';
 import { isMinorParty } from './minor-parties';
+import { deedVariantId } from './deed-variant';
 export const GIFT_PILOT_SOURCE_HASH = '2a7ac546ac6d1259230f287d9ee873f7e694d1467174e5af0d623c472d665cd8';
 export const GIFT_PILOT_VERSION = 'gift-structured-pilot-1';
 const paragraph = /<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g;
@@ -81,8 +82,9 @@ export async function prepareGiftTemplatePilot(bytes:Uint8Array) {
 /** Candidate-only entry point: no defaults, saved data, publication or UI writes. */
 export async function renderGiftTemplatePilot(bytes: Uint8Array, state: AppState, attachments: StructuredReleaseOptions & { plans?: { schedule: number; png: Uint8Array }[]; typingStamp?: { name: string; mobile: string; place?: string } } = {}) {
   if(JSON.stringify(state).includes(AUTHORITY))throw Error('Gift: entered value contains a reserved template marker.');
-  if (state.deedType !== 'Gift' || state.draft === 'Municipal Gift') throw Error('The Gift pilot accepts regular Gift drafts only.');
-  if (!['Family Gift','Non-family Gift','Gift to Trust or Charity'].includes(state.draft)) throw Error('Choose a regular Gift category.');
+  const giftVariant = deedVariantId('gift', state.draft);
+  if (state.deedType !== 'Gift' || giftVariant === 'municipal-gift') throw Error('The Gift pilot accepts regular Gift drafts only.');
+  if (!giftVariant || !['family-gift','non-family-gift','gift-to-trust-or-charity'].includes(giftVariant)) throw Error('Choose a regular Gift category.');
   const unique = (label: string, records: { id: string }[]) => {
     const ids = new Set<string>();
     for (const record of records) {
@@ -120,7 +122,7 @@ export async function renderGiftTemplatePilot(bytes: Uint8Array, state: AppState
   if (errors.length) throw Error(errors.join(' '));
   const { source, audit } = await prepareGiftTemplatePilot(bytes);
   const values = mergeValues(state), schedules = scheduleMergesFor(state);
-  values['Gift Variant']=state.draft==='Family Gift'?'family-gift':state.draft==='Non-family Gift'?'non-family-gift':'gift-to-trust-or-charity';
+  values['Gift Variant']=giftVariant;
   const placeName = (value: string | undefined, label: string) => value?.trim().replace(new RegExp('(?:\\s+' + label + ')+$', 'i'), '') || '';
   for (const schedule of schedules) for (const record of [schedule.values, schedule.titleValues].filter(Boolean) as Record<string,string>[]) {
     record.Village = placeName(record.Village, 'Village');

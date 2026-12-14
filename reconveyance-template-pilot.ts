@@ -1,6 +1,7 @@
 import type { StructuredReleaseOptions } from './structured-release-options';
 import { loadTemplate } from './template';
 import { isBankReconveyance, reconveyanceRecords, repaymentFor } from './reconveyance';
+import { deedVariantId } from './deed-variant';
 import { companyOpening } from './reconveyance-pilot-company';
 import { readZip, writeZip, ensureStampPaperSpace, replaceRunText, validateReconveyanceTemplate, fillReconveyanceDeed, removeSourceTypingStamp, appendRegistrationPlans, type DeedTemplateSource } from './docx';
 import { compileStructuredTemplate, renderStructuredTemplate, separateStructuredReview, type StructuredContract } from './structured-template';
@@ -101,7 +102,7 @@ export async function prepareReconveyanceTemplatePilot(bytes:Uint8Array) {
 export async function renderReconveyanceTemplatePilot(bytes: Uint8Array, state: AppState, attachments: StructuredReleaseOptions & { plans?: { schedule: number; png: Uint8Array }[]; typingStamp?: { name: string; mobile: string; place?: string } } = {}) {
   if([AUTHORITY,BANK_OPENING].some(marker=>JSON.stringify(state).includes(marker)))throw Error('Reconveyance: entered value contains a reserved template marker.');
   if(state.deedType!=='Deed Of Reconvayance')throw Error('The Reconveyance pilot accepts Reconveyance only.');
-  if(!['TITLE DEED','MORTGAGE DEED (PERSON TO PERSON and bank to person)'].includes(state.draft))throw Error('Choose a supported Reconveyance draft.');
+  if(!deedVariantId('reconveyance',state.draft))throw Error('Choose a supported Reconveyance draft.');
   const unique = (label: string, records: { id: string }[]) => {
     const ids = new Set<string>();
     for (const record of records) {

@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'vitest';
+import { deedVariantId } from './deed-variant';
 import { DEED_DEFINITIONS, INSTRUMENT_IDS } from './instruments';
 import { LEGAL_REFERENCES, releaseGate, validateRegistry } from './legal-registry';
 import { appStateFor, draftReducer, newDraft } from './source-draft';
 import { compileDeed } from './deed-compiler';
 
 describe('multi-instrument registry', () => {
+  it('resolves every dashboard label to its saved variant without changing the draft', () => {
+    for (const definition of Object.values(DEED_DEFINITIONS)) for (const variant of definition.variants) {
+      const draft = {...newDraft(), instrumentId: definition.id, variantId: variant.id};
+      const before = JSON.stringify(draft);
+      const state = appStateFor(draft);
+      expect(deedVariantId(definition.id, state.draft)).toBe(variant.id);
+      expect(JSON.stringify(draft)).toBe(before);
+    }
+    expect(deedVariantId('gift', 'Non-family Gift')).toBe('non-family-gift');
+    expect(deedVariantId('reconveyance', 'MORTGAGE DEED (PERSON TO PERSON and bank to person)')).toBe('mortgage-deed-person-to-person-and-bank-to-person');
+    expect(deedVariantId('gift', 'MORTGAGE DEED')).toBeUndefined();
+    expect(deedVariantId('reconveyance', 'Others')).toBeUndefined();
+  });
   it('registers all seventeen committed instrument families with valid workflow contracts', () => {
     expect(INSTRUMENT_IDS).toHaveLength(17);
     expect(validateRegistry()).toEqual([]);

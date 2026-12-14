@@ -10,6 +10,7 @@ import { isMobileNumber } from './deed-format';
 import { partyEntityFields, type PartyType } from './fields';
 import { isEntity } from './party-entities';
 import { isMinorParty } from './minor-parties';
+import { isMunicipalGift } from './municipal-gift';
 export const MUNICIPAL_GIFT_PILOT_SOURCE_HASH = '50c0f3e5deed8309e4e177b832e8634f8e81dcbe156a722e08db358264e76a82';
 export const MUNICIPAL_GIFT_PILOT_VERSION = 'municipal-gift-structured-pilot-1';
 const paragraph = /<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g;
@@ -73,7 +74,7 @@ export async function prepareMunicipalGiftTemplatePilot(bytes:Uint8Array) {
 /** Candidate-only entry point: no defaults, saved data, publication or UI writes. */
 export async function renderMunicipalGiftTemplatePilot(bytes: Uint8Array, state: AppState, attachments: StructuredReleaseOptions & { plans?: { schedule: number; png: Uint8Array }[]; typingStamp?: { name: string; mobile: string; place?: string } } = {}) {
   if(JSON.stringify(state).includes(AUTHORITY))throw Error('Gift: entered value contains a reserved template marker.');
-  if (state.deedType !== 'Gift' || state.draft !== 'Municipal Gift') throw Error('The Municipal Gift pilot accepts Municipal Gift only.');
+  if (!isMunicipalGift(state)) throw Error('The Municipal Gift pilot accepts Municipal Gift only.');
   const unique = (label: string, records: { id: string }[]) => {
     const ids = new Set<string>();
     for (const record of records) {

@@ -1410,7 +1410,7 @@ export default function WizardApp() {
     const isWord = kind !== 'pdf';
     const reasons = [...new Set([
       ...(confirmedReasons || []),
-      ...notices.map(item => item.reason),
+      ...notices.map(item => `${item.label}: ${item.reason}`),
       ...(isWord ? [
         ...(includeTypingStamp && !typingStamp ? ['Enter the name and a 10-digit mobile number to include the Typed By stamp.'] : []),
         ...deedRelease.reasons, ...authorityErrors, ...templateFieldErrors, ...minorDownloadErrors.split('\n').filter(Boolean),

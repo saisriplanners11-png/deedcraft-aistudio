@@ -19,6 +19,44 @@ async function check(id,key,s,verify=()=>{}){
  await writeFile(dir+'/'+id+'.docx',bytes);await writeFile(dir+'/'+id+'.txt',text);report.cases.push({id,key,passed:true});
 }
 for(const key of Object.keys(rt.STRUCTURED_RELEASE_VERSIONS))await check(key+'-basic',key,make(key));
+// The production dashboard label differs from the historical source label.
+const localBody=make('municipal');localBody.draft='Gift to Local Bodies';
+Object.assign(localBody.form,{claimantPartyType:'Firm / LLP',claimantEntityName:'THE MUNICIPAL COUNCIL, SIRCILLA'});
+await check('municipal-dashboard-label','municipal',localBody,text=>{assert.match(text,/THE MUNICIPAL COUNCIL, SIRCILLA/);assert.match(text,/Hyderabad Municipal Corporation Act 1965/);assert.match(text,/Commissioner/);});
+// Use the same saved-draft conversion as the dashboard, rather than old source labels.
+for(const [instrumentId,variantId,key,mode] of [
+ ['sale','outright-absolute-sale-deed','sale','ordinary'],
+ ['sale','sale-deed-by-gpa-holder','sale','gpa'],
+ ['sale','sale-through-existing-agpa','sale','agpa'],
+ ['sale','sale-with-undivided-share','sale','undivided'],
+ ['gift','family-gift','gift'],['gift','non-family-gift','gift'],
+ ['gift','gift-to-trust-or-charity','gift'],['gift','municipal-gift','municipal'],
+ ['release','family-release','release'],['release','co-owner-release','release'],
+ ['power_of_attorney','general-power-of-attorney','gpa'],
+ ['power_of_attorney','general-power-of-attorney-family','gpa'],
+ ['agreement_of_sale','with-possession','agreement'],['agreement_of_sale','without-possession','agreement'],
+ ['reconveyance','title-deed','bank'],
+ ['reconveyance','mortgage-deed-person-to-person-and-bank-to-person','bank'],
+ ['reconveyance','mortgage-deed-person-to-person-and-bank-to-person','person'],
+]) {
+ const id='dashboard-'+variantId+'-'+key;
+ if(process.env.STRUCTURED_RELEASE_CASE&&!id.includes(process.env.STRUCTURED_RELEASE_CASE))continue;
+ const dashboard=rt.appStateFor({...rt.newDraft(),instrumentId,variantId});
+ const s=key==='sale'?rt.sampleState((mode==='undivided'?'ordinary':mode)+'-plot'):make(key);
+ Object.assign(s,{deedType:dashboard.deedType,draft:dashboard.draft});
+ if(key==='sale')s.saleDocument=dashboard.saleDocument;
+ if(key==='gpa')s.form.poaRelationship='daughter';
+ if(variantId==='family-release')s.releaseData.relationships=[{id:'family-relation',releasorId:'primary',releaseeId:'primary',wording:'sister'}];
+ const before=JSON.stringify(s);
+ const out=await rt.renderArtifact(rt.compileDeed({state:s,instrumentId,variantId,snapshotHash:id,values:rt.mergeValues(s),schedules:rt.scheduleMergesFor(s),rewrites:rt.rewritesFor(s),unresolvedWarnings:[]}),'docx');
+ assert.equal(out.manifest.templateVersionId,rt.STRUCTURED_RELEASE_VERSIONS[key]);
+ assert.equal(JSON.stringify(s),before);assert.deepEqual(out.result.unmapped,[]);
+ const text=await rt.docxToText(new Uint8Array(await out.result.blob.arrayBuffer()));
+ assert.doesNotMatch(text,/INCOMPLETE DRAFT DETAILS|undefined|NaN/);
+ if(key==='gift')assert.match(text,/GIFT SETTLEMENT DEED/);
+ await writeFile(dir+'/'+id+'.docx',new Uint8Array(await out.result.blob.arrayBuffer()));
+ report.cases.push({id,key,dashboardLabel:dashboard.draft,passed:true});
+}
 for(const key of ['sale','release','gift','municipal','agreement','gpa','person'])for(const type of ['Company','Firm / LLP','Society / Association','Others / HUF']){
  const s=make(key);Object.assign(s.form,{executantPartyType:type,executantEntityName:'MIXED COMPANY',executantEntityPan:'ABCDE1234F',executantEntityMobile:'9876543210',executantEntityEmail:'entity@example.test',executantEntityIdProof:'Registration',executantEntityIdProofNo:'PROOF-987',executantEntityAddress:'OFFICE-BASE',executantEntityHNo:'OFFICE-HOUSE-987',executantEntityLocality:'Office Extra Locality',executantEntityVillage:'Office Extra Village',executantEntityMandal:'Office Extra Mandal',executantEntityDistrict:'Office Extra District',executantEntityState:'Telangana',executantEntityPinCode:'500009',executantCompanyClassification:'Private Limited Company',executantFirmSubtype:'LLP',executantSocietyClassification:'Public Trust',executantSocietyTenureFrom:'2026-01-02',executantSocietyTenureTo:'2028-03-04',executantOtherEntityKind:'Family HUF'});
  await check(key+'-entity-'+type.replaceAll(/[^a-z]/gi,'-'),key,s,text=>{assert.match(text,/entity@example.test/);assert.match(text,/OFFICE-HOUSE-987/);assert.match(text,/Office Extra Locality/i);assert.match(text,/98765 43210/);if(type==='Company')assert.match(text,/Private Limited Company/);if(type==='Society / Association'){assert.match(text,/02-01-2026/);assert.match(text,/04-03-2028/);}});

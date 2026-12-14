@@ -1,6 +1,7 @@
 import { loadTemplate } from './template';
 import { partyRecords, type AppState } from './logic';
 import { isBankReconveyance } from './reconveyance';
+import { isMunicipalGift } from './municipal-gift';
 import { prepareSaleTemplatePilot, renderSaleTemplatePilot } from './sale-template-pilot';
 import { prepareReleaseTemplatePilot, renderReleaseTemplatePilot } from './release-template-pilot';
 import { prepareGiftTemplatePilot, renderGiftTemplatePilot } from './gift-template-pilot';
@@ -32,7 +33,7 @@ const handlers={
 export function structuredReleaseKey(state:AppState):StructuredReleaseKey{
   switch(state.deedType){
     case 'Sale':return 'sale';case 'Release':return 'release';
-    case 'Gift':return state.draft==='Municipal Gift'?'municipal':'gift';
+    case 'Gift':return isMunicipalGift(state)?'municipal':'gift';
     case 'Agreement of Sale Cum GPA':return 'agreement';
     case 'GPA/Power of Attorney':return 'gpa';
     case 'Deed Of Reconvayance':return isBankReconveyance(state)?'bank':'person';
