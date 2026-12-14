@@ -1,5 +1,5 @@
 import { personalAddress } from './party-address';
-import { ageFrom, deedDate, partyRecords, scheduleRecords, vendeeShareCents, type AppState } from './logic';
+import { ageFrom, deedDate, partyRecords, scheduleRecords, linkDocumentRecordsForSchedule, vendeeShareCents, type AppState } from './logic';
 import { flatStage } from './flat-options';
 import { deedAadhaar, deedMobile, isMobileNumber, MOBILE_NUMBER_ERROR } from './deed-format';
 
@@ -75,3 +75,13 @@ export function saleAuthorityErrors(state: AppState): string[] {
 
 /** Current transaction shares require the explicit Sale share option. */
 export const partySharesEnabled = (state: Pick<AppState, 'deedType' | 'saleDocument'>): boolean => state.deedType !== 'Sale' || state.saleDocument === 'undivided';
+
+/** Historical acquisition facts cannot be inferred from the current transfer. */
+export function saleUndividedHistoryErrors(state: AppState): string[] {
+  if(state.deedType!=='Sale'||state.saleDocument!=='undivided')return [];
+  return scheduleRecords(state).flatMap((property,index)=>{
+    if(!Object.values(state.vendorSharesBySchedule?.[property.id]||{}).some(value=>vendeeShareCents(value)!==null))return [];
+    const complete=linkDocumentRecordsForSchedule(state,property.id).some(record=>['otherOriginalJointPurchasers','originalAcquisitionExtent','historicalVendorShare','historicalVendorShareExtent'].every(key=>!!record.values[key]?.trim()));
+    return complete?[]:['Schedule '+(index+1)+': complete Historical Joint Acquisition in Link Deed & Enclosures for the original purchasers, original extent, historical vendor share and historical share extent. Current sale percentages do not establish these historical facts.'];
+  });
+}

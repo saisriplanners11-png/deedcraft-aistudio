@@ -1,6 +1,6 @@
 # Permanent master rules for all deeds
 
-Status: user-confirmed permanent project policy, updated 12-12-2026 (originally confirmed 29-10-2026). Runtime preservation version: 2026-12-14.1.
+Status: user-confirmed permanent project policy, updated 12-12-2026 (originally confirmed 29-10-2026). Runtime preservation version: 2026-12-14.3.
 
 The user explicitly instructed: "Save all these as permanent master rules for all deeds. Whenever I upload a new draft, apply these modifications over it and change a rule only when I explicitly ask."
 
@@ -322,3 +322,8 @@ SAL-07 also adds repeatable property-scoped Previous Registered Deed, Earlier Re
 
 
 14-12-2026 SAL-08 / COM-08 — User requested Sale with Undivided Share as a fourth Sale option. Reuse existing optional per-party/property Share percentage (%) and associated extent controls only for this option; hide them for other Sale types. Preserve saved values when switching, but ignore inactive shares in validation and current-transaction output. Print only valid entered shares in operative point 2. Historical acquisition shares and flat land UDS remain independent. Use the ordinary Sale opening and immutable v14 default without authority requirements. Runtime preservation version 2026-12-14.1.
+
+
+14-12-2026 SAL-09 / COM-13/25 — User approved immutable Sale v15 from the latest SALE DEED FINAL(1).docx, hash 7f625dab7a8043a61b5636f422406be2ae5cf481e4bdfcf481677cd729c9ed71, with closing declaration/signatures converted to paragraphs. Preserve source literal wording, punctuation, fonts, bolding, spacing, alignment, signature tab layout and Typed By source block/symbol. Do not apply generic emphasis resets or reconstruct its closing as a table; source placeholders inherit their own run formatting. Resolve only placeholders, source conditions/role choices and existing data/party grammar rules. Recognize the revised GPA/AGPA control; bind the holder label without OF because the source already supplies of. Preserve the source typing stamp rather than generating generic punctuation/layout. Exclude the review appendix and controls. Historical joint acquisition recitals in v15 print only for Sale with Undivided Share with a valid entered Executant share and complete independent historical facts. Identify missing historical inputs before generation; never derive historical purchasers/extent/share from current buyers or percentages. Existing per-property records, custom selections, inactive shares, v14 and all earlier immutable assets remain. Runtime preservation version 2026-12-14.3.
+
+14-12-2026 v15 fidelity correction: remove review highlights/shading in generated output as explicitly requested; retain immutable original source. Preserve source role capitalization, run formatting and paragraph closing; avoid duplicate composite assessment bearing wording. Runtime preservation version 2026-12-14.3.

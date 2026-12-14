@@ -1,3 +1,4 @@
+import saleV15Url from './structured-templates/sale-deed-v15.docx?url';
 import partitionTemplateV2Url from './partition-deed-template-v2.docx?url';
 import partitionTemplateUrl from './partition-deed-template-v1.docx?url';
 import saleFinalUrl from './structured-templates/sale-deed-v14.docx?url';
@@ -65,6 +66,7 @@ export function loadSaleDeedTemplate(): Promise<Uint8Array> {
 
 /** Instrument-neutral loader. Unknown or unapproved assets fail closed. */
 export async function loadTemplate(templateVersionId: string): Promise<Uint8Array> {
+  if (templateVersionId === 'sale-deed-v15') { const response = await fetch(saleV15Url); if (!response.ok) throw Error('Could not load Sale v15 reference.'); return new Uint8Array(await response.arrayBuffer()); }
   if (templateVersionId === 'partition-deed-v2') { const response = await fetch(partitionTemplateV2Url); if (!response.ok) throw Error('Could not load Partition reference.'); return new Uint8Array(await response.arrayBuffer()); }
   if (templateVersionId === 'partition-deed-v1') { const response = await fetch(partitionTemplateUrl); if (!response.ok) throw Error('Could not load Partition reference.'); return new Uint8Array(await response.arrayBuffer()); }
   const structuredUrls:Record<string,string>={'sale-deed-v14':saleFinalUrl,'sale-deed-v13':structuredSaleUrl,'release-deed-v3':structuredReleaseUrl,'gift-deed-v8':structuredGiftUrl,'gift-municipal-v5':structuredMunicipalUrl,'agreement-sale-gpa-v6':structuredAgreementUrl,'general-poa-v5':structuredGpaUrl,'reconveyance-deed-v3':structuredBankUrl,'reconveyance-person-v2':structuredPersonUrl};

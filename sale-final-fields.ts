@@ -2,6 +2,7 @@ import type { Field, LinkOption } from './fields';
 import { deedDate } from './deed-format';
 
 export const SALE_FINAL_HASH = 'e007d5376175d9d380c3c82239b03650969a51efcd1890b4a06c89310913f96e';
+export const SALE_V15_HASH = '7f625dab7a8043a61b5636f422406be2ae5cf481e4bdfcf481677cd729c9ed71';
 export const SALE_FINAL_OPTION_IDS = ['previousRegisteredDeed', 'earlierRegisteredDeed', 'jointAcquisition', 'rera'] as const;
 export const SALE_FINAL_OPTIONS: LinkOption[] = [
   ...(['Previous', 'Earlier'] as const).map(label => {

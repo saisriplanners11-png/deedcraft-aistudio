@@ -636,7 +636,7 @@ function PartyShareFields({ role, record, parties, schedules, shares, manual, di
         onChange={event => dispatch(role === 'executant'
           ? { type: 'vendor-share', scheduleId: schedule.id, executantId: record, value: event.target.value }
           : { type: 'vendee-share', scheduleId: schedule.id, claimantId: record, value: event.target.value })} />
-      <small>{invalid ? 'Enter a percentage greater than 0 and no more than 100, with up to two decimal places.' : 'Leave blank to omit the share clause from the document.'}</small>
+      <small>{invalid ? 'Enter a percentage greater than 0 and no more than 100, with up to two decimal places.' : role === 'executant' ? 'Leave blank to omit the share clause. For Sale with Undivided Share, complete Historical Joint Acquisition in Link Deed & Enclosures to print the original-purchase recitals.' : 'Leave blank to omit the share clause from the document.'}</small>
     </label>
     {cents !== null && <div className="field">
       <label>

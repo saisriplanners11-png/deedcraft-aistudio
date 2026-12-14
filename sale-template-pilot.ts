@@ -1,4 +1,4 @@
-import { SALE_FINAL_HASH, SALE_FINAL_OPTIONS, saleFinalRecordErrors } from './sale-final-fields';
+import { SALE_FINAL_HASH, SALE_V15_HASH, SALE_FINAL_OPTIONS, saleFinalRecordErrors } from './sale-final-fields';
 import { readZip, writeZip, replaceRunText, validateSaleDeedTemplate, fillSaleDeed, removeSourceTypingStamp, appendRegistrationPlans, type DeedTemplateSource } from './docx';
 import { compileStructuredTemplate, renderStructuredTemplate, separateStructuredReview, type StructuredContract } from './structured-template';
 import { sha256 } from './template-library-client';
@@ -21,7 +21,8 @@ const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
  * implementation while the remaining deed families migrate. */
 export async function prepareSaleTemplatePilot(bytes: Uint8Array): Promise<{ source: DeedTemplateSource; audit: { sourceHash: string; adaptedHash: string; retainedBindings: string[]; removedRegions: string[] } }> {
   const sourceHash = await sha256(bytes);
-  const finalSource = sourceHash === SALE_FINAL_HASH;
+  const v15 = sourceHash === SALE_V15_HASH;
+  const finalSource = sourceHash === SALE_FINAL_HASH || v15;
   if (!finalSource && sourceHash !== SALE_PILOT_SOURCE_HASH) throw Error('Sale pilot source hash mismatch. Re-review and explicitly version a changed source.');
   const entries = await readZip(bytes);
   const document = entries.find(e => e.name === 'word/document.xml');
@@ -37,11 +38,25 @@ export async function prepareSaleTemplatePilot(bytes: Uint8Array): Promise<{ sou
     xml = xml.replace('<w:body>', '<!--deed-name-case:opening=entered;later=title;other=preserve--><w:body><!--sale-final-v14-->');
     xml = xml.replace(paragraph, p => {
       const t = text(p).trim();
-      if (/^\d+\.\S/.test(t)) p = replaceRunText(p, /^(\d+)\./, m => m[1] + '. ');
+      if (!v15 && /^\d+\.\S/.test(t)) p = replaceRunText(p, /^(\d+)\./, m => m[1] + '. ');
       if (/^<\s*(?:END\s+)?IF (?:UNDIVIDED SHARE|CONFIRMING PARTY\/CONSENTING PARTY\/LEGAL HEIR)\s*>$/i.test(t)) return '';
       p = replaceRunText(p, /<Market of Value ₹\/->/g, () => '<Market of Value Rs./->');
       p = replaceRunText(p, /<\s*State\s*>/g, () => '<Property State>');
       // Conditions are evaluated per selected property/party in the Sale executor.
+      return p;
+    });
+  }
+  if (v15) {
+    const originalParagraphs = [...sourceXml.matchAll(paragraph)].map(m=>m[0]);
+    const first = originalParagraphs.findIndex(p=>text(p).trim()==='<IF TYPED BY SELECTED AND NAME AND MOBILE SUPPLIED>');
+    const last = originalParagraphs.findIndex((p,i)=>i>first && text(p).trim()==='<END OPTIONAL TYPED BY>');
+    if(first<0||last<first)throw Error('Sale v15 typing source boundary is incomplete.');
+    entries.push({name:'customXml/deedcraft-sale-typing.xml',data:new TextEncoder().encode('<stamp xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'+originalParagraphs.slice(first+1,last).join('')+'</stamp>')});
+    xml=xml.replace('<w:body>','<!--sale-source-exact--><w:body>');
+    xml=xml.replace(paragraph,p=>{
+      const t=text(p).trim();
+      if(t==='<IF G.P.A/A.G.P.A DECLARATION>')return replaceRunText(p,/[\s\S]+/,()=>'<IF GPA AGPA DECLARATION>');
+      if(/^<(?:END )?IF THE CONFIRMING PARTY\/CONSENTING PARTY\/LEGAL HEIR\s*>$/.test(t))return '';
       return p;
     });
   }
@@ -65,7 +80,7 @@ export async function prepareSaleTemplatePilot(bytes: Uint8Array): Promise<{ sou
     // The current Sale executor inserts optional allocations as operative point
     // 2 itself. Remove only this exact source slot to avoid a duplicate clause;
     // restore the following source numbers before that insertion renumbers them.
-    if (t.replace(/^2\.\s*THE Vendors/, '2. The vendors') === '2. The vendors convey the Schedule Property in the following undivided shares: <Optional Vendor Allocations>. The vendees acquire the Schedule Property in the following undivided shares: <Optional Vendee Allocations>.') return '';
+    if (!v15 && t.replace(/^2\.\s*THE Vendors/, '2. The vendors') === '2. The vendors convey the Schedule Property in the following undivided shares: <Optional Vendor Allocations>. The vendees acquire the Schedule Property in the following undivided shares: <Optional Vendee Allocations>.') return '';
     for (const marker of [start, end, floor, typed, typedEnd]) if (t === marker) counts.set(marker, (counts.get(marker) || 0) + 1);
     const replacement = t === start ? '<PILOT CAPACITY CATALOGUE>' : t === end ? '<PILOT END CAPACITY>' : t === typed ? '<PILOT TYPING CATALOGUE>' : t === typedEnd ? '<PILOT END TYPING>' : undefined;
     if (replacement) return replaceRunText(p, /^[\s\S]+$/, () => replacement);
@@ -85,7 +100,7 @@ export async function prepareSaleTemplatePilot(bytes: Uint8Array): Promise<{ sou
   xml = xml.replace(paragraph, p => {
     const t = text(p).trim();
     if (/^NOW THIS SALE DEED WITNESSETH AS FOLLOWS/.test(t)) { operative = true; return p; }
-    if (operative && /^\d+\.\s*/.test(t)) return replaceRunText(p, /^(\s*)(\d+)\./, m => m[1] + (Number(m[2]) > 2 ? Number(m[2]) - 1 : Number(m[2])) + '.');
+    if (!v15 && operative && /^\d+\.\s*/.test(t)) return replaceRunText(p, /^(\s*)(\d+)\./, m => m[1] + (Number(m[2]) > 2 ? Number(m[2]) - 1 : Number(m[2])) + '.');
     if (t) operative = false;
     return p;
   });
@@ -112,7 +127,7 @@ export async function prepareSaleTemplatePilot(bytes: Uint8Array): Promise<{ sou
   document.data = new TextEncoder().encode(xml);
   const adapted = await writeZip(entries);
   // These are existing derived/record values, not newly collected user fields.
-  const fieldContract: TemplateFieldContract = { version: 1, fields: ['UTR No.', 'Near / Adjacent'].map((placeholder, i) => ({ id: 'sale-pilot-derived-' + i, placeholder, label: placeholder, help: 'Sale pilot record binding', type: 'text', scope: 'property', required: false, options: [], sampleValue: '', extractionEnabled: false, extractionDescription: '', evidenceContext: 'current' })) };
+  const fieldContract: TemplateFieldContract = { version: 1, fields: ['UTR No.', 'Near / Adjacent', ...(v15?['Optional Vendor Allocations','Optional Vendee Allocations']:[])].map((placeholder, i) => ({ id: 'sale-pilot-derived-' + i, placeholder, label: placeholder, help: 'Sale pilot record binding', type: 'text', scope: 'property', required: false, options: [], sampleValue: '', extractionEnabled: false, extractionDescription: '', evidenceContext: 'current' })) };
   const validation = await validateSaleDeedTemplate(adapted, 'sale-structured-pilot.docx', undefined, fieldContract);
   if (!validation.valid) throw Error('Sale pilot contract rejected: ' + validation.errors.join(' '));
   const adaptedHash = await sha256(adapted);
@@ -141,12 +156,28 @@ export async function renderSaleTemplatePilot(bytes: Uint8Array, state: AppState
   if (attachments.typingStamp && (!attachments.typingStamp.name.trim() || !isMobileNumber(attachments.typingStamp.mobile))) errors.push('Enter the name and a 10-digit mobile number for the Typed By stamp.');
   if (errors.length) throw Error(errors.join(' '));
   const { source, audit } = await prepareSaleTemplatePilot(bytes);
-  if (audit.sourceHash === SALE_FINAL_HASH) {
+  if ([SALE_FINAL_HASH,SALE_V15_HASH].includes(audit.sourceHash)) {
     const errors = scheduleRecords(state).flatMap((property, index) => linkDocumentRecordsForSchedule(state, property.id).flatMap(record => SALE_FINAL_OPTIONS.filter(option => record.values.linkOption === option.id || ((!record.values.linkOption || record.values.linkOption === 'linkDoc') && option.fields.some(field => !!record.values[field.id]))).flatMap(option => saleFinalRecordErrors({...record.values,linkOption:option.id}).map(error => 'Schedule '+(index+1)+': '+error))));
     if (errors.length) throw Error(errors.join(' '));
   }
   const values = mergeValues(state), schedules = scheduleMergesFor(state);
-  values['Sale Final v14'] = String(audit.sourceHash === SALE_FINAL_HASH);
+  values['Sale Final v14'] = String([SALE_FINAL_HASH,SALE_V15_HASH].includes(audit.sourceHash));
+  if(audit.sourceHash===SALE_V15_HASH){
+    values['Sale Source Exact']='true';
+    for(const key of ['Sale Additional Parties','Sale Additional Party Roles'])values[key]=schedules[0]?.values[key]||'';
+    values['Authority Holder Label']=(values['Authority Holder Label']||'').replace(/ OF$/,'');
+    for(const schedule of schedules){
+      schedule.values['Sale Source Exact']='true';
+      const allocations=(shares:typeof schedule.vendorShares)=>(shares||[]).map(p=>'('+p.partyNumber+') '+p.name+' — '+p.percentage+'%'+(p.extentSqYards?' ('+p.extentSqYards+' Sq. Yards)':'')).join('; ');
+      schedule.values['Optional Vendor Allocations']=allocations(schedule.vendorShares);
+      schedule.values['Optional Vendee Allocations']=allocations(schedule.vendeeShares);if(schedule.titleValues)schedule.titleValues['Sale Source Exact']='true';
+      for(const records of Object.values(schedule.saleFinalRecords||{}))for(const record of records)record['Sale Source Exact']='true';
+      const shareActive=state.saleDocument==='undivided' && !!schedule.vendorShares?.length;
+      const records=schedule.saleFinalRecords?.jointAcquisition||[];
+      if(shareActive && !records.some(r=>['Other Original Joint Purchasers','Original Acquisition Extent','Historical Vendor Share','Historical Vendor Share Extent in Sq.yards'].every(k=>!!r[k]?.trim())))throw Error('Historical Joint Acquisition: enter Other Original Joint Purchasers, Original Acquisition Extent, Historical Vendor Share and Historical Vendor Share Extent for the selected property. Current sale percentages do not establish historical ownership.');
+      if(!shareActive){if(schedule.saleFinalRecords)schedule.saleFinalRecords.jointAcquisition=[];for(const key of ['Other Original Joint Purchasers','Original Acquisition Extent','Historical Vendor Share','Historical Vendor Share Extent in Sq.yards'])if(schedule.titleValues)schedule.titleValues[key]='';}
+    }
+  }
   const placeName = (value: string | undefined, label: string) => value?.trim().replace(new RegExp('(?:\\s+' + label + ')+$', 'i'), '') || '';
   for (const schedule of schedules) for (const record of [schedule.values, schedule.titleValues].filter(Boolean) as Record<string,string>[]) {
     record.Village = placeName(record.Village, 'Village');
@@ -155,6 +186,7 @@ export async function renderSaleTemplatePilot(bytes: Uint8Array, state: AppState
   if (!schedules.length) throw Error('Sale pilot requires a property.');
   if (values['Minor Representation Complete'] === 'false') throw Error(values['Minor Representation Errors'] || 'Complete minor representation details.');
   const rewrites = rewritesFor(state);
+  if(audit.sourceHash===SALE_V15_HASH)for(const rewrite of rewrites)for(const record of rewrite.records||[])record['Sale Source Exact']='true';
   for (const record of [values, ...rewrites.flatMap(rewrite => rewrite.records || [])]) {
     for (const key of Object.keys(record)) {
       const component = /^(?:Executant|Claimant|Principal|Attorney) (Village|Mandal)$/i.exec(key);

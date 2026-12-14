@@ -184,3 +184,5 @@ export { prepareGeneralPoaTemplatePilot, renderGeneralPoaTemplatePilot, GENERAL_
 export { STRUCTURED_RELEASE_ID, STRUCTURED_RELEASE_VERSIONS, structuredReleaseKey, structuredReleaseKeyForVersion, prepareStructuredRelease, renderStructuredRelease } from './structured-template-release';
 
 export { DEED_DEFINITIONS } from './instruments';
+
+export { appendRegistrationPlans } from './docx';

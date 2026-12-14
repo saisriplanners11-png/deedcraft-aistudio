@@ -17,9 +17,9 @@ const sample=id=>({...rt.sampleState(id),deedType:'Sale'});
 async function check(id,state,verify=()=>{}) {
  const before=JSON.stringify(state);
  const snapshot={state,instrumentId:'sale',variantId:rt.saleVariant(state.saleDocument),snapshotHash:id,values:rt.mergeValues(state),schedules:rt.scheduleMergesFor(state),rewrites:rt.rewritesFor(state),unresolvedWarnings:[]};
- const out=await rt.renderArtifact(rt.compileDeed(snapshot),'docx');
+ const compiled=rt.compileDeed(snapshot);compiled.templateVersionId='sale-deed-v14';const out=await rt.renderArtifact(compiled,'docx');
  assert.equal(out.manifest.templateVersionId,'sale-deed-v14');
- assert.equal(out.manifest.preservationVersion,'2026-12-14.1');
+ assert.equal(out.manifest.preservationVersion,'2026-12-14.3');
  assert.equal(JSON.stringify(state),before,'generation mutated saved state');
  assert.deepEqual(out.result.unmapped,[]);
  const bytes=new Uint8Array(await out.result.blob.arrayBuffer()),text=await rt.docxToText(bytes);

@@ -1,0 +1,180 @@
+{
+  "reason": "User approved latest immutable Sale v15 with exact source formatting and explicit historical recital conditions, 14-12-2026. No source asset modified.",
+  "files": {
+    "AGENTS.md": {
+      "previousHashes": [
+        "0d79227d22910ff8b644ea824a07601d4c894a8a51769e90868ef23bc30cc700",
+        "fa529e573e0507e756f247968e4d3f2082c577e4e8f982dccdedad194c84d165",
+        "3d61e70446288da8bf4cbea4ae9e9aa837fc9673ab6a8103bc19a8f8e765f8fe",
+        "77005e6836f41e8b0b88ce00a6060bcbef03fd90e0cafa3a920aff1e5302f407",
+        "dcf711418e4124f364701405f55715e9e4b1ecc264a211b78aa11237e8aaa86f",
+        "f2e8e04cd18cb5147c80f0c35e354620cf0020f98ea2ae1333a5b100b76edb5f"
+      ],
+      "canonicalSha256": "308be1ce63ff70f1fd16e06e8620150ac9259b25b45468dc0203cdbc496eed23"
+    },
+    "MASTER_DEED_RULES.md": {
+      "previousHashes": [
+        "3201c91bac80f0052359c5e53ca719a2273716fa894935c5c8b766dccf8c4346",
+        "751910f9919736f6d9c73e26c509b946344e8c40167b21db8f2d1572f008c67e",
+        "7d1ac25d047442c2ed4401e419d15763c61a82524bca3306e1d897978460ff02",
+        "e13b35c32a694044c2e666cb8da327a674cfbd8a406527dc33e807be0cba76e0",
+        "b665153c12346cc324c59aacdfe272569ad72362c88a476c58fa0ef11355d833",
+        "9b104d2762958aa710e916b492ccfdd75c8cb1e5a9fbd3f13ca51a0f7a4e1738",
+        "8b38a7a887cd090f6cf9f76de3a57a5b739fd5b8b7a0278f3a1367743e1f6625"
+      ],
+      "canonicalSha256": "74c15935d4bffef921a11d0acf7294b90a69ef1f1a00603eb256776164b7e678"
+    },
+    "deed-preservation.ts": {
+      "previousHashes": [
+        "685e583bfc9c791c8490f102580d3c274738f0f765d32691b4ca84d47670bfaa",
+        "ee9046209f5404e48a98469d1e580e254762c880bc89e7e2dda06723049fb714",
+        "8130ddfe4a98d2cd82c161b7948b5960f77c53ad091039fa5c35de77e21f73f6",
+        "b19013ccc815b40d4878677ba14595d80294abb25950faada4ff9b1a715085e4",
+        "dfc07d5c09ace21804128159aace7c8a6951117334a7d8d09ae8a65e257f58eb",
+        "dec0f47cfce8bbe8082f4c44d8d8e66fe1df84f908a0031f4997f4857c8e9653",
+        "7c2ff886758ea2bd371033bbd69adb087c957782bddd1f92f7ceb599d91e55e6"
+      ],
+      "canonicalSha256": "b9f979f8d3d4b14515e3cd48318d0537c707a0c154b30ff81deb554e21fce1e5"
+    },
+    "sale-template-pilot.ts": {
+      "previousHashes": [
+        "5b092938826f4e86c7e3b92a2858e27ec674fb1fe7f599991d608f9c44a6249d",
+        "4311142482cb3fbf227b428d5579966e376f3439e03ebe5becafbb3ea393f15e",
+        "c94994bc48e7588d9b5b4a72642fa0009c81dd64bc3ea56cd5f1a4d2dd59e381"
+      ],
+      "canonicalSha256": "267f11f98501cfe6251ecf4a1aa0c20472a4c8b9611e6e312ee2317e4b108c13"
+    },
+    "docx.ts": {
+      "previousHashes": [
+        "41cf0bef63c4696fd52487992809e06498b2ce2ed5b5e6c753bc7913ad37c9b0",
+        "7cb589202aadb35ef1c0c5e7b7a81ae3c3ae775a9c66b98cca3a04a31aed1678",
+        "32584adc8ef7b8751b0528b9073a325239a5ab7fad0de566ea75f4a5d5cdd2e9",
+        "b3e45d30901d702aa330ef9e717c57085f0cbec66029a7a13fe4e64a69496f66",
+        "63c9eb7a5d0edfeeff9800a5db7472a3cb5198cd9a0dd90c925af9f801234e4d",
+        "c3e384ae58077935e3d0ad396af4f1c1600794294592f0ea6f3192f6b261679e",
+        "35a92487ddbe9bc0a5265624dde4c20b804d4c8f4a4d85b80433711439557282",
+        "3879ffae1ec72b934efe9a0659ddca88001f985500f730fdf6c6e0a7fb4074cb"
+      ],
+      "canonicalSha256": "67a773a567807675091bcedaddc788d29a62515b1dd0ca19de0e2858cf54a8e8"
+    },
+    "merge.ts": {
+      "previousHashes": [
+        "1ef3de69c12c8d61536db1ddbb7e3ffc0c02115c09a8213c2c54a5dd9295d585",
+        "136e567dddec3932ccd2b58949c7f581e8651b352d1d25f51bff3158c7258ae6",
+        "29d4f02d67e0bf77ea5efd353d8955a4ade96116e8408daf85cdd3ea88508b0b",
+        "74fa927b3d532e639c4080d79b6da8b37119d34ed7609269d825cfef9d61f989",
+        "3728bf99ecf2e2c6c4864e8bdbe69b6205506e8e6b7646985322dee92bdb790f"
+      ],
+      "canonicalSha256": "1ef3de69c12c8d61536db1ddbb7e3ffc0c02115c09a8213c2c54a5dd9295d585"
+    },
+    "legal-registry.ts": {
+      "previousHashes": [
+        "21e79479c021b9f0da4255d62a3e602d5b36a1b4b4ae9911bbdc14d60cf52b0f",
+        "cafbfc06576e265d54f8fee8e70c2a19062ff8c53a83c66cf3883873204770bf",
+        "2ab62801cf78f3d40afb5c0e4aaf72d4d1de5919efecb9e9cecd557d3538f022",
+        "a69dcad5970b7e36a6b8bc67ecb2cee25a5fdd1cb1b6bb7628f50e8890e20fc7",
+        "d590018d4867e6ed430c7bc93ae6d65cea1541dbed67009dc08b4e9e5ee1fc10",
+        "defbfa95f0b5d6a0e0280e27b11aab360ef6160eed2287a4ed2fa1caa9c8d49e",
+        "fa95e768967761d492f852da2a31b1543d5bf312f1fc8452e3ccc6aeac26be00"
+      ],
+      "canonicalSha256": "21e79479c021b9f0da4255d62a3e602d5b36a1b4b4ae9911bbdc14d60cf52b0f"
+    },
+    "source-draft.ts": {
+      "previousHashes": [
+        "acfcef6cf1e70b4c1ddd91c214f56d164e74ab48f90bceeb339c0f96d3f9d382",
+        "afb6ff3c5280f1b6efa1099f07477e3ba4cdede462a192237880aa6d4bc27108",
+        "6ec0e9bacbf53dbe698460ffbd3b68aea77f9d1f893657c82f497ef34ebe8136",
+        "8987ad59a5abab1da6a9b8b11ddfb21c7155d1928e1ee2c527dcf4264d4baaf2",
+        "7a8321a4e7d9241a8a9d4cfb63415e86573c4335e5f4e62925b3fdc135b619a9",
+        "ce85d40387f6edda5ddcf2b9887a97e04738065a3c28065edadc8d0e199c154c",
+        "a287554b53d83e54e208f9c881a1b023877050e3b06d9a1471a14d928af498f7"
+      ],
+      "canonicalSha256": "acfcef6cf1e70b4c1ddd91c214f56d164e74ab48f90bceeb339c0f96d3f9d382"
+    },
+    "logic.ts": {
+      "previousHashes": [
+        "f4f3352fc96505b3d1b7b870c38161b7d41b8289c45e3fa1ee60f0a4714c3dff",
+        "d464ee8706c45bd91ee4ec73186126506e6749e3d67b8aa902bff0ee2d8891d5"
+      ],
+      "canonicalSha256": "a0b4e7c22b9a4cddb918e6d9ca19969ab45defe4057070696137595a201aa24b"
+    },
+    "instruments.ts": {
+      "previousHashes": [
+        "41bfd61fa9a0e751aaf938b6377584b862375326dfa14e10c78e4033002c21ce"
+      ],
+      "canonicalSha256": "41bfd61fa9a0e751aaf938b6377584b862375326dfa14e10c78e4033002c21ce"
+    },
+    "template.ts": {
+      "previousHashes": [
+        "11e0b644277efb5e43d874d5ca9a653970a4165a23069738a7656b19b1cb7ef4",
+        "5c5fdee565b3320d3557cf80b3e7ac03c334cb197324ce6dc76f44489f20b5d6",
+        "77d3402913cba7d357e40f06d1ae52031066b5a5ab8d06f520612838f27fbc6d",
+        "4b20472b1640e4bb6694a4aaf722c05e6f42467676015610e58e46a5646ab37c",
+        "b01a7a744a06b38135ab0ea94e354cb4c8cae02749154bd0b5bc92a6e7463cfd",
+        "a2658419cb47b4654a62475c53da495c7dcd13ea7c277fda4fcf8ef8c9d0868f"
+      ],
+      "canonicalSha256": "4d41e3b837b9fa7df7fbf5ece3ce68dbb3f5f78a77477c4dec9f354d64c9995c"
+    },
+    "template-version-status.ts": {
+      "previousHashes": [
+        "bf0fe69a690eaa652f46fdf419739716884a45c104517baceb8dff9ef8b3204a",
+        "7b33f32bb4dd38b151b6fdd09f29b34e342a4c7afef5f4756d6dd78828fe523f",
+        "28bd2c49a782ab2bb9dd0254ead92795a21ae898911cd9ef543c45bd51397be3",
+        "9ccae5414dea09acdec08d62bc0eab6a7b975f42ea2585f0195e2a33adecf4b7"
+      ],
+      "canonicalSha256": "8223b650d7f345f288894ce14302b5863c2bb462d43485a4aaa08a1bc86fbec3"
+    },
+    "structured-template-routing.ts": {
+      "previousHashes": [
+        "853707b1347034ac8cb709cfcd03333198372a86b8eb4fe471dc522d1e4d6340"
+      ],
+      "canonicalSha256": "ae04dabf3e60a881f376cc2b43a9a98ea4e5cfe85d32e798a76917ea7f811f3a"
+    },
+    "structured-template-release.ts": {
+      "previousHashes": [
+        "2489d318ccf8569cf23344a388e5c88e1c268452e452de8a7c760fd381b5d1c9",
+        "0480b574c478fec3eafe6ab7b49b32f2ee0110735e8a1fe34831740a62b59504"
+      ],
+      "canonicalSha256": "d6933a6bc044f4827e141b71c71a943b778da3588e31b74667ada3994cf2523b"
+    },
+    "template-api.mjs": {
+      "previousHashes": [
+        "48ee9d565eadff90f9b7a92e5b665724a5d824b1c802567ef2720cb9ed06ebfd",
+        "f0bd95f6e30ae40e15a4050e4951e956a3432676a9b44a18dced235e2eb15fa1",
+        "b9821c7ac6c12838544e8898a231679605db5261115c1063ef999d6b338a35bb",
+        "da0a91c5f7859c6ceee75cca8a118faee78a01c0f63f6757a4f7a8217ff8a827"
+      ],
+      "canonicalSha256": "e4311e8b3c13313ac5c8146e911128c116952d740621d11a85cf1a80f42dc21d"
+    },
+    "template-library-client.ts": {
+      "previousHashes": [
+        "7fe1488d8e3cc689096956fa196c9aa4c31340097f71c9d112dca86db0b722c8"
+      ],
+      "canonicalSha256": "7a847ed759f30bd09e98e4e46e44d3748dbcbbee4334200131545bdce6771318"
+    },
+    "template-runtime-loader.mjs": {
+      "previousHashes": [
+        "c9a23e28aa7d2d148e35f62e72034e752d004ae1482d82222ed372d2b71dc926",
+        "bb65211d12e1b21f245456290c424ea59f3fb2b88fe95a0783f0bb5432737009",
+        "f7b09797be5cd436a5ae9ff305ad2499fd35228976df92c78afd069ba84e4781",
+        "9718329529d5a9c4390df2d15c4ee64b8c0eb9bf61be5baae10bc30a05faa78a",
+        "218a3ed585759a1211380ae7a3e7c33329b4bca7c23df1b5e5fa23f733baf795",
+        "8858124d37e95b8fa76f97df0466af822e4fcd578fdb8ef3ef36d7421027f4b3",
+        "8caac78f42a557b23fa2aac0abf59a0d379718bc58a4d73ea2f9e946c3e0d563"
+      ],
+      "canonicalSha256": "635aaee642c954d692b6baf719d69c6f6270f23c3162a1f4fcb0ae9e31253ced"
+    },
+    "structured-template-catalog.json": {
+      "previousHashes": [
+        "c4441a62347a1331c00451573b4fc3b50febf4b2630c9471c4627c57ee39737d"
+      ],
+      "canonicalSha256": "b2a9cbb5565904d2294c526be2ba4ea622005e388472ff0a51c3fde74b445b18"
+    },
+    "template-runtime.ts": {
+      "previousHashes": [
+        "7c74e3fa3d458c38b73bd635ac03f9a4605458ea3d3e1a8b66009c986ce35fef"
+      ],
+      "canonicalSha256": "591c72088739ead08f0e1e18b14f0ce8d589c971b6940cfc79bf9b07782738fb"
+    }
+  }
+}

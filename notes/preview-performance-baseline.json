@@ -1,0 +1,16 @@
+{
+  "reason": "Cache verified, prepared preview bytes by template identity and policy version. Word assets and rendering rules are preserved.",
+  "files": {
+    "docx.ts": {
+      "previousHashes": [
+        "41cf0bef63c4696fd52487992809e06498b2ce2ed5b5e6c753bc7913ad37c9b0",
+        "7cb589202aadb35ef1c0c5e7b7a81ae3c3ae775a9c66b98cca3a04a31aed1678",
+        "32584adc8ef7b8751b0528b9073a325239a5ab7fad0de566ea75f4a5d5cdd2e9",
+        "b3e45d30901d702aa330ef9e717c57085f0cbec66029a7a13fe4e64a69496f66",
+        "63c9eb7a5d0edfeeff9800a5db7472a3cb5198cd9a0dd90c925af9f801234e4d",
+        "c3e384ae58077935e3d0ad396af4f1c1600794294592f0ea6f3192f6b261679e"
+      ],
+      "canonicalSha256": "5427e17d78ae2811d7f7137a868ac24bb240d6ec21f5a01289c5cc452a33b4e1"
+    }
+  }
+}

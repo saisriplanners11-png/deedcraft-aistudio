@@ -1,4 +1,4 @@
-import { partySharesEnabled } from './sale-options';
+import { partySharesEnabled, saleUndividedHistoryErrors } from './sale-options';
 import { SALE_FINAL_OPTIONS, saleFinalRecordErrors } from './sale-final-fields';
 import { partitionValuation, partitionCashErrors } from './partition';
 import { releaseErrors } from './release';
@@ -478,6 +478,7 @@ export function generationBlockers(state: AppState): MissingDetail[] {
       }
     });
   }
+  saleUndividedHistoryErrors(state).forEach((reason,index)=>missing.push({id:'sale-history-'+index,label:'Historical Joint Acquisition',reason,source:'Link Deed & Enclosures',step:1}));
   for (const side of ['executant', 'claimant'] as const) {
   if (!partySharesEnabled(state)) continue;
   const parties = partyRecords(state, side);

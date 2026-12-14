@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-14",
+  "template": "sale-deed-v15",
+  "sourceHash": "7f625dab7a8043a61b5636f422406be2ae5cf481e4bdfcf481677cd729c9ed71",
+  "preservationVersion": "2026-12-14.3",
+  "checks": {
+    "typecheck": "passed",
+    "focusedTests": "26 passed",
+    "wordDownloads": "40 focused fidelity cases plus 8 Commercial/Agricultural cases; all Sale modes and property categories",
+    "nativeWord": "40 opened/exported without repair; all five pages of fidelity sample inspected",
+    "browserDownloads": "4 final local browser downloads passed",
+    "staticFormatting": "24 unchanged-text paragraphs matched their source run properties",
+    "productionLibrary": "v15 default, 25 current-rule samples, v12-v15 retained, exact source hash",
+    "fullBuild": "passed: all generated-document regressions and 43 files / 467 unit tests",
+    "diffCheck": "passed"
+  },
+  "deployment": "release pushed after passing checks; live verification pending",
+  "fidelityCorrections": [
+    "source role casing after grammar resolution",
+    "source clause spacing and section heading retained",
+    "review highlight/shading removed",
+    "composite assessment bearing duplication prevented",
+    "source run/paragraph closing retained"
+  ],
+  "liveBefore": {
+    "sale": "sale-deed-v14",
+    "preservationVersion": "2026-12-14.1"
+  }
+}

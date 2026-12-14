@@ -90,7 +90,7 @@ describe('Automatic default template updates', () => {
     const custom = saved({ templateMode: 'custom' });
     expect(updateSavedDeedTemplate(custom, { sale })).toBe(custom);
     const old = saved({ libraryTemplate: bundledTemplatePin('sale-deed-v10') });
-    expect(updateSavedDeedTemplate(old, {}).libraryTemplate?.versionId).toBe('sale-deed-v14');
+    expect(updateSavedDeedTemplate(old, {}).libraryTemplate?.versionId).toBe('sale-deed-v15');
     const person = saved({ draft: { ...newDraft(), instrumentId: 'reconveyance', variantId: 'mortgage-deed-person-to-person-and-bank-to-person' } });
     expect(updateSavedDeedTemplate(person, { reconveyance: { ...sale, versionId: 'bank-new' } }).libraryTemplate?.versionId).toBe('reconveyance-person-v2');
   });

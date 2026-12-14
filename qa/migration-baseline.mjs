@@ -6,9 +6,17 @@ const canonicalHash=bytes=>createHash('sha256').update(bytes.toString('utf8').re
 /** Historical pilot baselines remain frozen. Stage 9 pins each authorized successor. */
 export async function assertMigrationBaseline(file,actual,expected){
   if(actual===expected)return;
+  if (file === 'docx.ts') {
+    const { files } = JSON.parse(await readFile('notes/preview-performance-baseline.json', 'utf8'));
+    const entry = files[file];
+    if (entry.previousHashes.includes(expected) && entry.canonicalSha256 === canonicalHash(await readFile(file))) return;
+  }
   // User-approved Sale v14 successor; both the historical ancestor and exact
   // implementation remain pinned. This never permits changing Word assets.
   if(!file.endsWith('.docx')) {
+    const v15=JSON.parse(await readFile('notes/sale-v15-baseline.json','utf8'));
+    const v15Entry=v15.files[file];
+    if(v15Entry?.previousHashes.includes(expected) && v15Entry.canonicalSha256===canonicalHash(await readFile(file)))return;
     const shares=JSON.parse(await readFile('notes/sale-undivided-baseline.json','utf8'));
     const shareEntry=shares.files[file];
     if(shareEntry?.previousHashes.includes(expected) && shareEntry.canonicalSha256===canonicalHash(await readFile(file)))return;

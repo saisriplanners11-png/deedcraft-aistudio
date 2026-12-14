@@ -124,15 +124,28 @@ export async function validateDeedTemplate(bytes: Uint8Array, instrument: Instru
   }
 }
 
+const preparedPreviewSources = new Map<string, Promise<Uint8Array>>();
+
 export async function templateBytes(source: DeedTemplateSource = BUILT_IN_TEMPLATE_SOURCE): Promise<Uint8Array> {
   if (source.kind === 'library') {
     const bytes=await loadLibraryBytes(source);
     const {structuredReleaseKeyForVersion,prepareStructuredRelease}=await import('./structured-template-release');
     const key=structuredReleaseKeyForVersion(source.versionId);
     if (!key) return bytes;
-    const prepared = (await prepareStructuredRelease(key, bytes)).source;
-    if (prepared.kind !== 'custom') throw new Error('Structured template preparation did not produce a custom source.');
-    return prepared.bytes;
+    const cacheKey = JSON.stringify([source.versionId, source.hash, source.packageHash, DEED_PRESERVATION_VERSION]);
+    let pending = preparedPreviewSources.get(cacheKey);
+    if (!pending) {
+      pending = prepareStructuredRelease(key, bytes).then(result => {
+        if (result.source.kind !== 'custom') throw new Error('Structured template preparation did not produce a custom source.');
+        return result.source.bytes;
+      }).catch(error => {
+        if (preparedPreviewSources.get(cacheKey) === pending) preparedPreviewSources.delete(cacheKey);
+        throw error;
+      });
+      if (preparedPreviewSources.size >= 8) preparedPreviewSources.delete(preparedPreviewSources.keys().next().value!);
+      preparedPreviewSources.set(cacheKey, pending);
+    }
+    return (await pending).slice();
   }
   if (source.kind === 'custom') {
     if (!source.validation.valid) throw new Error(`Custom template is not compatible: ${source.validation.errors.join(' ')}`);
@@ -494,6 +507,7 @@ function protectDeedTemplateSource(xml: string, profile: PreservationProfile): s
       }
     }
     const original = plainText(paragraph);
+    if(profile==='sale' && xml.includes('<!--sale-source-exact-->') && original.replace(/\s+/g,' ').trim()==='2.THE Vendors convey the Schedule Property in the following undivided shares: <Optional Vendor Allocations>. The vendees acquire the Schedule Property in the following undivided shares: <Optional Vendee Allocations>.')return paragraph;
     if (/^\s*SCHEDULE OF PROPERTY\b/i.test(original)) inSchedule = true;
     const identity = !inSchedule && (original.match(/^\s*(?:\d+[.)]\s*)?<\s*(EXECUTANT|CLAIMANT|PRINCIPAL|ATTORNEY) NAME\s*>/i)
       || /<\s*(?:EXECUTANT|CLAIMANT|PRINCIPAL|ATTORNEY) RELATION NAME\s*>/i.test(original) && original.match(/<\s*(EXECUTANT|CLAIMANT|PRINCIPAL|ATTORNEY) NAME\s*>/i));
@@ -844,6 +858,10 @@ export function formatDeedTemplateEmphasis(paragraph: string): string {
 }
 
 function fillParagraph(p: string, values: Map<string, string>, missing: Set<string>, rewrites: Rewrite[]): string {
+  if(values.get(norm('Sale Source Exact'))==='true' && /^SIGNATURE OF THE CONFIRMING PARTY\/CONSENTING PARTY\/LEGAL HEIR\.$/.test(plainText(p).trim())){
+    if(values.get(norm('Sale Additional Parties'))!=='true')return '';
+    p=replaceRunText(p,/CONFIRMING PARTY\/CONSENTING PARTY\/LEGAL HEIR/,()=>values.get(norm('Sale Additional Party Roles'))!.toUpperCase());
+  }
   // Normalize personal address slots before omission/substitution, leaving
   // property schedules and organisation office recitals untouched.
   p = replaceRunText(p, /R\/o\s+(?:H\.No\.)?\s*<(Executant|Claimant|Principal|Attorney|Guardian|Minor|Representative)\s+(?:H\.No\.|Address)>[\s\S]*?(?=,?\s*(?:Aadhaa?r|Cell No|PAN|Mobile)|$)/gi, match => {
@@ -924,7 +942,7 @@ function fillParagraph(p: string, values: Map<string, string>, missing: Set<stri
         : /,?\s*\(Hereinafter called the "VENDEE\/S"\) of the OTHER PART\./i;
       paragraph = replaceRunText(paragraph, closing, () => '.');
     }
-    if (repeat.regularWeight) paragraph = regularWeight(paragraph);
+    if (repeat.regularWeight && values.get(norm('Sale Source Exact'))!=='true') paragraph = regularWeight(paragraph);
     const filled = fillParagraph(paragraph, new Map([...values, ...Object.entries(record).map(([key, value]) => [norm(key), value] as [string, string])]), missing, rewrites.filter(rw => rw !== repeat));
     const completed = repeat.partyRole && index < repeat.records!.length - 1
       ? replaceRunText(filled, /[.,;]{2,}$/, () => '.')
@@ -961,7 +979,11 @@ function fillParagraph(p: string, values: Map<string, string>, missing: Set<stri
       values.get(norm('Housing Loan Branch')) ? match[0] : '');
   }
   // Amounts written in words are consistently parenthesized throughout the deed.
-  p = replaceRunText(p, /<\s*(Consideration in words|Sale Consideration Words)\s*>/gi, match => `(${match[0]})`);
+  // Repeatable assessment bindings already carry each row's own bearing number.
+  // Do not append the schedule bearing number a second time to that composite value.
+  if(values.get(norm('Sale Source Exact'))==='true' && /\bbearing H\.No\./i.test(values.get(norm('P.T.I.No.'))||''))
+    p=replaceRunText(p,/(<P\.T\.I\.No\.>)\s+bearing H\.No\.<Bearing H\.No\.>/gi,m=>m[1]);
+  if(values.get(norm('Sale Source Exact'))!=='true')p = replaceRunText(p, /<\s*(Consideration in words|Sale Consideration Words)\s*>/gi, match => `(${match[0]})`);
   for (const rw of rewrites.filter(rw => !rw.records && (!rw.when || rw.when(p)))) {
     p = replaceRunText(p, rw.find, () => rw.replace);
   }
@@ -973,7 +995,9 @@ function fillParagraph(p: string, values: Map<string, string>, missing: Set<stri
     values.get(norm('Date')) ? match[0] : '');
   if (!values.get(norm('District Registrar'))) p = replaceRunText(p, /\s+and\s+within the Registration District:\s*<District Registrar>/gi, () => '');
   if (!values.has(norm('Release Variant')) && !/<Other Original Joint Purchasers>|<Historical Vendor Share>|jointly purchased below shown Registered Deed document|^\s*AFTER THE vendor having/i.test(plainText(p))) {
+  const sourceRoles=values.get(norm('Sale Source Exact'))==='true'?[...plainText(p).matchAll(/\b(?:vendors?|vendees?)(?:\/s)?\b/gi)].map(m=>m[0]):null;
   partyWording(plainText(p), Number(values.get(norm('Ownership Vendor Count')) || 1), Number(values.get(norm('Ownership Vendee Count')) || 1), (find, replacement) => { p = replaceRunText(p, find, match => match[0].replace(find, replacement)); }, Number(values.get(norm('Authority Attorney Count')) || values.get(norm('Ownership Vendee Count')) || 1));
+  if(sourceRoles){let index=sourceRoles.length-1;p=replaceRunText(p,/\b(?:vendors?|vendees?)\b/gi,m=>{const original=sourceRoles[index--],word=m[0];return !original?word:original===original.toUpperCase()?word.toUpperCase():original===original.toLowerCase()?word.toLowerCase():word;});}
   const pronounValues = Object.fromEntries(['Executant Gender', 'Claimant Gender', 'Attorney Gender', 'Ownership Vendor Count', 'Ownership Vendee Count', 'Authority Attorney Count'].map(key => [key, values.get(norm(key)) || '']));
   partyPronouns(plainText(p), pronounValues, (find, replacement) => { p = replaceRunText(p, find, () => replacement); });
   }
@@ -981,8 +1005,8 @@ function fillParagraph(p: string, values: Map<string, string>, missing: Set<stri
   if (linkNumber && values.get(norm('Link Authority')) === LINK_ISSUING_AUTHORITIES[1]) {
     p = replaceRunText(p, /office of the Sub[- ]Registrar,/i, () => 'office of the Tahsildar & Jt. Sub-Registrar,');
   }
-  p = formatDeedTemplateEmphasis(p);
-  const openingSro = /(?:made|executed)\b/i.test(plainText(p)) &&
+  if(values.get(norm('Sale Source Exact'))!=='true')p = formatDeedTemplateEmphasis(p);
+  const openingSro = values.get(norm('Sale Source Exact'))!=='true' && /(?:made|executed)\b/i.test(plainText(p)) &&
     /\b(?:S\.\s*R\.\s*O\.|SRO|Sub[- ]Registrar)\s*:?\s*<[^<>]+>/i.test(plainText(p));
   if (openingSro) p = replaceRunText(p, /\b(?:S\.\s*R\.\s*O\.|SRO|Sub[- ]Registrar)\s*:?\s*(?=<[^<>]+>)/i,
     match => '\uE212' + match[0] + '\uE213');
@@ -1013,6 +1037,7 @@ function orderRecitalParagraphs(xml: string): string {
 
 /** Resolve the captions supplied by structured templates and legacy sources. */
 export function formatDeedSignatureCaptions(xml: string, executants = 1, claimants = 1): string {
+  if(xml.includes('<!--sale-source-exact-->'))return xml;
   let form = false;
   return xml.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph => {
     const text = plainText(paragraph).trim();
@@ -2658,6 +2683,14 @@ export async function fillSaleDeed(
       if (!block) return '';
       const clauseValues = new Map(Object.entries(schedule.values).map(([key, value]) => [norm(key), value ?? '']));
       return restartClauseNumbering(block, entries).replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph => {
+        if(values['Sale Source Exact']==='true'){
+          const vendors=!!schedule.vendorShares?.length,buyers=!!schedule.vendeeShares?.length;
+          if(/<Optional Vendor Allocations>/.test(plainText(paragraph))){
+            if(!vendors&&!buyers)return '';
+            if(!vendors)paragraph=replaceRunText(paragraph,/THE Vendors convey the Schedule Property in the following undivided shares: <Optional Vendor Allocations>\.\s*/,()=> '');
+            if(!buyers)paragraph=replaceRunText(paragraph,/ The vendees acquire the Schedule Property in the following undivided shares: <Optional Vendee Allocations>\./,()=> '');
+          }else if(!vendors&&!buyers&&!/OPERATIVE CLAUSES/.test(plainText(paragraph)))paragraph=replaceRunText(paragraph,/^(\s*)(\d+)\./,m=>m[1]+(Number(m[2])>2?Number(m[2])-1:Number(m[2]))+'.');
+        }
         if (/TO AVOID future legal complications/i.test(plainText(paragraph)) && values['Sale Final v14'] === 'true') {
           if (clauseValues.get(norm('Sale Additional Parties')) !== 'true') return '';
           paragraph = replaceRunText(paragraph, /Confirming Party\/ies, Consenting Party\/ies and\/or Legal Heir\/s/, () => clauseValues.get(norm('Sale Additional Party Roles')) || '');
@@ -2739,8 +2772,10 @@ export async function fillSaleDeed(
         : filled;
     })
     .join('');
-  body = placeSaleOwnershipShares(body, schedules.length ? schedules : [{ variant, values }], ownershipRewrites);
-  body = addPartySignatureLines(body, values_, rewrites);
+  if(values['Sale Source Exact']!=='true'){
+    body = placeSaleOwnershipShares(body, schedules.length ? schedules : [{ variant, values }], ownershipRewrites);
+    body = addPartySignatureLines(body, values_, rewrites);
+  }
   if (Object.keys(prepared.clauses).length) {
     let signing = false;
     body = body.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph => {
@@ -2891,7 +2926,7 @@ export async function appendRegistrationPlans(
   // Center the stamp about two-thirds across the text area, as in the reference.
   const stampIndent = Math.round(Math.max(0, pageWidth - leftMargin - rightMargin - gutter) * 0.35);
   const stampPlace = typingStamp?.place?.trim().replace(/\.+$/, '');
-  const stamp = typingStamp && stampMobile ? [
+  let stamp = typingStamp && stampMobile ? [
     'Typed By:',
     typingStamp.name.trim().toLocaleUpperCase('en-IN'),
     [stampPlace && stampPlace + '.', '☎ ' + stampMobile + '.'].filter(Boolean).join(' '),
@@ -2901,6 +2936,12 @@ export async function appendRegistrationPlans(
   ].map((line, index, lines) =>
     `<w:p><w:pPr>${index < lines.length - 1 ? '<w:keepNext/>' : ''}<w:keepLines/><w:bidi w:val="0"/><w:spacing w:before="${index === 0 ? 120 : 0}" w:after="${index === 0 ? 680 : 0}"/><w:ind w:left="${stampIndent}" w:right="0" w:firstLine="0"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="${index < 3 ? 20 : 16}"/><w:szCs w:val="${index < 3 ? 20 : 16}"/></w:rPr><w:t xml:space="preserve">${escapeXml(line)}</w:t></w:r></w:p>`
   ).join('') : '';
+  const sourceStamp=entries.find(entry=>entry.name==='customXml/deedcraft-sale-typing.xml');
+  if(sourceStamp && typingStamp && stampMobile){
+    const prototype=decoder.decode(sourceStamp.data).replace(/^<stamp\b[^>]*>/,'').replace(/<\/stamp>$/,'');
+    const bindings:Record<string,string>={'TYPED BY NAME':typingStamp.name.trim().toLocaleUpperCase('en-IN'),'Typed By Place':typingStamp.place||'','Typed By Mobile':stampMobile};
+    stamp=prototype.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g,p=>replaceRunText(p,/<([^<>]+)>/g,m=>bindings[m[1]]??m[0]));
+  }
   xml = xml.slice(0, finalSection) + planParagraphs.join('') + stamp + xml.slice(finalSection);
   document.data = encoder.encode(xml);
   relationships.data = encoder.encode(rels);
