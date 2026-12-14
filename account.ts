@@ -41,7 +41,29 @@ export function accountStore<T>(kind: string) {
       accessToken: async () => active.access_token,
     }) };
   }
+  function remember(owner: string, row: { id: string; revision: number; body: unknown }) {
+    const cacheKey = JSON.stringify([owner, kind, row.id]);
+    const revision = versions.get(cacheKey);
+    if (revision === undefined) versions.set(cacheKey, row.revision);
+    if (revision === undefined || revision <= row.revision) cloudBodies.set(cacheKey, row.body);
+    return row.body as T;
+  }
   return {
+    async listPage(offset: number, size: number, sort: 'recent' | 'type', search: string, signal: AbortSignal) {
+      const { owner, db } = scope();
+      let query = db.from('account_drafts').select('id,body,revision', { count: 'exact' })
+        .eq('owner', owner).eq('kind', kind);
+      if (search) {
+        const pattern = JSON.stringify('%' + search.replace(/[\\%_*]/g, character => '\\' + character) + '%');
+        query = query.or(['name', 'deedType', 'claimantNames'].map(field => `body->>${field}.ilike.${pattern}`).join(','));
+      }
+      if (sort === 'type') query = query.order('body->>deedType');
+      const { data, count, error } = await query.order('body->>updatedAt', { ascending: false, nullsFirst: false })
+        .order('id').range(offset, offset + size - 1).abortSignal(signal);
+      if (error && error.code !== 'PGRST103') throw error;
+      if (signal.aborted || session?.user.id !== owner) return { items: [], total: 0 };
+      return { items: (data ?? []).map(row => remember(owner, row)), total: count ?? data?.length ?? 0 };
+    },
     async list() {
       const { owner, db } = scope();
       const result: T[] = [];

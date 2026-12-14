@@ -14,7 +14,21 @@ const name = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 const decode = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, '&');
 const plain = (xml: string) => [...xml.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(m => decode(m[1])).join('');
 const tags = (text: string) => [...text.matchAll(/<([^<>]+)>/g)];
-function lookup<T>(dict: Record<string,T>, key: string): T | undefined { const matches=Object.keys(dict).filter(k=>name(k)===name(key)); if(matches.length>1)throw Error('Duplicate alias: '+key);return matches.length?dict[matches[0]]:undefined; }
+const aliases = new WeakMap<object, Map<string, string>>();
+function lookup<T>(dict: Record<string, T>, key: string): T | undefined {
+  let index = aliases.get(dict);
+  if (!index) {
+    index = new Map();
+    for (const alias of Object.keys(dict)) {
+      const normalized = name(alias);
+      if (index.has(normalized)) throw Error('Duplicate alias: ' + alias);
+      index.set(normalized, alias);
+    }
+    aliases.set(dict, index);
+  }
+  const alias = index.get(name(key));
+  return alias === undefined ? undefined : dict[alias];
+}
 function binding(c: StructuredContract, field: string): StructuredBinding { const b=lookup(c.fields,field);if(!b)throw Error('Unknown binding: '+field);return b; }
 function record(ctx: StructuredContext, scope: StructuredScope) { return scope==='transaction'?ctx.transaction:ctx.records?.[scope]; }
 function value(c: StructuredContract,ctx:StructuredContext,field:string,enforce=true):string { const b=binding(c,field),r=record(ctx,b.scope);const v=r&&own(r.values,b.key)?r.values[b.key]:'';if(typeof v==='string'&&v.length>10000)throw Error('Field exceeds length limit: '+field);if(typeof v!=='string')throw Error('Non-string field: '+field);if(enforce&&b.required&&!v.trim())throw Error('Required '+b.scope+' field: '+field);return v; }
@@ -91,6 +105,7 @@ export function compileStructuredTemplate(source:string,contract:StructuredContr
 }
 export function renderStructuredTemplate(program:CompiledStructuredTemplate,context:StructuredContext):string{
  let iterations=0,size=0;const c=program.contract;
+ for (const dict of [c.fields, c.controls, c.conditions]) aliases.delete(dict);
  const render=(nodes:Node[],ctx:StructuredContext):string=>nodes.map(n=>{
   if(n.kind==='if'){const e=lookup(c.conditions,n.condition);if(!e)throw Error('Unknown condition');return render(evaluate(c,ctx,e)?n.yes:n.no,ctx);}
   if(n.kind==='repeat'){const rows=record(ctx,n.parent)?.collections?.[n.collection]||[];const ids=new Set<string>();return rows.map(row=>{if(++iterations>1000)throw Error('Repeat limit exceeded');if(!row.id||ids.has(row.id))throw Error('Missing/duplicate record ID');ids.add(row.id);return render(n.children,{transaction:ctx.transaction,records:{...ctx.records,[n.scope]:row}});}).join('');}

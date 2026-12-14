@@ -1,0 +1,104 @@
+/* Step 1 scope keeps later property and party workflows unchanged. */
+.wizard-app.modern-workspace .setup-step .paper-setup-columns {
+  display:flex; flex-direction:column; gap:16px; align-items:stretch;
+  border:0; border-radius:0; overflow:visible; background:transparent;
+}
+.wizard-app.modern-workspace .setup-step .paper-setup-columns>.setup-card {
+  border:1px solid var(--dc-rule); border-radius:12px!important;
+  background:var(--dc-paper); min-width:0;
+}
+.wizard-app.modern-workspace .setup-step .paper-setup-columns .workflow-section-heading {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:12px; padding:18px 20px 0;
+}
+.wizard-app.modern-workspace .setup-step .workflow-section-heading h2 { font-size:18px; line-height:1.4; margin:0; }
+.wizard-app.modern-workspace .setup-step .workflow-section-heading p,
+.wizard-app.modern-workspace .setup-step .setup-schedules p { font-size:13px; color:var(--dc-muted); margin:5px 0 0; }
+.wizard-app.modern-workspace .setup-step .paper-setup-columns .setup-card-content { padding:16px 20px 20px; }
+.wizard-app.modern-workspace .setup-step .setup-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 20px; }
+.wizard-app.modern-workspace .setup-step .setup-fields>* { grid-column:1 / -1; min-width:0; }
+.wizard-app.modern-workspace .setup-step .setup-fields>.setup-field { grid-column:auto; align-self:start; }
+.wizard-app.modern-workspace .setup-step .setup-field select { width:100%; min-width:0; min-height:44px; font-size:14px; }
+.wizard-app.modern-workspace .shell[data-step="0"] .stage .setup-step :is(select,input):not([type=checkbox],[type=radio],[type=file]) { min-height:44px!important; }
+.wizard-app.modern-workspace .setup-step .setup-field>small { font-size:13px; line-height:1.5; }
+.wizard-app.modern-workspace .setup-step .setup-reference.is-ready {
+  padding:0; border:0; background:transparent; color:var(--dc-muted); font-size:13px;
+  display:flex; align-items:center; gap:8px;
+}
+.wizard-app.modern-workspace .setup-step .setup-reference.needs-reference { padding:12px; font-size:14px; }
+.wizard-app.modern-workspace .setup-step .setup-reference p { margin:4px 0 8px; }
+.wizard-app.modern-workspace .setup-step .setup-schedules { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:16px; }
+.wizard-app.modern-workspace .setup-step .setup-schedules>p { flex-basis:100%; margin:0; }
+.wizard-app.modern-workspace .setup-step .setup-schedules>.add-document-row { flex:0 1 auto; display:flex; flex-wrap:wrap; gap:8px; }
+.wizard-app.modern-workspace .setup-step .setup-schedules>.add-document-row>div { display:flex; align-items:center; min-width:0; max-width:100%; }
+.wizard-app.modern-workspace .setup-step button { min-height:44px; white-space:normal; overflow-wrap:anywhere; touch-action:manipulation; }
+.wizard-app.modern-workspace .setup-step .setup-delete { color:var(--dc-muted); font-size:13px; }
+.wizard-app.modern-workspace .setup-step .setup-delete:hover { color:var(--dc-ink); }
+.wizard-app.modern-workspace .setup-step .property-type-control { margin:0; gap:12px; }
+.wizard-app.modern-workspace .setup-step .property-type-control .field { width:calc((100% - 20px) / 2); min-width:0; }
+.wizard-app.modern-workspace .setup-step .property-type-control select { width:100%; min-width:0; min-height:44px; }
+.wizard-app.modern-workspace .setup-step .gift-relationship-panel {
+  margin:0; padding:16px 0 0; border:0; border-top:1px solid var(--dc-rule);
+  border-radius:0!important; background:transparent; box-shadow:none;
+}
+.wizard-app.modern-workspace .setup-step .gift-relationship-panel h3 { font-size:15px; margin:0 0 12px; }
+.wizard-app.modern-workspace .setup-step .gift-relationship-panel .field { max-width:520px; }
+.wizard-app.modern-workspace .setup-step .setup-municipal-guidance { border-top:1px solid var(--dc-rule); padding-top:16px; font-size:14px; }
+.wizard-app.modern-workspace .setup-step .setup-municipal-guidance p { margin:5px 0 8px; color:var(--dc-muted); }
+.wizard-app.modern-workspace .setup-summary { padding:16px 0; border-top:1px solid var(--dc-rule); margin-top:20px; }
+.wizard-app.modern-workspace .setup-summary h2 { font-size:14px; margin:0 0 8px; color:var(--dc-muted); }
+.wizard-app.modern-workspace .setup-summary>div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.wizard-app.modern-workspace .setup-summary button {
+  text-align:left; display:flex; flex-direction:column; align-items:flex-start; gap:4px;
+  padding:10px 12px; min-height:44px; min-width:0; font-size:12px;
+  color:var(--dc-muted); border:1px solid transparent; background:transparent; white-space:normal;
+}
+.wizard-app.modern-workspace .setup-summary button span { font-size:14px; color:var(--dc-ink); overflow-wrap:anywhere; }
+.wizard-app.modern-workspace .setup-summary button:hover { background:var(--dc-rule-soft); border-color:var(--dc-rule); }
+.wizard-app.modern-workspace :is(.setup-step,.setup-summary) :is(button,select,input,a):focus-visible { outline:2px solid var(--dc-gold); outline-offset:3px; }
+.wizard-app.modern-workspace :is(#setup-deed-title,#setup-property-title) { scroll-margin-top:90px; }
+@media(max-width:700px) {
+  .wizard-app.modern-workspace .setup-step .setup-fields { grid-template-columns:minmax(0,1fr); }
+  .wizard-app.modern-workspace .setup-step .paper-setup-columns .workflow-section-heading { padding:16px 16px 0; }
+  .wizard-app.modern-workspace .setup-step .paper-setup-columns .setup-card-content { padding:14px 16px 16px; }
+  .wizard-app.modern-workspace .setup-step .property-type-control { display:flex; flex-direction:column; align-items:stretch; }
+  .wizard-app.modern-workspace .setup-step .property-type-control .field { width:100%; }
+  .wizard-app.modern-workspace .setup-summary>div { grid-template-columns:minmax(0,1fr); gap:0; }
+}
+/* Step 1 interaction refinements; other schedule switchers keep their existing styles. */
+.wizard-app.modern-workspace .setup-step .setup-schedule-navigation { width:100%; min-width:0; }
+.wizard-app.modern-workspace .setup-step .setup-schedule-chips { display:flex; flex-wrap:wrap; gap:8px; }
+.wizard-app.modern-workspace .setup-step .setup-schedule-chip { display:flex; flex-direction:column; align-items:flex-start; gap:3px; flex:0 1 220px; max-width:100%; min-width:0; text-align:left; padding:9px 12px; border:1px solid var(--dc-rule); background:var(--dc-paper); color:var(--dc-ink); }
+.wizard-app.modern-workspace .setup-step .setup-schedule-chip span { font-size:13px; overflow-wrap:anywhere; }
+.wizard-app.modern-workspace .setup-step .setup-schedule-chip[aria-pressed="true"] { border:2px solid var(--dc-ink); padding:8px 11px; background:var(--dc-rule-soft); box-shadow:inset 0 -3px 0 var(--dc-ink); }
+.wizard-app.modern-workspace .setup-step .setup-manage { margin-top:12px; }
+.wizard-app.modern-workspace .setup-step .setup-manage summary { cursor:pointer; min-height:44px; align-content:center; text-decoration:underline; text-underline-offset:3px; }
+.wizard-app.modern-workspace .setup-step .setup-manage ol { padding:0; list-style:none; }
+.wizard-app.modern-workspace .setup-step .setup-manage li { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 0; border-top:1px solid var(--dc-rule); }
+.wizard-app.modern-workspace .setup-step .setup-manage li>span { flex:1 1 180px; min-width:0; overflow-wrap:anywhere; }
+.wizard-app.modern-workspace .setup-step .setup-manage li>div { display:flex; gap:8px; }
+.wizard-app.modern-workspace .setup-step .setup-properties-overview { padding:12px; margin:0 0 16px; border:1px solid var(--dc-rule); border-radius:8px; font-size:14px; }
+.wizard-app.modern-workspace .setup-step .setup-properties-overview ul { padding:0; list-style:none; margin:4px 0 0; }
+.wizard-app.modern-workspace .setup-step .setup-properties-overview button { text-align:left; text-decoration:underline; text-underline-offset:3px; }
+.wizard-app.modern-workspace .setup-step .setup-type-help { flex:1 1 180px; color:var(--dc-muted); font-size:13px; line-height:1.5; }
+.wizard-app.modern-workspace .setup-step .setup-delete-area { margin-top:24px; padding-top:16px; border-top:1px solid var(--dc-rule); }
+.wizard-app.modern-workspace .setup-step .setup-delete { color:var(--dc-danger); border:1px solid var(--dc-danger-line); background:transparent; padding:9px 14px; font-size:14px; }
+.wizard-app.modern-workspace .setup-step .setup-delete:hover { background:var(--dc-danger-bg); color:var(--dc-danger); }
+.wizard-app.modern-workspace .setup-summary button { border-color:var(--dc-rule); background:var(--dc-paper); }
+.wizard-app.modern-workspace .setup-summary .setup-edit-label { text-decoration:underline; text-underline-offset:3px; color:var(--dc-ink); }
+.setup-delete-dialog { max-width:min(480px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain; }
+.setup-dialog-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:12px; }
+.wizard-app.modern-workspace .setup-step :is(summary,button):focus-visible, .setup-delete-dialog button:focus-visible { outline:2px solid var(--dc-gold); outline-offset:3px; }
+.wizard-app.modern-workspace .shell[data-step="0"] .navigation>button.primary { max-width:75%; min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.35; }
+@media(max-width:700px) {
+  .wizard-app.modern-workspace .shell[data-step="0"] .stage .setup-step :is(input,select,textarea):not([type=checkbox],[type=radio],[type=file]) { font-size:16px!important; }
+  .wizard-app.modern-workspace .setup-step .setup-schedule-chip { flex:1 1 130px; }
+  .wizard-app.modern-workspace .shell[data-step="0"] .navigation { gap:8px; }
+  .wizard-app.modern-workspace .shell[data-step="0"] .navigation>button.primary { max-width:72%; font-size:13px; padding:9px 12px; }
+}
+
+.wizard-app.modern-workspace .setup-step .partition-tabs button[aria-pressed="true"] { background:var(--dc-rule-soft); color:var(--dc-ink); border:2px solid var(--dc-ink); box-shadow:inset 0 -3px 0 var(--dc-ink); }
+.wizard-app.modern-workspace .setup-step .partition-tabs button[aria-pressed="true"]::before { content:"✓ "; }
+
+.wizard-app.modern-workspace .setup-step .setup-manage { overflow-wrap:anywhere; }
+.wizard-app.modern-workspace .setup-step .setup-properties-overview { min-width:0; grid-column:1 / -1; }

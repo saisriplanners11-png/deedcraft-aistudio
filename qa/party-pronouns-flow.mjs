@@ -2,6 +2,20 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadTemplateRuntime } from '../template-runtime-loader.mjs';
 const rt = await loadTemplateRuntime();
+async function ownerIdentity(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const xml = new TextDecoder().decode((await rt.readZip(bytes)).find(entry => entry.name === 'word/document.xml').data);
+  const identities = [];
+  for (const paragraph of xml.match(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)) {
+    const text = paragraph.replace(/<[^>]*>/g, '');
+    if (!text.trim()) continue;
+    if (paragraph.includes('<!--stamp-identity-continuation-->')) {
+      assert(identities.length, 'Identity continuation needs its opening');
+      identities[identities.length - 1] += text;
+    } else identities.push(text);
+  }
+  return identities.find(text => /SECOND FEMALE OWNER/i.test(text)) || '';
+}
 for (const gender of ['Male', 'Female', 'Other']) for (const plural of [false, true]) {
   const state = rt.sampleState('ordinary-plot');
   Object.assign(state.form, { executantGender: gender, claimantGender: gender, giftRelationship: 'friend' });
@@ -31,14 +45,14 @@ Object.assign(state.form, { executantGender: 'Male', claimantGender: 'Female', p
 state.additionalExecutants = [{ id: 'female-owner', values: { ...state.form, executantName: 'SECOND FEMALE OWNER', executantGender: 'Female' }, docNames: [] }];
 const output = await rt.fillGeneralPoaDeed({ ...rt.mergeValues(state), 'Poa Variant': 'general-power-of-attorney' }, rt.rewritesFor(state), rt.scheduleMergesFor(state));
 const text = await rt.docxToText(new Uint8Array(await output.blob.arrayBuffer()));
-assert.match(text, /SECOND FEMALE OWNER[^\n]*Hereinafter called the/i);
+assert.match(await ownerIdentity(output.blob), /SECOND FEMALE OWNER[^\n]*Hereinafter called the/i);
 assert.doesNotMatch(text, /include her legal heirs/i);
 assert.match(text, /upon her by virtue/);
 const previous = new Uint8Array(await readFile(new URL('../general-poa-template-v3.docx', import.meta.url)));
 const historical = await rt.fillGeneralPoaDeed({ ...rt.mergeValues(state), 'Poa Variant': 'general-power-of-attorney' }, rt.rewritesFor(state), rt.scheduleMergesFor(state), {
   kind: 'custom', name: 'General GPA v3.docx', bytes: previous, hash: 'historical-gpa-qa', validation: await rt.validateGeneralPoaTemplate(previous),
 });
-assert.match(await rt.docxToText(new Uint8Array(await historical.blob.arrayBuffer())), /SECOND FEMALE OWNER[^\n]*include her legal heirs/i);
+assert.match(await ownerIdentity(historical.blob), /SECOND FEMALE OWNER[^\n]*include her legal heirs/i);
 for (const mode of ['gpa', 'agpa']) {
   const state = rt.sampleState(mode + '-plot');
   Object.assign(state.form, { executantGender: 'Female', claimantGender: 'Male' });

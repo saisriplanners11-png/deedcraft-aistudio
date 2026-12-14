@@ -280,6 +280,12 @@
 }
 .wizard-app.modern-workspace .paper-library-list .library-toolbar { padding:0; border:0; margin:10px 0 6px; }
 .wizard-app.modern-workspace .paper-library-list .saved-deeds-list { gap:0; }
+.wizard-app.modern-workspace .saved-deeds-pagination {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:12px;
+}
+.wizard-app.modern-workspace .saved-deeds-pagination > span { flex:1 0 auto; }
+.wizard-app.modern-workspace .saved-deeds-pagination > button { min-height:44px; }
+.wizard-app.modern-workspace .saved-deeds-pagination > button[aria-disabled="true"] { opacity:.55; cursor:default; }
 .wizard-app.modern-workspace .paper-library-list .saved-deed-card {
   padding:10px 0; border:0; border-bottom:1px solid var(--dc-rule); border-radius:0!important; box-shadow:none;
 }

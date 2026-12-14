@@ -1,9 +1,11 @@
 import './step2-documents.css';
-import { partitionPartLabel } from './partition';
+import { partitionPartLabel, partitionScheduleLetter } from './partition';
 import { LanguageToggle } from './ui-language/LanguageToggle';
+import { getUiLanguage } from './ui-language/store';
+import { uiText } from './ui-language/text';
 import { PartitionPreview } from './partition-preview';
 import { PartitionWorkspace } from './partition-workspace';
-import { session } from './account';
+import { accountStore, session } from './account';
 import { RecordMove, RecordDropTarget } from './record-move';
 import { ReleaseFields } from './release-fields';
 import { releaseErrors } from './release';
@@ -89,6 +91,7 @@ import './friendly-workspace.css';
 import './workspace-fonts.css';
 import './workspace.css';
 import './draft-options.css';
+import './step1-setup.css';
 import { WorkflowNavigation } from './workflow-navigation';
 import { GettingStartedGuide } from './screen-guide';
 import { DocumentUpload, ReviewIssues } from './workflow-ui';
@@ -652,6 +655,14 @@ function PartyShareFields({ role, record, parties, schedules, shares, manual, di
 }
 
 /** The real template SCHEDULE OF PROPERTY paragraph, loaded live for one property record. */
+function PreviewDetails({ className, summary, children }: { className: string; summary: React.ReactNode; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <details className={className} onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>{summary}</summary>
+    {open && children}
+  </details>;
+}
+
 function SchedulePreview({ merge, templateSource }: { merge: ScheduleMerge; templateSource: DeedTemplateSource }) {
   const [text, setText] = useState<string>('');
   const [error, setError] = useState('');
@@ -668,33 +679,75 @@ function SchedulePreview({ merge, templateSource }: { merge: ScheduleMerge; temp
 
 /** One compact, schedule-scoped type choice. It appears only until the type is
  * known; afterwards the user sees context, not the same question again. */
-function ScheduleTypeControl({ scheduleNumber, category, stage, onChange, municipal = false, partition = false }: { partition?: boolean; municipal?: boolean; scheduleNumber: number; category: string; stage: string; onChange: (category: string, stage?: string) => void }) {
+function ScheduleTypeControl({ scheduleNumber, category, stage, onChange, municipal = false, partition = false, editable = false }: { editable?: boolean; partition?: boolean; municipal?: boolean; scheduleNumber: number; category: string; stage: string; onChange: (category: string, stage?: string) => void }) {
   const [changing, setChanging] = useState(false);
+  const helpId = React.useId();
   const options = [...CATEGORIES.filter(item => item.key !== 'Flat' && item.key !== 'Residential'), ...HOUSE_OPTIONS, ...FLAT_OPTIONS].filter(item => (!municipal || MUNICIPAL_GIFT_CATEGORIES.includes(item.key)) && (!partition || ['Vacant Plot', 'Open Place', 'Part open place', 'Demolished'].includes(item.key) || item.key.startsWith('Residential:') || item.key.startsWith('Flat:')));
   const choice = propertyChoice(category, stage);
   const selected = options.find(item => item.key === choice);
-  if (selected && !changing) return <div className="add-document-row property-type-control" aria-label={`${partition ? 'Part' : 'Schedule'} ${scheduleNumber} property type`}>
+  if (selected && !changing && !editable) return <div className="add-document-row property-type-control" aria-label={`${partition ? 'Part' : 'Schedule'} ${scheduleNumber} property type`}>
     <span><b>{partition ? 'Part' : 'Schedule'} {scheduleNumber}</b> · {selected.label}</span>
     <button type="button" className="quiet" onClick={() => setChanging(true)}>Change type</button>
   </div>;
   return <div className="add-document-row property-type-control" aria-label={`${partition ? 'Part' : 'Schedule'} ${scheduleNumber} property type`}>
     <label className="field"><span>What is this property?</span>
-      <select value={choice} onChange={event => { const option = [...HOUSE_OPTIONS, ...FLAT_OPTIONS].find(item => item.key === event.target.value); onChange(option ? (option.key.startsWith('Flat:') ? 'Flat' : 'Residential') : event.target.value, option?.stage); setChanging(false); }}>
+      <select aria-describedby={editable ? helpId : undefined} value={choice} onChange={event => { const option = [...HOUSE_OPTIONS, ...FLAT_OPTIONS].find(item => item.key === event.target.value); onChange(option ? (option.key.startsWith('Flat:') ? 'Flat' : 'Residential') : event.target.value, option?.stage); setChanging(false); }}>
         <option value="">Choose property type</option>
         {options.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
       </select>
     </label>
-    {selected && <span style={{ fontSize: 12, color: C.muted }}>Changing type may change the fields required for this schedule.</span>}
+    {editable ? <small id={helpId} className="setup-type-help">Changing type updates the applicable fields. Saved details are kept.</small> : selected && <span style={{ fontSize: 12, color: C.muted }}>Changing type may change the fields required for this schedule.</span>}
   </div>;
 }
 
-function ScheduleSwitcher({ records, activeId, onSelect, onReorder }: { records: ReturnType<typeof scheduleRecords>; activeId: string; onSelect: (id: string) => void; onReorder?: (ids: string[]) => void }) {
+function setupPropertyTypeLabel(category: string, stage = ''): string {
+  return [...HOUSE_OPTIONS, ...FLAT_OPTIONS].find(option => option.key === propertyChoice(category, stage))?.label
+    || (category ? (CATEGORIES.find(option => option.key === category)?.label || category) + (['Flat', 'Residential'].includes(category) ? ' · Stage not selected' : '') : 'Property type not selected');
+}
+
+function ScheduleSwitcher({ records, activeId, onSelect, onReorder, describeTypes = false }: { describeTypes?: boolean; records: ReturnType<typeof scheduleRecords>; activeId: string; onSelect: (id: string) => void; onReorder?: (ids: string[]) => void }) {
   if (records.length < 2) return null;
+  if (describeTypes) return <div className="setup-schedule-navigation">
+    <div className="setup-schedule-chips" role="group" aria-label="Property schedules">{records.map((record, index) => <button key={record.id} type="button" className="setup-schedule-chip" aria-pressed={record.id === activeId} onClick={() => onSelect(record.id)}>
+      <strong>{record.id === activeId && <span aria-hidden="true">✓ </span>}Schedule {index + 1}</strong><span>{setupPropertyTypeLabel(record.category, record.values[record.category === 'Flat' ? 'flatStage' : 'houseStage'])}</span>
+    </button>)}</div>
+    {onReorder && <details className="setup-manage"><summary>Manage schedules</summary><p>Move schedules up or down. The selected property stays selected.</p><ol>{records.map((record, index) => {
+      const move = (offset: number) => { const ids = records.map(item => item.id); ids.splice(index, 1); ids.splice(index + offset, 0, record.id); onReorder(ids); };
+      return <li key={record.id}><span>Schedule {index + 1} · {setupPropertyTypeLabel(record.category, record.values[record.category === 'Flat' ? 'flatStage' : 'houseStage'])}</span><div><button type="button" disabled={index === 0} aria-label={`Move Schedule ${index + 1} up`} onClick={() => move(-1)}>↑ Up</button><button type="button" disabled={index === records.length - 1} aria-label={`Move Schedule ${index + 1} down`} onClick={() => move(1)}>↓ Down</button></div></li>;
+    })}</ol></details>}
+  </div>;
   return <div className="add-document-row" aria-label="Property schedules">
-    {records.map((record, index) => <div key={record.id}>{onReorder && <RecordMove scope="property" id={record.id} ids={records.map(item => item.id)} onChange={onReorder} />}<button type="button" className={record.id === activeId ? 'primary' : 'quiet'} onClick={() => onSelect(record.id)}>
-      Schedule {index + 1}{record.category ? ` · ${record.category === 'Flat' ? flatLabel(record.values.flatStage) : record.category}` : ''}
+    {records.map((record, index) => <div key={record.id}>{onReorder && <RecordMove scope="property" id={record.id} ids={records.map(item => item.id)} onChange={onReorder} />}<button type="button" className={record.id === activeId ? 'primary' : 'quiet'} aria-pressed={record.id === activeId} onClick={() => onSelect(record.id)}>
+      Schedule {index + 1}{record.category && <> · {describeTypes ? setupPropertyTypeLabel(record.category, record.values[record.category === 'Flat' ? 'flatStage' : 'houseStage']) : record.category === 'Flat' ? flatLabel(record.values.flatStage) : record.category}</>}
     </button></div>)}
   </div>;
+}
+
+/** Native modal semantics provide focus containment and Escape; keep this scoped to setup. */
+function SetupDeleteDialog({ number, label, finalSchedule, onCancel, onDelete }: { number: number; label: string; finalSchedule: boolean; onCancel: () => void; onDelete: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const deleted = useRef(false);
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    dialog.current?.showModal();
+    cancel.current?.focus();
+    return () => { requestAnimationFrame(() => {
+      const target = !deleted.current && previous?.isConnected ? previous : document.querySelector<HTMLElement>(deleted.current ? '.setup-step .property-type-control select' : '.setup-delete-area button');
+      target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'center' });
+    }); };
+  }, []);
+  return <dialog ref={dialog} className="download-warning-dialog setup-delete-dialog" aria-labelledby="setup-delete-title" aria-describedby="setup-delete-description" onCancel={event => { event.preventDefault(); onCancel(); }} onKeyDown={event => {
+    if (event.key !== 'Tab') return;
+    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button');
+    const first = buttons[0], last = buttons[buttons.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  }}>
+    <h2 id="setup-delete-title">Delete Schedule {number}?</h2><p>{label}</p>
+    <p id="setup-delete-description">Its property details and linked documents will be removed. {finalSchedule ? 'This is the last schedule. A blank property schedule will remain so you can start again.' : 'Other schedules will be kept.'}</p>
+    <div className="setup-dialog-actions"><button ref={cancel} type="button" onClick={onCancel}>Cancel</button><button className="setup-delete" type="button" onClick={() => { deleted.current = true; onDelete(); }}>Delete Schedule {number}</button></div>
+  </dialog>;
 }
 
 /** Values which are visible in a source but did not pass automatic consensus
@@ -722,6 +775,9 @@ function ReviewQueue({ sources, record, edit, hiddenFields }: { sources: Source[
   </Section>;
 }
 
+const SAVED_DEEDS_PAGE_SIZE = 10;
+const savedDeedPages = accountStore<SavedDeed>('deed');
+
 export default function WizardApp() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try { return localStorage.getItem('deedcraft-theme') === 'dark' ? 'dark' : 'light'; }
@@ -733,7 +789,15 @@ export default function WizardApp() {
   }, [theme]);
   const [draft, dispatch] = useReducer(draftReducer, undefined, newDraft);
   const [libraryView, setLibraryView] = useState(true);
-  const [deedSort, setDeedSort] = useState('recent');
+  const [setupDeleteId, setSetupDeleteId] = useState<string | null>(null);
+  const [deedSort, setDeedSort] = useState<'recent' | 'type'>('recent');
+  const [deedPage, setDeedPage] = useState(0);
+  const [libraryRevision, setLibraryRevision] = useState(0);
+  const [matchingDeedCount, setMatchingDeedCount] = useState(0);
+  const [savedDeedCount, setSavedDeedCount] = useState(0);
+  const [libraryError, setLibraryError] = useState('');
+  const [featuredDeed, setFeaturedDeed] = useState<SavedDeed>();
+  const draftName = useRef<string | undefined>(undefined);
   const [deedSearch, setDeedSearch] = useState('');
   const [creatingDeed, setCreatingDeed] = useState(false);
   const [templatesView, setTemplatesView] = useState(false);
@@ -754,6 +818,8 @@ export default function WizardApp() {
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const saveSequence = useRef(0);
   const skipRestoreSave = useRef(false);
+  const pendingAutoSave = useRef<{ deed: SavedDeed; owner: string | undefined; timer: number } | null>(null);
+  const autoSaveRunning = useRef(false);
   const stepHistory = useRef<number[]>([]);
   const current = useRef(draft); current.current = draft;
   const controllers = useRef(new Map<string, AbortController>());
@@ -781,8 +847,13 @@ export default function WizardApp() {
   const [maskAadhaar, setMaskAadhaar] = useState(false);
   const [download, setDownload] = useState<{ revision: number; draftId: string; templateKey: string; maskAadhaar: boolean; docx?: Blob; telugu?: Blob; pdf?: Blob; filename: string } | null>(null);
   const [downloadWarning, setDownloadWarning] = useState<{ kind: 'word' | 'telugu' | 'pdf'; reasons: string[]; draftId: string; revision: number; templateKey: string } | null>(null);
-  const state = useMemo(() => appStateFor(draft), [draft]);
-  const resolved = useMemo(() => resolveDraft(draft), [draft]);
+  const dataDraftRef = useRef(draft);
+  if (Object.keys(draft).some(key => key !== 'step' && draft[key as keyof Draft] !== dataDraftRef.current[key as keyof Draft])) {
+    dataDraftRef.current = draft;
+  }
+  const dataDraft = dataDraftRef.current;
+  const state = useMemo(() => appStateFor(dataDraft), [dataDraft]);
+  const resolved = useMemo(() => resolveDraft(dataDraft), [dataDraft]);
   const isPartition = draft.instrumentId === 'partition';
   const partitionCashActive = isPartition && (draft.partitionData?.schedules.find(schedule => schedule.id === draft.partitionData?.selectedScheduleId) || draft.partitionData?.schedules.find(schedule => schedule.partIds.includes(draft.activePropertyId)))?.allotmentType === 'cash';
   const isRelease = draft.instrumentId === 'release';
@@ -813,13 +884,12 @@ export default function WizardApp() {
   const usesV7 = activeTemplateSource.kind === 'custom' ? !!activeTemplateSource.validation.saleOpenings : activeTemplateSource.kind === 'built-in' || !!activeTemplateSource.saleOpenings;
   const authorityErrors = isRelease ? [...releaseErrors(state), ...salePropertyErrors(state)] : isReconveyance ? reconveyanceErrors(state) : generalPoa ? [...poaRelationshipErrors(state), ...salePropertyErrors(state)] : agreementSaleGpa ? salePropertyErrors(state) : draft.instrumentId === 'gift' ? [...(!municipalGift && !giftRelationshipValues(state).Relationship ? ['Select the relationship of the Donee to the Donor.'] : []), ...salePropertyErrors(state), ...(municipalGift ? scheduleRecords(state).flatMap(record => MUNICIPAL_GIFT_CATEGORIES.includes(record.category) ? [] : ['Municipal Gift supports open place, plot, dismantled house and part open place only.']) : [])] : [...saleAuthorityErrors(state), ...(usesV7 ? salePropertyErrors(state) : []), ...(!usesV7 && (state.saleDocument === 'gpa' || state.saleDocument === 'agpa') ? ['Choose or upgrade to the v7 template for sale through GPA/AGPA.'] : [])];
   const generationReady = deedRelease.ready;
-  const minorDownloadErrors = mergeValues(state)['Minor Representation Errors'] || '';
   const fieldContract = activeTemplateSource.kind === 'built-in' ? EMPTY_FIELD_CONTRACT : activeTemplateSource.fieldContract || EMPTY_FIELD_CONTRACT;
   const templateFieldState = useMemo(() => ({ ...state,
     additionalExecutants: [...state.additionalExecutants, ...extraPartyRecords.executant.filter(id => !state.additionalExecutants.some(record => record.id === id)).map(id => ({ id, values: {}, docNames: [] }))],
     additionalClaimants: [...state.additionalClaimants, ...extraPartyRecords.claimant.filter(id => !state.additionalClaimants.some(record => record.id === id)).map(id => ({ id, values: {}, docNames: [] }))],
   }), [state, extraPartyRecords]);
-  const templateFieldResolution = useMemo(() => resolveTemplateFieldData(draft, templateFieldState, fieldContract), [draft, templateFieldState, fieldContract]);
+  const templateFieldResolution = useMemo(() => resolveTemplateFieldData(dataDraft, templateFieldState, fieldContract), [dataDraft, templateFieldState, fieldContract]);
   const vm = useMemo(() => buildViewModel(state, () => {}, templateFieldResolution.instances), [state, templateFieldResolution]);
   const notices = [...baseNotices, ...templateFieldResolution.instances.filter(instance => instance.error && instance.field.placement).map(instance => ({ id: `template:${instance.field.id}:${instance.record.scope}:${instance.record.id}`, label: `${instance.record.label} — ${instance.field.label}`, reason: instance.error!, source: 'Template field', step: placementStepIndex(instance.field.placement) ?? 0 }))];
   const templateFieldErrors = templateFieldResolution.instances.filter(instance => instance.error).map(instance => `${instance.record.label}: ${instance.error}`);
@@ -832,7 +902,7 @@ export default function WizardApp() {
     || !!Object.keys(selectedPlanSvgs).length;
   const snapshot = (): SavedDeed => ({
     id: draft.id,
-    name: savedDeeds.find(deed => deed.id === draft.id)?.name,
+    name: draftName.current,
     updatedAt: new Date().toISOString(),
     claimantNames: [...new Set(partyRecords(state, 'claimant').map(p => partyDisplayName(p.values, 'claimant')).filter(Boolean))],
     deedType: deedDefinition.label,
@@ -842,16 +912,14 @@ export default function WizardApp() {
     templateMode, customTemplate, libraryTemplate: defaultPin || null,
     generationManifest,
   });
-  const persist = (deed: SavedDeed): Promise<void> => {
-    const owner = session?.user.id;
+  const persist = (deed: SavedDeed, owner = session?.user.id): Promise<void> => {
     const sequence = ++saveSequence.current;
     setSaveStatus('saving');
     const task = saveQueue.current.catch(() => {}).then(() => saveDeed(deed, owner));
     saveQueue.current = task;
     return task.then(() => {
-      setSavedDeeds(old => [deed, ...old.filter(item => item.id !== deed.id)]
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
-      if (sequence === saveSequence.current) { setSaveStatus('saved'); setStorageError(''); }
+      if (libraryView) setLibraryRevision(value => value + 1);
+      if (sequence === saveSequence.current && !pendingAutoSave.current) { setSaveStatus('saved'); setStorageError(''); }
     }).catch(error => {
       if (sequence === saveSequence.current) setSaveStatus('error');
       setStorageError(`This deed was not saved: ${error?.message || String(error)}`);
@@ -859,13 +927,76 @@ export default function WizardApp() {
     });
   };
   useEffect(() => {
-    listSavedDeeds().then(setSavedDeeds).catch(error =>
-      setStorageError(`Saved deeds could not be loaded: ${error?.message || String(error)}`)
-    ).finally(() => setLoadingLibrary(false));
+    if (!libraryView || templatesView) {
+      setLoadingLibrary(false);
+      return;
+    }
+    const request = new AbortController();
+    const search = deedSearch.trim();
+    const firstRecentPage = deedPage === 0 && deedSort === 'recent' && !search;
+    setLoadingLibrary(true);
+    setLibraryError('');
+    const timer = window.setTimeout(async () => {
+      try {
+        const page = savedDeedPages.listPage(deedPage * SAVED_DEEDS_PAGE_SIZE, SAVED_DEEDS_PAGE_SIZE, deedSort, search, request.signal);
+        const [result, recent] = await Promise.all([
+          page,
+          firstRecentPage ? page : savedDeedPages.listPage(0, 1, 'recent', '', request.signal),
+        ]);
+        if (request.signal.aborted) return;
+        if (!result.items.length && deedPage > 0) {
+          const lastPage = result.total ? Math.ceil(result.total / SAVED_DEEDS_PAGE_SIZE) - 1 : deedPage - 1;
+          setDeedPage(Math.min(deedPage - 1, lastPage));
+          return;
+        }
+        setSavedDeeds(result.items);
+        setMatchingDeedCount(result.total);
+        setSavedDeedCount(recent.total);
+        setFeaturedDeed(recent.items[0]);
+      } catch (error) {
+        if (!request.signal.aborted) setLibraryError(`Saved deeds could not be loaded: ${error instanceof Error ? error.message : String(error)}`);
+      } finally {
+        if (!request.signal.aborted) setLoadingLibrary(false);
+      }
+    }, search ? 200 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      request.abort();
+    };
+  }, [libraryView, templatesView, deedPage, deedSort, deedSearch, libraryRevision]);
+  function flushAutoSave() {
+    const pending = pendingAutoSave.current;
+    if (!pending || autoSaveRunning.current) return;
+    pendingAutoSave.current = null;
+    window.clearTimeout(pending.timer);
+    autoSaveRunning.current = true;
+    if (!pending.owner || pending.owner !== session?.user.id) { autoSaveRunning.current = false; return; }
+    void persist(pending.deed, pending.owner).catch(() => {}).finally(() => {
+      autoSaveRunning.current = false;
+      if (pendingAutoSave.current?.timer === 0) flushAutoSave();
+    });
+  }
+  useEffect(() => {
+    const flushWhenHidden = () => {
+      const pending = pendingAutoSave.current;
+      if (!pending || document.visibilityState !== 'hidden') return;
+      window.clearTimeout(pending.timer);
+      pending.timer = 0;
+      flushAutoSave();
+    };
+    document.addEventListener('visibilitychange', flushWhenHidden);
+    return () => document.removeEventListener('visibilitychange', flushWhenHidden);
   }, []);
   useEffect(() => {
     if (skipRestoreSave.current) { skipRestoreSave.current = false; return; }
-    if (!loadingLibrary && !libraryView && hasStarted) void persist(snapshot()).catch(() => {});
+    if (loadingLibrary || libraryView || !hasStarted) return;
+    window.clearTimeout(pendingAutoSave.current?.timer);
+    const pending = { deed: snapshot(), owner: session?.user.id, timer: window.setTimeout(() => {
+      pending.timer = 0;
+      flushAutoSave();
+    }, 450) };
+    pendingAutoSave.current = pending;
+    setSaveStatus('saving');
   }, [loadingLibrary, libraryView, draft, sourceFiles, planDrafts, referencePlanDrafts, step13PlanDrafts, step13PlanSelectedSvgs, selectedPlanSvgs, extraPartyRecords, templateMode, customTemplate, templateKey, generationManifest]);
   const templateRefresh = useRef(0);
   async function refreshPublishedTemplate() {
@@ -887,14 +1018,6 @@ export default function WizardApp() {
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, []);
-  useEffect(() => {
-    if (loadingLibrary) return;
-    for (const deed of savedDeeds) {
-      if (!libraryView && deed.id === draft.id) continue;
-      const updated = updateSavedDeedTemplate(deed, defaultTemplates);
-      if (updated !== deed) void persist(updated).catch(() => {});
-    }
-  }, [loadingLibrary, defaultTemplates, libraryView]);
   useEffect(() => {
     if (templateMode !== 'built-in' || !defaultPin || !libraryTemplate || !templateIsEarlier(libraryTemplate, defaultPin)) return;
     setLibraryTemplate(defaultPin);
@@ -932,9 +1055,7 @@ export default function WizardApp() {
       field?.focus(); field?.scrollIntoView({ block: 'center' });
     }));
   };
-  const visibleSavedDeeds = savedDeeds.filter(deed => [deed.name, deed.deedType, ...deed.claimantNames, ...partyRecords(appStateFor(deed.draft), 'claimant').map(p => partyDisplayName(p.values, 'claimant'))].join(' ').toLowerCase().includes(deedSearch.toLowerCase())).sort((a, b) => deedSort === 'type' ? a.deedType.localeCompare(b.deedType) || new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime() : new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-  const featuredDeed = savedDeeds.reduce<SavedDeed | undefined>((latest, deed) =>
-    !latest || Date.parse(deed.updatedAt) > Date.parse(latest.updatedAt) ? deed : latest, undefined);
+  const deedPageCount = Math.ceil(matchingDeedCount / SAVED_DEEDS_PAGE_SIZE);
   const featuredProgress = libraryView && featuredDeed ? buildViewModel(appStateFor(featuredDeed.draft), () => {}).pct : 0;
   const nextStep = workflowSteps.find(s => s.id <= 8 && !vm.doneIds.includes(s.id)) || STEPS[8];
   const edit = (role: Role, record: string, field: string, value: string) => {
@@ -1183,6 +1304,8 @@ export default function WizardApp() {
 
   async function saveBeforeSwitch(): Promise<boolean> {
     if (libraryView || !hasStarted) return true;
+    window.clearTimeout(pendingAutoSave.current?.timer);
+    pendingAutoSave.current = null;
     try { await persist(snapshot()); return true; }
     catch { return false; }
   }
@@ -1194,6 +1317,7 @@ export default function WizardApp() {
       if (!await saveBeforeSwitch()) return;
       clearTransient();
       const nextDraft = newDraft();
+      draftName.current = undefined;
       setLibraryTemplate(defaultTemplateForDraft(nextDraft, defaultTemplates) || null);
       dispatch({ type: 'load', draft: nextDraft });
       setTemplatesView(false); setLibraryView(false);
@@ -1220,6 +1344,7 @@ export default function WizardApp() {
     if (deed !== saved) void persist(deed).catch(() => {});
     skipRestoreSave.current = true;
     clearTransient();
+    draftName.current = deed.name;
     const restored: Draft = { ...deed.draft, sources: deed.draft.sources.map(source =>
       source.status === 'reading' || source.status === 'queued'
         ? { ...source, status: 'error', error: 'Reading was interrupted. Retry this upload.' }
@@ -1263,7 +1388,7 @@ export default function WizardApp() {
     try {
       await saveQueue.current.catch(() => {});
       await deleteDeed(deed.id);
-      setSavedDeeds(old => old.filter(item => item.id !== deed.id));
+      setLibraryRevision(value => value + 1);
       setStorageError('');
     } catch (error: any) { setStorageError(`Deed could not be deleted: ${error?.message || String(error)}`); }
   }
@@ -1287,7 +1412,8 @@ export default function WizardApp() {
       const existing = await listSavedDeeds();
       const result = await readDeedBackup(file, existing);
       if (result.deeds.length) await saveDeeds(result.deeds);
-      setSavedDeeds(await listSavedDeeds());
+      setDeedPage(0);
+      setLibraryRevision(value => value + 1);
       setBackupNotice(`Imported ${result.deeds.length} saved ${result.deeds.length === 1 ? 'deed' : 'deeds'}. ${result.skipped} already present. ${result.copies} conflicting ${result.copies === 1 ? 'deed was' : 'deeds were'} kept as separate copies.`);
     } catch (error: any) { setStorageError(`Backup could not be imported: ${error?.message || String(error)}`); }
     finally { setBackupBusy(false); if (backupInput.current) backupInput.current.value = ''; }
@@ -1344,6 +1470,49 @@ export default function WizardApp() {
   }, [draft.id, guidedSeeds]);
 
   const propertyRecords = scheduleRecords(state);
+  const setupOverviewRecords = isPartition ? propertyRecords.filter(record => draft.partitionData?.schedules.some(schedule => schedule.allotmentType !== 'cash' && schedule.partIds.includes(record.id))) : propertyRecords;
+  const setupProperty = propertyRecords.find(record => record.id === activePropertyId);
+  const setupPropertyIndex = propertyRecords.findIndex(record => record.id === activePropertyId);
+  const setupCategory = setupProperty?.category || '';
+  const setupStage = setupProperty?.values[setupCategory === 'Flat' ? 'flatStage' : 'houseStage'] || '';
+  const setupPropertyLabel = setupPropertyTypeLabel(setupCategory, setupStage);
+  const setupCashSchedule = draft.partitionData?.schedules.find(schedule => schedule.id === draft.partitionData?.selectedScheduleId)
+    || draft.partitionData?.schedules.find(schedule => schedule.partIds.includes(activePropertyId));
+  const setupCashScheduleIndex = setupCashSchedule ? draft.partitionData!.schedules.indexOf(setupCashSchedule) : -1;
+  const setupScheduleLabel = partitionCashActive && setupCashScheduleIndex >= 0 ? `Schedule ${partitionScheduleLetter(setupCashScheduleIndex)}`
+    : isPartition ? partitionPartLabel(draft.partitionData, activePropertyId) : `Schedule ${setupPropertyIndex + 1}`;
+  const setupFormLabel = (draft.instrumentId === 'sale' ? SALE_DOCUMENT_OPTIONS.find(option => saleVariant(option.id) === draft.variantId)?.label : undefined)
+    || deedDefinition.variants.find(option => option.id === draft.variantId)?.label || 'Draft form not selected';
+  const setupFormHelp: Record<string, string> = {
+    'outright-absolute-sale-deed': 'A sale by the owner, without a GPA or AGPA holder acting for them.',
+    'sale-deed-by-gpa-holder': 'A GPA holder acts for the owner. Add the authority and principal details under Executant Details.',
+    'sale-through-existing-agpa': 'An AGPA holder acts for the owner. Add the authority and principal details under Executant Details.',
+    'sale-with-undivided-share': 'A sale of an undivided share. Optional shares and extents are entered for each party and property.',
+    'family-gift': 'A gift within the family. Choose the Donee’s relationship to the Donor below.',
+    'non-family-gift': 'A gift outside the family. Specify the Donee’s relationship to the Donor below.',
+    'gift-to-trust-or-charity': 'A gift to a trust or charity. Enter the recipient and representatives under Claimant Details.',
+    'municipal-gift': 'A gift to a local body, using its separate Word form.',
+    'without-possession': 'Uses the source’s Without Possession clauses, without the separate possession-delivery clause.',
+    'with-possession': 'Uses the source’s With Possession clauses, including delivery of possession.',
+    'general-power-of-attorney': 'Appoints an attorney with the powers in the selected General GPA form.',
+    'general-power-of-attorney-family': 'Appoints a family member. Choose each attorney’s relationship to the principal under Claimant Details.',
+    'family-release': 'A release between family members. Enter named relationships and released rights in the later steps.',
+    'co-owner-release': 'A release between co-owners. Enter the released rights and consideration in the later steps.',
+    'family-partition': 'Allots property or cash among family members, with a separate schedule for each partitioner.',
+    'co-owner-partition': 'Allots property or cash among co-owners, with a separate schedule for each partitioner.',
+    'title-deed': 'Reconveyance using the Title Deed form. Add the mortgage and repayment details in the later steps.',
+    'mortgage-deed-person-to-person-and-bank-to-person': 'Reconveyance using the Mortgage Deed form. Add the mortgage and repayment details in the later steps.',
+  };
+  const locateSetup = (id: string) => {
+    const target = document.getElementById(id);
+    const section = target?.matches('select, input, button') ? target : target?.closest('section') || target;
+    if (id === 'setup-partition') {
+      const amount = section?.querySelector<HTMLElement>('input[inputmode="decimal"]');
+      if (amount) { amount.focus({ preventScroll: true }); amount.scrollIntoView({ block: 'center' }); return; }
+    }
+    section?.scrollIntoView({ block: 'center' });
+    (section?.matches('select, input, button') ? section : section?.querySelector<HTMLElement>('select') || section?.querySelector<HTMLElement>('button, input'))?.focus({ preventScroll: true });
+  };
   const combinedMarketStatus: LinkStageStatus = (() => {
     const states = propertyRecords.map(record => linkStageStatus('step5', record.id));
     if (states.includes('loading')) return 'loading';
@@ -1358,7 +1527,7 @@ export default function WizardApp() {
       id: index === 0 ? (side === 'executant' ? state.primaryExecutantId : state.primaryClaimantId) || 'primary' : record.id,
       name: partyDisplayName(record.values, side).trim(),
     })).filter(option => option.name);
-  const previews = propertyRecords.map((record) => {
+  const buildPlanPreviews = () => propertyRecords.map((record) => {
     const id = record.id;
     if (selectedPlanSvgs[id]) return { id, svg: selectedPlanSvgs[id], note: 'Reviewed plan selected for this schedule.', error: '' };
     const plans = plansFor(draft, id);
@@ -1374,8 +1543,11 @@ export default function WizardApp() {
       };
     } catch (error: any) { return { id, svg: '', note: '', error: error.message }; }
   });
-  const scheduleMerges = scheduleMergesFor(state);
-  const templateBoundPreview = bindTemplateFields(fieldContract, templateFieldResolution.data, mergeValues(state), scheduleMerges, rewritesFor(state));
+  const showSchedulePreview = !libraryView && !templatesView && (step === 3 || step === 8);
+  const scheduleMerges = useMemo(() => showSchedulePreview ? scheduleMergesFor(state) : [], [showSchedulePreview, state]);
+  const templateBoundPreview = useMemo(() => showSchedulePreview
+    ? bindTemplateFields(fieldContract, templateFieldResolution.data, mergeValues(state), scheduleMerges, rewritesFor(state))
+    : { schedules: [] }, [showSchedulePreview, state, fieldContract, templateFieldResolution.data, scheduleMerges]);
   const activeScheduleMerge = scheduleMerges[activePropertyIndex];
   const claimantIds = partyRecordIds('claimant');
   const executantIds = partyRecordIds('executant');
@@ -1406,6 +1578,7 @@ export default function WizardApp() {
     : undefined;
 
   async function generate(kind: 'word' | 'telugu' | 'pdf', confirmedReasons?: string[]) {
+    const planPreviews = kind === 'pdf' ? buildPlanPreviews() : [];
     const allowIncomplete = confirmedReasons !== undefined;
     const isWord = kind !== 'pdf';
     const reasons = [...new Set([
@@ -1413,9 +1586,9 @@ export default function WizardApp() {
       ...notices.map(item => `${item.label}: ${item.reason}`),
       ...(isWord ? [
         ...(includeTypingStamp && !typingStamp ? ['Enter the name and a 10-digit mobile number to include the Typed By stamp.'] : []),
-        ...deedRelease.reasons, ...authorityErrors, ...templateFieldErrors, ...minorDownloadErrors.split('\n').filter(Boolean),
+        ...deedRelease.reasons, ...authorityErrors, ...templateFieldErrors, ...(mergeValues(state)['Minor Representation Errors'] || '').split('\n').filter(Boolean),
         ...(!templateReady ? [...(customTemplate?.validation.errors || ['No compatible custom Word template is selected.']), 'The download will try the default template for this deed.'] : []),
-      ] : previews.map(preview => preview.error).filter(Boolean)),
+      ] : planPreviews.map(preview => preview.error).filter(Boolean)),
     ])];
     const warn = (issues: string[]) => setDownloadWarning({ kind, reasons: issues, draftId: draft.id, revision: draft.revision, templateKey });
     if (reasons.length && !allowIncomplete) { warn(reasons); return; }
@@ -1426,15 +1599,18 @@ export default function WizardApp() {
         return;
       }
     }
-    const snapshot = draft; setExporting(true); setMessage('');
+    const snapshot = draft;
+    const savedName = draftName.current;
+    setExporting(true); setMessage('');
     try {
-      const filename = deedFilename(state, savedDeeds.find(deed => deed.id === snapshot.id)?.name);
+      const filename = deedFilename(state, savedName);
       const templateSource = templateReady ? activeTemplateSource : defaultSource;
       let artifact = download?.draftId === snapshot.id && download.revision === snapshot.revision && download.templateKey === templateKey
         && download.maskAadhaar === maskAadhaar
         ? { ...download, filename } : { draftId: snapshot.id, revision: snapshot.revision, templateKey, maskAadhaar, filename };
       if (isWord && !artifact.docx) {
         const deedValues = mergeValues(state);
+        const scheduleMerges = scheduleMergesFor(state);
         const inputSnapshotHash = await sha256(new TextEncoder().encode(JSON.stringify({ deedValues, typingStamp, maskAadhaar, partitionData: snapshot.partitionData, saleAuthority: snapshot.saleAuthority, scheduleMerges, selectedPlanSvgs, templateFieldData: templateFieldResolution.data })));
         const render = async (source: DeedTemplateSource) => renderArtifact(compileDeed({
           state,
@@ -1465,7 +1641,7 @@ export default function WizardApp() {
         setGenerationManifest({ ...manifest, outputHash });
       }
       if (kind === 'pdf' && !artifact.pdf) {
-        const pngs = await Promise.all(previews.map(async preview => {
+        const pngs = await Promise.all(planPreviews.map(async preview => {
           try {
             if (preview.error) throw new Error(preview.error);
             return await planPng(preview.svg);
@@ -1527,7 +1703,7 @@ export default function WizardApp() {
           ...[...new Set([...reasons, reason])].map(text => new Paragraph(text)), ...details,
         ] }] }));
         const word = await appendRegistrationPlans(blob, [], typingStamp);
-        saveBlob(maskAadhaar ? await maskDeedAadhaar(word) : word, deedFilename(state, savedDeeds.find(deed => deed.id === draft.id)?.name).replace(/\.docx$/, ' Incomplete Details.docx'));
+        saveBlob(maskAadhaar ? await maskDeedAadhaar(word) : word, deedFilename(state, savedName).replace(/\.docx$/, ' Incomplete Details.docx'));
         setMessage('Downloaded the entered details as a Word file because the deed template could not be rendered.');
       } else {
         setMessage(`Download could not be prepared: ${reason}`);
@@ -1615,6 +1791,17 @@ export default function WizardApp() {
   };
   const dismissUnverified = () => setPendingReviews(queue => queue.slice(1));
 
+  const giftRelationshipPanel = <section className="panel gift-relationship-panel" aria-label="Gift relationship">
+          {step === 0 ? <h3>Donee relationship to Donor</h3> : <h2>Donee relationship to Donor</h2>}
+
+          <label className="field"><span>Relationship for gift</span><select aria-label="Relationship for gift" value={state.form.giftRelationship || ''} onChange={event => edit('property', 'primary', 'giftRelationship', event.target.value)}>
+            <option value="">Choose relationship</option>
+            {GIFT_RELATIONSHIPS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            <option value="other">Other / mixed relationships</option>
+          </select></label>
+          {state.form.giftRelationship === 'other' && <label className="field"><span>Relationship wording</span><input aria-label="Relationship wording" value={state.form.giftRelationshipCustom || ''} onChange={event => edit('property', 'primary', 'giftRelationshipCustom', event.target.value)} /><small>Enter the full phrase, for example “son and daughter” for two Donees. Confirm it applies to the listed Donors.</small></label>}
+          <div className="gift-clause-preview"><strong>Clause preview</strong><p>{giftRelationshipValues(state)['Gift Relationship Recital'] || 'Choose a relationship to preview the gift recital.'}</p></div>
+        </section>;
   return <TemplatePlacementSurface step={libraryView || templatesView ? -1 : step} activePropertyId={activePropertyId} draft={draft} contract={fieldContract} instances={templateFieldResolution.instances} dispatch={dispatch} onExtract={(files, record) => void runTemplateExtraction(files, record)} onReadSaved={() => void readSavedTemplateFields()} onCancel={cancelTemplateExtraction} sourceFiles={sourceFiles} busy={extractingTemplateFields} message={templateFieldMessage}><div className={`wizard-app modern-workspace`} data-theme={theme}>
     {downloadWarning && downloadWarning.draftId === draft.id && downloadWarning.revision === draft.revision && downloadWarning.templateKey === templateKey &&
         <dialog className="download-warning-dialog" ref={element => { if (element && !element.open) element.showModal(); }}
@@ -1661,18 +1848,25 @@ export default function WizardApp() {
           </a>
         </div>
       </section>
-      <div className="saved-deeds-heading"><div><h2>Saved deeds</h2><p>{savedDeeds.length} saved {savedDeeds.length === 1 ? 'deed' : 'deeds'} · Synced to your account · Source files stay on this device</p></div><button type="button" className="primary" disabled={creatingDeed} aria-busy={creatingDeed} onClick={() => void createDeed()}><Plus size={16} aria-hidden="true" />{creatingDeed ? 'Preparing…' : 'New deed'}</button></div>
+      <div className="saved-deeds-heading"><div><h2>Saved deeds</h2><p>{savedDeedCount} saved {savedDeedCount === 1 ? 'deed' : 'deeds'} · Synced to your account · Source files stay on this device</p></div><button type="button" className="primary" disabled={creatingDeed} aria-busy={creatingDeed} onClick={() => void createDeed()}><Plus size={16} aria-hidden="true" />{creatingDeed ? 'Preparing…' : 'New deed'}</button></div>
       {storageError && <p className="notice" role="alert">{storageError}</p>}
-      {savedDeeds.length > 0 && <div className="paper-library-grid"><section className="paper-library-list"><h2>Your drafts</h2>
-      {savedDeeds.length > 0 && <div className="library-toolbar"><label className="deed-search"><Search size={18} aria-hidden="true" /><span className="sr-only">Search saved deeds by name or deed type</span><input type="search" value={deedSearch} onChange={e => setDeedSearch(e.target.value)} placeholder="Search by party name or deed type…" /></label><label className="library-sort"><span>Sort by</span><select aria-label="Sort by" value={deedSort} onChange={e => setDeedSort(e.target.value)}><option value="recent">Recently edited</option><option value="type">Deed type</option></select></label></div>}
-      {savedDeeds.length > 0 && !visibleSavedDeeds.length && <p role="status">No deeds match “{deedSearch}”. <button type="button" className="quiet" onClick={() => setDeedSearch('')}>Clear search</button></p>}
-      <div className="saved-deeds-list">{visibleSavedDeeds.map(deed => {
+      {libraryError && <p className="notice" role="alert">{libraryError} <button type="button" onClick={() => setLibraryRevision(value => value + 1)}>Retry</button></p>}
+      {savedDeedCount > 0 && <div className="paper-library-grid"><section className="paper-library-list"><h2>Your drafts</h2>
+      {savedDeedCount > 0 && <div className="library-toolbar"><label className="deed-search"><Search size={18} aria-hidden="true" /><span className="sr-only">Search saved deeds by name or deed type</span><input type="search" value={deedSearch} onChange={e => { setDeedPage(0); setDeedSearch(e.target.value); }} placeholder="Search by party name or deed type…" /></label><label className="library-sort"><span>Sort by</span><select aria-label="Sort by" value={deedSort} onChange={e => { setDeedPage(0); setDeedSort(e.target.value === 'type' ? 'type' : 'recent'); }}><option value="recent">Recently edited</option><option value="type">Deed type</option></select></label></div>}
+      {savedDeedCount > 0 && !loadingLibrary && !savedDeeds.length && !libraryError && <p role="status">No deeds match “{deedSearch}”. <button type="button" className="quiet" onClick={() => { setDeedPage(0); setDeedSearch(''); }}>Clear search</button></p>}
+      <div className="saved-deeds-list" aria-busy={loadingLibrary}>{!loadingLibrary && !libraryError && savedDeeds.map(deed => {
         const name = deed.name || partyRecords(appStateFor(deed.draft), 'claimant').map(p => partyDisplayName(p.values, 'claimant')).filter(Boolean).join(', ') || deed.claimantNames?.join(', ') || `Untitled ${deed.deedType.toLowerCase()}`;
         return <article className="saved-deed-card" key={deed.id}><div className="saved-deed-symbol" aria-hidden="true"><FileText size={26} strokeWidth={1.5} /></div>
           <div><h2>{name}</h2><p>{deed.draft.instrumentId === 'agreement_of_sale' ? 'Agreement of Sale Cum GPA' : deed.deedType} · Last edited {new Date(deed.updatedAt).toLocaleString('en-IN')}</p><div className="saved-deed-meta"><span title="Source documents" aria-label={`${deed.draft.sources.length} source documents`}><Files size={13} aria-hidden="true" />{deed.draft.sources.length}</span><span title="Last viewed step"><ListChecks size={13} aria-hidden="true" />{STEPS[normalizeWorkflowStep(deed.draft.instrumentId, deed.draft.step)]?.label || 'Overview'}</span><span>{savedTemplateStatus(deed, defaultTemplates).label}{savedTemplateStatus(deed, defaultTemplates).earlier ? ' · Updating to current default' : ''}</span></div></div>
           <div className="saved-deed-actions" role="group" aria-label="Deed actions"><button type="button" className="primary" onClick={() => openSaved(deed)}>Continue / Edit</button><details className="paper-draft-menu"><summary aria-label={`More actions for ${name}`}>•••</summary><div><button type="button" onClick={() => duplicateSaved(deed, name)}>Duplicate This Document</button>{deed.name && <button type="button" onClick={() => renameSaved(deed)}>Rename</button>}<IconButton label={`Delete ${deed.claimantNames?.join(', ') || 'deed'}`} onClick={() => void removeSaved(deed)} /></div></details></div>
         </article>; })}
-      </div></section>
+      </div>
+      {deedPageCount > 1 && !libraryError && <nav className="saved-deeds-pagination" aria-label="Saved deed pages">
+        <span role="status">{!loadingLibrary && `Page ${deedPage + 1} of ${deedPageCount} · ${matchingDeedCount} deeds`}</span>
+        <button type="button" aria-disabled={loadingLibrary || deedPage === 0} onClick={() => { if (!loadingLibrary && deedPage > 0) setDeedPage(deedPage - 1); }}>Previous</button>
+        <button type="button" aria-disabled={loadingLibrary || deedPage + 1 >= deedPageCount} onClick={() => { if (!loadingLibrary && deedPage + 1 < deedPageCount) setDeedPage(deedPage + 1); }}>Next</button>
+      </nav>}
+      </section>
         {featuredDeed && <aside className="paper-featured-draft" aria-label="Most recently edited deed">
           <div className="paper-featured-top"><span>Recently edited</span><span>{featuredDeed.deedType}</span></div>
           <div className="paper-document-preview" aria-hidden="true"><div><b>D</b><strong>{featuredDeed.deedType}</strong><span /><span /><span /></div></div>
@@ -1684,7 +1878,7 @@ export default function WizardApp() {
           </div>
         </aside>}
       </div>}
-      {loadingLibrary ? <p role="status">Loading saved deeds…</p> : savedDeeds.length === 0 && <section className="library-empty"><div className="empty-document"><FileText size={32} strokeWidth={1.5} aria-hidden="true" /></div><p className="eyebrow">FROM DOCUMENTS TO A DRAFT</p><h2>Your next deed starts here</h2><button type="button" className="primary" disabled={creatingDeed} aria-busy={creatingDeed} onClick={() => void createDeed()}>{creatingDeed ? 'Preparing your workspace…' : 'Create your first deed'} <ArrowRight size={17} aria-hidden="true" /></button><small>Your entries are saved automatically as you work.</small><ol className="getting-started"><li><b>01</b><span><strong>Set up your deed</strong>Choose the instrument and property type.</span></li><li><b>02</b><span><strong>Add & review details</strong>Upload documents or enter details manually.</span></li><li><b>03</b><span><strong>Review & download</strong>Resolve open checks and generate your deed.</span></li></ol></section>}
+      {loadingLibrary ? <p role="status">Loading saved deeds…</p> : !libraryError && savedDeedCount === 0 && <section className="library-empty"><div className="empty-document"><FileText size={32} strokeWidth={1.5} aria-hidden="true" /></div><p className="eyebrow">FROM DOCUMENTS TO A DRAFT</p><h2>Your next deed starts here</h2><button type="button" className="primary" disabled={creatingDeed} aria-busy={creatingDeed} onClick={() => void createDeed()}>{creatingDeed ? 'Preparing your workspace…' : 'Create your first deed'} <ArrowRight size={17} aria-hidden="true" /></button><small>Your entries are saved automatically as you work.</small><ol className="getting-started"><li><b>01</b><span><strong>Set up your deed</strong>Choose the instrument and property type.</span></li><li><b>02</b><span><strong>Add & review details</strong>Upload documents or enter details manually.</span></li><li><b>03</b><span><strong>Review & download</strong>Resolve open checks and generate your deed.</span></li></ol></section>}
       <details className="paper-library-tools"><summary>Saved-deed backups and help</summary>
       <div className="library-toolbar"><button type="button" disabled={backupBusy || loadingLibrary} onClick={() => void exportSavedBackup()}>Export saved-deeds backup</button><input ref={backupInput} type="file" hidden accept=".json,application/json" onChange={event => void importSavedBackup(event.target.files?.[0])} /><button type="button" disabled={backupBusy || loadingLibrary} onClick={() => backupInput.current?.click()}>Import saved-deeds backup</button><small>The backup includes deed details, uploaded files and custom templates. Keep the file private when moving it to another computer.</small></div>
       {backupNotice && <p role="status">{backupNotice}</p>}
@@ -1761,38 +1955,52 @@ export default function WizardApp() {
 
         {isPartition && step > 0 && <PartitionWorkspace draft={draft} state={state} dispatch={dispatch} step={step} onNavigate={goto} />}
         {step === 0 && <div className={isPartition ? 'setup-step partition-setup' : 'setup-step'}>
-          {!isPartition && <ScheduleSwitcher records={propertyRecords} activeId={activePropertyId} onReorder={ids => dispatch({ type: 'record-order', scope: 'property', ids })} onSelect={id => dispatch({ type: 'active-property', id })} />}
           <div className="paper-setup-columns">
           <section className="setup-card" aria-labelledby="setup-deed-title">
-            <div className="workflow-section-heading"><div><h2 id="setup-deed-title">Deed &amp; draft form</h2></div></div>
+            <div className="workflow-section-heading"><div><h2 id="setup-deed-title">Settings for this deed</h2><p>Applies to every property schedule.</p></div></div>
             <div className="setup-card-content setup-fields">
               <PlacementSlot sectionId="setup-deed" anchorFieldId="instrumentId" position="before" />
               <label className="setup-field"><span>Deed type </span>
-                <select value={draft.instrumentId} onChange={event => dispatch({ type: 'instrument', instrumentId: event.target.value as Draft['instrumentId'] })}>
+                <select id="setup-instrument" name="deed-type" aria-label="Deed type" aria-describedby="setup-deed-help" value={draft.instrumentId} onChange={event => dispatch({ type: 'instrument', instrumentId: event.target.value as Draft['instrumentId'] })}>
                   {INSTRUMENT_IDS.map(id => <option key={id} value={id}>{DEED_DEFINITIONS[id].label}</option>)}
                 </select>
-                <small>The instrument determines the available draft forms.</small>
+                <small id="setup-deed-help">Choose the transaction to see its draft forms.</small>
               </label>
               <PlacementSlot sectionId="setup-deed" anchorFieldId="instrumentId" position="after" />
               <PlacementSlot sectionId="setup-deed" anchorFieldId="variantId" position="before" />
-              <label className="setup-field"><span>{draft.instrumentId === 'sale' ? 'Sale document' : 'Draft form'} </span>
-                <select value={draft.variantId} onChange={event => dispatch({ type: 'instrument', instrumentId: draft.instrumentId, variantId: event.target.value })}>
+              <label className="setup-field"><span>Draft form</span>
+                <select id="setup-variant" name="draft-form" aria-label="Draft form" aria-describedby="setup-form-help" value={draft.variantId} onChange={event => dispatch({ type: 'instrument', instrumentId: draft.instrumentId, variantId: event.target.value })}>
                   {draft.instrumentId === 'sale' ? <>{!SALE_DOCUMENT_OPTIONS.some(option => saleVariant(option.id) === draft.variantId) && <option value={draft.variantId}>{deedDefinition.variants.find(option => option.id === draft.variantId)?.label || draft.variantId}</option>}{SALE_DOCUMENT_OPTIONS.map(option => <option key={option.id} value={saleVariant(option.id)}>{option.label}</option>)}</> : deedDefinition.variants.map(variant => <option key={variant.id} value={variant.id}>{variant.label}</option>)}
                 </select>
-                <small>Use the form that matches this transaction.</small>
+                <small id="setup-form-help">{setupFormHelp[draft.variantId] || 'Choose the form that matches your transaction. Its wording comes from the selected Word template.'}</small>
               </label>
               <div className={`setup-reference ${deedRelease.ready ? 'is-ready' : 'needs-reference'}`} role="status">
-                <FileText size={20} aria-hidden="true" /><div><strong>{deedRelease.ready ? 'Supplied reference available' : 'Reference required'}</strong><p>{deedRelease.ready ? 'This form uses the supplied Word reference template.' : deedRelease.reasons.join(' ')}</p></div>
+                <FileText size={16} aria-hidden="true" /><div>{deedRelease.ready ? <span>Word template available</span> : <><strong>No Word template available for this form</strong><p>Choose another deed type or draft form with an available template.</p><button type="button" className="quiet" onClick={() => document.getElementById('setup-variant')?.focus()}>Choose another form</button></>}</div>
               </div>
+              {draft.instrumentId === 'gift' && !municipalGift && giftRelationshipPanel}
+              {municipalGift && <div className="setup-municipal-guidance"><strong>Recipient details</strong><p>Enter the recipient in Claimant Details; the property’s municipality does not set the recipient.</p><button type="button" className="quiet" onClick={() => goto(7)}>Open Claimant Details</button></div>}
               <PlacementSlot sectionId="setup-deed" anchorFieldId="variantId" position="after" />
               <PlacementSlot sectionId="setup-deed" />
             </div>
           </section>
-          {isPartition && <PartitionWorkspace draft={draft} state={state} dispatch={dispatch} step={step} onNavigate={goto} />}
+          {isPartition && <div id="setup-partition"><PartitionWorkspace draft={draft} state={state} dispatch={dispatch} step={step} onNavigate={goto} /></div>}
+              {setupOverviewRecords.length > 1 && <div className="setup-properties-overview" aria-label="Property setup overview"><strong>{setupOverviewRecords.length} properties</strong><ul>{setupOverviewRecords.flatMap((record, index) => {
+                const stage = record.values[record.category === 'Flat' ? 'flatStage' : 'houseStage'];
+                const missing = !record.category ? 'Choose property type' : ['Flat', 'Residential'].includes(record.category) && ![...HOUSE_OPTIONS, ...FLAT_OPTIONS].some(option => option.key === propertyChoice(record.category, stage)) ? 'Choose applicable stage' : '';
+                return missing ? [<li key={record.id}><button type="button" onClick={() => { if (isPartition) { const schedule = draft.partitionData?.schedules.find(item => item.partIds.includes(record.id)); if (schedule) dispatch({ type: 'partition-data', value: { ...draft.partitionData!, selectedScheduleId: schedule.id } }); } dispatch({ type: 'active-property', id: record.id }); requestAnimationFrame(() => locateSetup('setup-property-title')); }}>{isPartition ? partitionPartLabel(draft.partitionData, record.id) : `Schedule ${index + 1}`}: {missing} <span aria-hidden="true">→</span></button></li>] : [];
+              })}</ul>{setupOverviewRecords.every(record => record.category && (!['Flat', 'Residential'].includes(record.category) || [...HOUSE_OPTIONS, ...FLAT_OPTIONS].some(option => option.key === propertyChoice(record.category, record.values[record.category === 'Flat' ? 'flatStage' : 'houseStage'])))) && <p>Property types and applicable stages selected.</p>}</div>}
           {!partitionCashActive && <section className="setup-card" aria-labelledby="setup-property-title">
-            <div className="workflow-section-heading"><div><h2 id="setup-property-title">Property type </h2></div></div>
-            <div className="setup-card-content"><PlacementSlot sectionId="setup-property" anchorFieldId="category" position="before" />{!isPartition && <IconButton label={`Delete property schedule ${activePropertyIndex + 1}`} onClick={() => dispatch({ type: 'remove-record', role: 'property', record: activePropertyId })} />}
-              <ScheduleTypeControl partition={isPartition} municipal={municipalGift} key={activePropertyId} scheduleNumber={isPartition ? (draft.partitionData?.schedules.find(schedule => schedule.partIds.includes(activePropertyId))?.partIds.indexOf(activePropertyId) ?? 0) + 1 : activePropertyIndex + 1} category={propertyRecords.find(record => record.id === activePropertyId)?.category || ''} stage={propertyRecords.find(record => record.id === activePropertyId)?.values[propertyRecords.find(record => record.id === activePropertyId)?.category === 'Flat' ? 'flatStage' : 'houseStage'] || ''} onChange={(value, stage) => { edit('property', activePropertyId, 'category', value); if (stage) edit('property', activePropertyId, value === 'Flat' ? 'flatStage' : 'houseStage', stage); }} /><PlacementSlot sectionId="setup-property" anchorFieldId="category" position="after" /><PlacementSlot sectionId="setup-property" /></div>
+            <div className="workflow-section-heading"><div><h2 id="setup-property-title">Property details — {isPartition ? partitionPartLabel(draft.partitionData, activePropertyId) : `Schedule ${setupPropertyIndex + 1}`}</h2><p>{isPartition ? 'Edits apply to this property part.' : 'Edits apply to the selected schedule only.'}</p></div>
+
+            </div>
+            <div className="setup-card-content">
+              {!isPartition && <div className="setup-schedules">{propertyRecords.length > 1 && <p>Switch schedules to edit a different property.</p>}<ScheduleSwitcher describeTypes records={propertyRecords} activeId={activePropertyId} onReorder={ids => dispatch({ type: 'record-order', scope: 'property', ids })} onSelect={id => dispatch({ type: 'active-property', id })} /><button type="button" className="quiet" onClick={addProperty}>+ Add another property</button></div>}
+
+              <PlacementSlot sectionId="setup-property" anchorFieldId="category" position="before" />
+              <ScheduleTypeControl editable partition={isPartition} municipal={municipalGift} key={activePropertyId} scheduleNumber={isPartition ? (draft.partitionData?.schedules.find(schedule => schedule.partIds.includes(activePropertyId))?.partIds.indexOf(activePropertyId) ?? 0) + 1 : setupPropertyIndex + 1} category={propertyRecords.find(record => record.id === activePropertyId)?.category || ''} stage={propertyRecords.find(record => record.id === activePropertyId)?.values[propertyRecords.find(record => record.id === activePropertyId)?.category === 'Flat' ? 'flatStage' : 'houseStage'] || ''} onChange={(value, stage) => { edit('property', activePropertyId, 'category', value); if (stage) edit('property', activePropertyId, value === 'Flat' ? 'flatStage' : 'houseStage', stage); }} /><PlacementSlot sectionId="setup-property" anchorFieldId="category" position="after" /><PlacementSlot sectionId="setup-property" />
+              {!isPartition && <div className="setup-delete-area"><button type="button" className="setup-delete" onClick={() => setSetupDeleteId(activePropertyId)}>Delete Schedule {setupPropertyIndex + 1}</button></div>}
+              {setupDeleteId && step === 0 && !isPartition && <SetupDeleteDialog number={propertyRecords.findIndex(record => record.id === setupDeleteId) + 1} label={setupPropertyTypeLabel(propertyRecords.find(record => record.id === setupDeleteId)?.category || '', propertyRecords.find(record => record.id === setupDeleteId)?.values[propertyRecords.find(record => record.id === setupDeleteId)?.category === 'Flat' ? 'flatStage' : 'houseStage'])} finalSchedule={propertyRecords.length === 1} onCancel={() => setSetupDeleteId(null)} onDelete={() => { dispatch({ type: 'remove-record', role: 'property', record: setupDeleteId }); setSetupDeleteId(null); }} />}
+              </div>
           </section>}
           </div>
 
@@ -1826,18 +2034,8 @@ export default function WizardApp() {
             <input readOnly value={formatDeedAmount(repayment.total)} />
           </label>
         </section>}
-        {municipalGift && [0, 8].includes(step) && <section className="panel" aria-label="Municipal Gift details"><h2>Municipal Gift</h2><p><strong>Claimant:</strong> {partyRecords(state, 'claimant').map(record => partyDisplayName(record.values, 'claimant')).filter(Boolean).join(', ') || 'Complete Claimant Details.'}</p></section>}
-        {draft.instrumentId === 'gift' && !municipalGift && [0, 7, 8].includes(step) && <section className="panel gift-relationship-panel" aria-label="Gift relationship">
-          <h2>Donee relationship to Donor</h2>
-
-          <label className="field"><span>Relationship for gift</span><select aria-label="Relationship for gift" value={state.form.giftRelationship || ''} onChange={event => edit('property', 'primary', 'giftRelationship', event.target.value)}>
-            <option value="">Choose relationship</option>
-            {GIFT_RELATIONSHIPS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            <option value="other">Other / mixed relationships</option>
-          </select></label>
-          {state.form.giftRelationship === 'other' && <label className="field"><span>Relationship wording</span><input aria-label="Relationship wording" value={state.form.giftRelationshipCustom || ''} onChange={event => edit('property', 'primary', 'giftRelationshipCustom', event.target.value)} /><small>Enter the full phrase, for example “son and daughter” for two Donees. Confirm it applies to the listed Donors.</small></label>}
-          <div className="gift-clause-preview"><strong>Clause preview</strong><p>{giftRelationshipValues(state)['Gift Relationship Recital'] || 'Choose a relationship to preview the gift recital.'}</p></div>
-        </section>}
+        {municipalGift && step === 8 && <section className="panel" aria-label="Municipal Gift details"><h2>Municipal Gift</h2><p><strong>Claimant:</strong> {partyRecords(state, 'claimant').map(record => partyDisplayName(record.values, 'claimant')).filter(Boolean).join(', ') || 'Complete Claimant Details.'}</p></section>}
+        {draft.instrumentId === 'gift' && !municipalGift && [7, 8].includes(step) && giftRelationshipPanel}
         {authorityErrors.length > 0 && step === 8 && <details className="notice" open><summary>Complete document details ({authorityErrors.length})</summary><ul>{authorityErrors.map(error => <li key={error}>{error}</li>)}</ul><button type="button" onClick={() => goto(6)}>Open Executants and authority</button><button type="button" onClick={() => goto(0)}>Choose property type and stage</button></details>}
         {step === 1 && !partitionCashActive && (() => {
           const scope = 'link:' + activePropertyId;
@@ -1960,7 +2158,7 @@ export default function WizardApp() {
                 onChange={value => dispatch({ type: 'structure-details', propertyId: id, value })}
                 onNotice={setMessage}
               />}
-              {merge && !isPartition && <details className="property-wording"><summary><FileText size={16} aria-hidden="true" /><span>Preview schedule wording</span></summary><Section title="Schedule of property" telugu="ఆస్తి వివరణ"><SchedulePreview merge={templateBoundPreview.schedules[activePropertyIndex] || merge} templateSource={activeTemplateSource} /></Section></details>}
+              {merge && !isPartition && <PreviewDetails className="property-wording" summary={<><FileText size={16} aria-hidden="true" /><span>Preview schedule wording</span></>}><Section title="Schedule of property" telugu="ఆస్తి వివరణ"><SchedulePreview merge={templateBoundPreview.schedules[activePropertyIndex] || merge} templateSource={activeTemplateSource} /></Section></PreviewDetails>}
             </section>;
           })}
           {propertyRecords.length === 0 && <Empty>No property identified yet. Fill in property details above first.</Empty>}
@@ -2079,9 +2277,9 @@ export default function WizardApp() {
           <ReviewIssues steps={workflowSteps} issues={notices} onNavigate={goto} onNavigateIssue={issue => { const instance = templateFieldResolution.instances.find(instance => issue.id === `template:${instance.field.id}:${instance.record.scope}:${instance.record.id}`); if (instance) gotoTemplateField(instance); else goto(issue.step); }} /><details className="completed-checks"><summary>View all readiness checks · {vm.checks.filter(c => c.ok).length} of {vm.checks.length} complete</summary>
           <ul className="checks">{vm.checks.map((c: any) => <li key={c.label} className={c.ok ? 'ok' : ''}><span className="mark">{c.mark}</span><span><b>{c.label}</b><small>{c.note}</small></span></li>)}</ul>
           </details>
-          <details className="schedule-review"><summary>Read {scheduleMerges.length > 1 ? 'property schedules' : 'the property schedule'} <span>Preview the wording before download</span></summary>
+          <PreviewDetails className="schedule-review" summary={<>Read {scheduleMerges.length > 1 ? 'property schedules' : 'the property schedule'} <span>Preview the wording before download</span></>}>
           {isPartition ? <PartitionPreview state={state} source={activeTemplateSource} /> : templateBoundPreview.schedules.map((merge, i) => <Section key={i} title={scheduleMerges.length > 1 ? `Property ${i + 1}` : 'Schedule of property'}><SchedulePreview merge={merge} templateSource={activeTemplateSource} /></Section>)}
-          </details>
+          </PreviewDetails>
         </section>}
 
         {step === 8 &&
@@ -2169,6 +2367,12 @@ export default function WizardApp() {
 
         </div>}
         {step >= 0 && step <= 7 && <TemplatePlacementFallback />}
+        {step === 0 && <section className="setup-summary" aria-label="Selection summary">
+          <h2>Your selection</h2>
+          <div><button type="button" onClick={() => locateSetup('setup-instrument')}>Deed type<span>{deedDefinition.label || 'Deed type not selected'}</span><small className="setup-edit-label">Edit deed type ↗</small></button>
+          <button type="button" onClick={() => locateSetup('setup-variant')}>Draft form<span>{setupFormLabel}</span><small className="setup-edit-label">Edit draft form ↗</small></button>
+          <button type="button" onClick={() => locateSetup(partitionCashActive ? 'setup-partition' : 'setup-property-title')}>{setupScheduleLabel}<span>{partitionCashActive ? 'Cash settlement · No property allotted' : setupPropertyLabel}</span><small className="setup-edit-label">Edit {partitionCashActive ? 'allotment' : 'property type'} ↗</small>{municipalGift && setupCategory && !MUNICIPAL_GIFT_CATEGORIES.includes(setupCategory) && <small>Choose a supported property type</small>}</button></div>
+        </section>}
         {step >= 0 && step < 8 && notices.some(issue => issue.step === step) && <section id="step-review" className="notice" tabIndex={-1} aria-label="Details to check in this step">
           <strong>Details to check in this step</strong>
           <ul>{notices.filter(issue => issue.step === step).map(issue => <li key={issue.id}><strong>{issue.label}:</strong> {issue.reason} <button type="button" className="quiet" onClick={() => {
@@ -2181,7 +2385,7 @@ export default function WizardApp() {
       {step >= 0 && <footer className="navigation">
           <button type="button" onClick={goBack}>← Back</button>
           <span><strong>Saved</strong></span>
-          {step < 9 && <button className="primary" onClick={() => goto(followingStep)}>Next step →</button>}
+          {step < 9 && <button className="primary" onClick={() => goto(followingStep)}>{step === 0 ? `Continue to ${workflowSteps.find(item => item.id === followingStep)?.label || STEPS[followingStep]?.label}` : 'Next step'} →</button>}
       </footer>}
     </div>}
   </div></TemplatePlacementSurface>;

@@ -927,8 +927,14 @@ describe('sale deed template merge', () => {
       ['1. VENDOR ONE', '2. VENDOR TWO', '(Hereinafter called the "VENDORS") of the ONE PART.'],
       ['1. PURCHASER ONE', '2. PURCHASER TWO', '(Hereinafter called the "VENDEES") of the OTHER PART.'],
     ]) {
-      const firstLine = partyLines.find(line => line.startsWith(first))!;
-      const lastLine = partyLines.find(line => line.startsWith(last))!;
+      // A long identity may continue across the stamp-page section boundary.
+      const identity = (name: string) => {
+        const start = partyLines.findIndex(line => line.startsWith(name));
+        const next = partyLines.findIndex((line, index) => index > start && /^(?:\d+\. |IN FAVOUR OF|FLOW OF TITLE)/.test(line));
+        return partyLines.slice(start, next < 0 ? undefined : next).join(' ').replace(/\s+/g, ' ').trim();
+      };
+      const firstLine = identity(first);
+      const lastLine = identity(last);
       expect(firstLine).toMatch(/\.$/);
       expect(firstLine).not.toMatch(/[,;.]\.$/);
       expect(firstLine).not.toContain('Hereinafter called');
@@ -1261,6 +1267,59 @@ describe('Mandatory stamp-paper space', () => {
   const title = '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>DEED</w:t></w:r></w:p>';
   const parties = '<w:p><w:r><w:t>Buyer of the OTHER PART.</w:t></w:r></w:p>';
   const recital = '<w:p><w:r><w:t>FLOW OF TITLE</w:t></w:r></w:p>';
+  it.each(['Legacy', '100', '50', '20'])('starts a long claimant below its heading on %s stamp paper without losing styled text', selection => {
+    const heading = '<w:p><w:pPr><w:spacing w:before="80" w:after="0"/></w:pPr><w:r><w:t>IN FAVOUR OF</w:t></w:r></w:p>';
+    const name = '<w:r><w:rPr><w:b/><w:sz w:val="30"/></w:rPr><w:t>CLAIMANT NAME, </w:t></w:r>';
+    const details = 'Aged 45 years, R/o ' + 'Long address &amp; locality. '.repeat(65) + 'of the OTHER PART.';
+    const identity = `<w:p w14:paraId="ABC"><w:pPr><w:ind w:firstLine="720"/><w:jc w:val="both"/></w:pPr>${name}<w:r><w:rPr><w:sz w:val="28"/></w:rPr><w:t>${details}</w:t></w:r></w:p>`;
+    const output = ensureStampPaperSpace(`<w:document><w:body>${title}${heading}${identity}${recital}${section}</w:body></w:document>`, selection);
+    const split = output.indexOf('<w:sectPr');
+    expect(output.slice(0, split)).toContain('IN FAVOUR OF');
+    expect(output.slice(0, split)).toContain('CLAIMANT NAME, ');
+    expect(output.slice(split)).toContain('of the OTHER PART.');
+    const text = (xml: string) => [...xml.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(m => m[1]).join('');
+    expect(text(output)).toBe(text(title + heading + identity + recital));
+    expect(output).toContain(name);
+    expect(output.match(/w14:paraId="ABC"/g)).toHaveLength(1);
+    expect(output).toContain('<w:ind w:firstLine="0"/>');
+    expect(output.match(/w:top="1080"/g)).toHaveLength(1);
+  });
+  it('moves the heading with the claimant when there is no room to start the identity', () => {
+    const line = '<w:p><w:pPr><w:spacing w:line="1000" w:lineRule="exact"/></w:pPr><w:r><w:t>Opening</w:t></w:r></w:p>';
+    const heading = '<w:p><w:r><w:t>IN FAVOUR OF</w:t></w:r></w:p>';
+    const claimant = `<w:p><w:r><w:t>CLAIMANT, Aged 40 years, R/o ${'Long address. '.repeat(70)}</w:t></w:r></w:p>`;
+    const output = ensureStampPaperSpace(`<w:document><w:body>${line.repeat(5)}${heading}${claimant}${recital}${section}</w:body></w:document>`, '100');
+    expect(output.slice(0, output.indexOf('<w:sectPr'))).not.toContain('IN FAVOUR OF');
+    expect(output).toContain(heading);
+    expect(output).toContain('CLAIMANT, Aged 40 years');
+  });
+  it('continues an unusually long identity through multiple stamp sheets once, in order', () => {
+    const details = Array.from({ length: 600 }, (_, i) => `address-${i}`).join(' ');
+    const identity = `<w:p><w:r><w:rPr><w:sz w:val="28"/></w:rPr><w:t>CLAIMANT, Aged 40 years, R/o ${details} of the OTHER PART.</w:t></w:r></w:p>`;
+    const input = `<w:document><w:body>${title}${identity}${recital}${section}</w:body></w:document>`;
+    const output = ensureStampPaperSpace(input, '100', '3');
+    const sheets = output.split(/<w:sectPr\b[^>]*>[\s\S]*?<\/w:sectPr>/g);
+    for (const sheet of sheets.slice(0, 3)) expect(sheet).toMatch(/address-\d+/);
+    expect(output.match(/address-\d+/g)).toEqual(input.match(/address-\d+/g));
+    expect(output.match(/of the OTHER PART\./g)).toHaveLength(1);
+    expect(output.match(/w:top="8352"/g)).toHaveLength(3);
+    const continuationName = '<w:p><!--stamp-identity-continuation--><w:r><w:t>with Guardian Name at the same address.</w:t></w:r></w:p>';
+    const formatted = formatDeedOpening(`<w:document><w:body>${continuationName}${recital}${section}</w:body></w:document>`, [{ find: /<CLAIMANT NAME>/, replace: '', partyRole: 'claimant', records: [{ 'Guardian Name': 'Guardian Name' }] }]);
+    expect(formatted).toContain('GUARDIAN NAME');
+    expect(ensureStampPaperSpace(input, 'None')).toContain(identity);
+  });
+  it('never splits the presentation groups of Aadhaar or mobile numbers at a stamp boundary', () => {
+    for (let words = 40; words < 75; words++) {
+      const identity = `<w:p><w:pPr/><w:r><w:t>CLAIMANT, Aged 40 years, R/o ${'Address '.repeat(words)}Aadhaar No: 1234 5678 9012, Mobile: 98765 43210, ${'Locality '.repeat(80)}of the OTHER PART.</w:t></w:r></w:p>`;
+      const output = ensureStampPaperSpace(`<w:document><w:body>${title}${identity}${recital}${section}</w:body></w:document>`, '100');
+      const before = output.slice(0, output.indexOf('<w:sectPr'));
+      const after = output.slice(output.indexOf('<w:sectPr'));
+      for (const identifier of ['1234 5678 9012', '98765 43210']) {
+        expect(Number(before.includes(identifier)) + Number(after.includes(identifier))).toBe(1);
+      }
+      expect(output).not.toContain('<w:pPr/><w:pPr>');
+    }
+  });
   it('adds a separate stamp section to a single-section replacement without changing its styled content', () => {
     const output = ensureStampPaperSpace(`<w:document><w:body>${title}${parties}${recital}${section}</w:body></w:document>`);
     const sections = output.match(/<w:sectPr\b[^>]*>[\s\S]*?<\/w:sectPr>/g)!;

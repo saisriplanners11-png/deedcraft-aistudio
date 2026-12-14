@@ -1,5 +1,5 @@
 {
-  "reason": "User approved latest immutable Sale v15 with exact source formatting and explicit historical recital conditions, 14-12-2026. No source asset modified.",
+  "reason": "User approved latest immutable Sale v15 with exact source formatting and explicit historical recital conditions, 14-12-2026. No source asset modified. Stamp-page claimant continuation fixes COM-03 pagination without changing source assets or deed rules.",
   "files": {
     "AGENTS.md": {
       "previousHashes": [
@@ -53,9 +53,10 @@
         "63c9eb7a5d0edfeeff9800a5db7472a3cb5198cd9a0dd90c925af9f801234e4d",
         "c3e384ae58077935e3d0ad396af4f1c1600794294592f0ea6f3192f6b261679e",
         "35a92487ddbe9bc0a5265624dde4c20b804d4c8f4a4d85b80433711439557282",
-        "3879ffae1ec72b934efe9a0659ddca88001f985500f730fdf6c6e0a7fb4074cb"
+        "3879ffae1ec72b934efe9a0659ddca88001f985500f730fdf6c6e0a7fb4074cb",
+        "67a773a567807675091bcedaddc788d29a62515b1dd0ca19de0e2858cf54a8e8"
       ],
-      "canonicalSha256": "67a773a567807675091bcedaddc788d29a62515b1dd0ca19de0e2858cf54a8e8"
+      "canonicalSha256": "66897065f3c371e6142ba7d69d34329ff9860d3324af80e2ea74e18f94cde977"
     },
     "merge.ts": {
       "previousHashes": [

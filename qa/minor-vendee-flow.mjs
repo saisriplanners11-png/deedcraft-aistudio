@@ -70,10 +70,21 @@ for (const [instrumentId, variantId, deedType, mode, file] of cases) {
     assert.deepEqual(result.unmapped, []);
     const output = new Uint8Array(await result.blob.arrayBuffer());
     const xml = new TextDecoder().decode((await rt.readZip(output)).find(e => e.name === 'word/document.xml').data);
-    const paragraphs = xml.match(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g).map(paragraphText);
+    // A logical identity may flow through several physical paragraphs at stamp
+    // section boundaries. Join only renderer-marked continuations; never merge
+    // independent numbered minors/guardians or any other nonempty paragraph.
+    const paragraphs = [];
+    for (const paragraph of xml.match(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)) {
+      const text = paragraphText(paragraph);
+      if (!text.trim()) continue;
+      if (paragraph.includes('<!--stamp-identity-continuation-->')) {
+        assert(paragraphs.length, 'An identity continuation must follow its own opening');
+        paragraphs[paragraphs.length - 1] += text;
+      } else paragraphs.push(text);
+    }
     for (const index of [1, 2]) {
       const paragraph = paragraphs.find(p => p.toUpperCase().includes(`MINOR CHILD ${index}`) && p.includes('(MINOR)'));
-      assert(paragraph, `${variantId}/${entry}: minor and guardian remain in one identity paragraph`);
+      assert(paragraph, `${variantId}/${entry}: minor and guardian remain in one logical identity`);
       assert.match(paragraph, /DOB:\s*04-08-2016\), \(MINOR\)/);
       assert(paragraph.toUpperCase().indexOf(`MINOR CHILD ${index}`) < paragraph.indexOf('(MINOR)'));
       assert(paragraph.trimStart().startsWith(`${index}. `), paragraph);

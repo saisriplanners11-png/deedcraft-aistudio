@@ -1113,7 +1113,7 @@ export function formatDeedOpening(xml: string, rewrites: Rewrite[], signatureExe
     if (/^(?:NOW THIS|NOW THIS GENERAL|SCHEDULE OF|IN WITNESS|DECLARATION)/i.test(wording)) operative = true;
     if (!operative && /^(?:IN\s*FAVOUR OF|AND)$/.test(wording)) continuation = false;
     const partyHeading = !operative && /^(?:IN\s*FAVOU?R\s*OF|AND)$/i.test(wording);
-    const openingIdentity = !operative && !continuation && /\b(?:Aged|R\/o|represented(?:\s+herein)?\s+by|Hereinafter called)\b/i.test(wording);
+    const openingIdentity = !operative && !continuation && (/\b(?:Aged|R\/o|represented(?:\s+herein)?\s+by|Hereinafter called)\b/i.test(wording) || block.includes('<!--stamp-identity-continuation-->'));
     const startsTitle = /^(?:Sale Deed|(?:Deed of )?Gift(?: Settlement| Deed)|General Power of Attorney|Agreement of Sale|Deed of Reconveyance|Release Deed)\b/i.test(wording);
     const titleLine = !titleComplete && (startsTitle || inTitle && /^(?:Deposit(?:e)? of Title Deeds?|Mortgage Deed|(?:Other Than )?Family Member|For Sale of Immovable Property|In Favour of Family Member|With(?:out)? Possession)\b/i.test(wording));
     if (titleLine) inTitle = true;
@@ -2119,6 +2119,49 @@ function stampParagraphHeight(paragraph: string, textWidth: number): number {
   return lines * lineHeight + read(spacing, 'before', 80) + read(spacing, 'after', 120);
 }
 
+/** Flow a long identity across a stamp boundary without rebuilding its runs. */
+function splitStampIdentity(paragraph: string, textWidth: number, availableHeight: number, continuation = false): [string, string] | undefined {
+  const text = plainText(paragraph);
+  if ((!continuation && !/\b(?:Aged|R\/o)\b/i.test(text)) || /<w:(?:br|tab|sym|drawing|pict|fldChar|instrText|hyperlink|bookmarkStart|bookmarkEnd|commentRangeStart|commentRangeEnd|sdt|numPr|footnoteReference|endnoteReference)\b/.test(paragraph)) return;
+  const property = (p: string, change: (properties: string) => string) => {
+    p = p.replace(/<w:pPr\s*\/>/, '<w:pPr></w:pPr>');
+    return /<w:pPr\b[^>]*>/.test(p)
+      ? p.replace(/<w:pPr\b[^>]*>[\s\S]*?<\/w:pPr>/, change)
+      : p.replace(/(<w:p\b[^>]*>)/, '$1' + change('<w:pPr></w:pPr>'));
+  };
+  const spacing = (properties: string, key: string) => {
+    const zero = (tag: string) => tag.replace(new RegExp(`\\s+w:${key}(?:Autospacing)?="[^"]*"`, 'g'), '').replace('/>', ` w:${key}="0" w:${key}Autospacing="0"/>`);
+    return /<w:spacing\b/.test(properties) ? properties.replace(/<w:spacing\b[^>]*\/>/, zero) : properties.replace('</w:pPr>', zero('<w:spacing/>') + '</w:pPr>');
+  };
+  const flowing = (properties: string) => properties.replace(/<w:(?:keepNext|keepLines|widowControl)\b[^>]*\/>/g, '')
+    .replace('</w:pPr>', '<w:keepNext w:val="0"/><w:keepLines w:val="0"/><w:widowControl w:val="0"/></w:pPr>');
+  const first = (end: number) => property(replaceRunText(paragraph, new RegExp(`[\\s\\S]{${text.length - end}}$`), () => ''), p => flowing(spacing(p, 'after')));
+  // Leave at least two estimated lines below the heading, and split only at a
+  // word boundary. Each side retains its original fonts, emphasis and punctuation.
+  const minimum = property(replaceRunText(paragraph, /[\s\S]+/, () => 'X'), p => flowing(spacing(p, 'after')));
+  if (availableHeight < stampParagraphHeight(minimum, textWidth) + stampParagraphHeight(minimum, textWidth) - 80) return;
+  // Keep the presentation groups of an Aadhaar/mobile number on one sheet.
+  const identifiers = [...text.matchAll(/\b(?:\d{4}\s+\d{4}\s+\d{4}|xxxx\s+xxxx\s+\d{4}|\d{5}\s+\d{5})\b/gi)]
+    .map(match => [match.index!, match.index! + match[0].length]);
+  const boundaries = [...text.matchAll(/\s+/g)].map(match => match.index! + match[0].length)
+    .filter(end => end < text.length && !identifiers.some(([start, stop]) => end > start && end < stop));
+  let low = 0, high = boundaries.length - 1, fit = -1;
+  while (low <= high) {
+    const mid = (low + high) >>> 1;
+    if (stampParagraphHeight(first(boundaries[mid]), textWidth) <= availableHeight) { fit = mid; low = mid + 1; }
+    else high = mid - 1;
+  }
+  if (fit < 0) return;
+  const end = boundaries[fit];
+  const rest = property(replaceRunText(paragraph, new RegExp(`^[\\s\\S]{${end}}`), () => ''), p => {
+    p = flowing(spacing(p, 'before'));
+    return /<w:ind\b/.test(p) ? p.replace(/<w:ind\b[^>]*\/>/, tag => tag.replace(/\s+w:(?:firstLine|hanging)="[^"]*"/g, '').replace('/>', ' w:firstLine="0"/>'))
+      : p.replace('</w:pPr>', '<w:ind w:firstLine="0"/></w:pPr>');
+  }).replace(/\s+w14:(?:paraId|textId)="[^"]*"/g, '')
+    .replace(/^(<w:p\b[^>]*>)(?!<!--stamp-identity-continuation-->)/, '$1<!--stamp-identity-continuation-->');
+  return [first(end), rest];
+}
+
 /** Apply the mandatory Sale-sized stamp area to every generated deed package. */
 export function ensureStampPaperSpace(xml: string, selection = 'Legacy', count = '1'): string {
   const top = ({ '100': '8352', '50': '8640', '20': '8640', None: '1080' } as Record<string, string>)[selection] || '8208';
@@ -2151,6 +2194,7 @@ export function ensureStampPaperSpace(xml: string, selection = 'Legacy', count =
     const textWidth = geometry('w', 11920) - geometry('left', 1080) - geometry('right', 1080) - geometry('gutter', 0);
     const availableHeight = geometry('h', 16840) - Number(top) - geometry('bottom', 1080) - 240;
     let index = 0;
+    let carriedIdentity = '';
     const pages: string[] = [];
     // Repack from the first page: source identity/paragraph page boundaries
     // must not force an early normal-margin continuation or empty stamp sheet.
@@ -2159,7 +2203,7 @@ export function ensureStampPaperSpace(xml: string, selection = 'Legacy', count =
       const content: string[] = [];
       while (index < children.length) {
         const child = children[index];
-        const source = body.slice(child.start, child.end);
+        const source = carriedIdentity || body.slice(child.start, child.end);
         if (/^<w:sectPr\b/.test(source)) break;
         const wording = plainText(source).trim();
         // Dedicated forms and attached plans retain their own pagination.
@@ -2173,14 +2217,26 @@ export function ensureStampPaperSpace(xml: string, selection = 'Legacy', count =
         const estimated = boundaryTable
           ? Array.from(paragraph.matchAll(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g), ([cell]) => stampParagraphHeight(cell, textWidth * 0.65) + 80).reduce((a, b) => a + b, 0)
           : wording ? stampParagraphHeight(paragraph, textWidth) : 0;
-        if (height + estimated > availableHeight) break;
+        if (height + estimated > availableHeight) {
+          const split = !boundaryTable && splitStampIdentity(paragraph, textWidth, availableHeight - height, !!carriedIdentity);
+          if (split) {
+            content.push(split[0]);
+            carriedIdentity = split[1];
+          } else if (content.length && /^\s*(?:IN\s+FAVOU?R\s+OF|AND)\s*$/i.test(plainText(content[content.length - 1]))) {
+            // A heading must never be stranded above a page boundary.
+            content.pop();
+            index--;
+          }
+          break;
+        }
         content.push(paragraph);
+        carriedIdentity = '';
         height += estimated;
         index++;
       }
       pages.push(content.join('') + sectionBreak);
     }
-    let remaining = children.slice(index).map(child => body.slice(child.start, child.end)).join('');
+    let remaining = carriedIdentity + children.slice(index + (carriedIdentity ? 1 : 0)).map(child => body.slice(child.start, child.end)).join('');
     remaining = remaining.replace(/<w:sectPr\b[^>]*>[\s\S]*?<\/w:sectPr>/g, section => normalContinuationSection(section));
     if (!/<w:sectPr\b/.test(remaining)) remaining += continuationSection;
     return document.slice(0, bodyStart) + pages.join('') + remaining + document.slice(bodyEnd);
