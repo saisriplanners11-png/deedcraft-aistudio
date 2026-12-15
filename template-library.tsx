@@ -20,6 +20,7 @@ export function TemplateLibrary({ onClose, onPublished }: { onClose: () => void;
   const [reviewed, setReviewed] = useState<Record<string, boolean>>({});
   const [placeholders, setPlaceholders] = useState<string[]>([]);
   const [configuring, setConfiguring] = useState<string | null>(null);
+  const [rollback, setRollback] = useState<{ target: string; active?: string } | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [currentSamples, setCurrentSamples] = useState<Record<string, { preservationVersion: string; cases: { id: string; label: string }[] }>>({});
   const [family, setFamily] = useState<TemplateFamilyId>('sale');
@@ -90,9 +91,26 @@ export function TemplateLibrary({ onClose, onPublished }: { onClose: () => void;
         {currentSamples[version.id] && <><p>Generated with shared rule version {currentSamples[version.id].preservationVersion} from this unchanged Word source.</p><div className="template-samples">{currentSamples[version.id].cases.map(sample => <a key={sample.id} href={`/api/templates/versions/${version.id}/current-samples/${sample.id}`}>Current sample: {sample.label}</a>)}</div></>}</div>
         {!!version.samples?.length && <details><summary>{version.publishedAt ? 'Historical samples from publication' : 'Samples for publication'} ({version.samples.length})</summary>{version.publishedAt && version.samplesPreservationVersion !== listing?.preservationVersion && <p>These files were made under earlier rules. Use the current-rule samples above to review today’s output.</p>}<div className="template-samples">{version.samples.map(sample => sample.error ? <p key={sample.id} role="alert">{sample.label}: {sample.error}</p> : <a key={sample.id} href={`/api/templates/versions/${version.id}/samples/${sample.id}`}>Sample: {sample.label}</a>)}</div></details>}
         {!version.publishedAt && <><label className="template-review"><input type="checkbox" checked={!!reviewed[version.id]} onChange={event => setReviewed(old => ({ ...old, [version.id]: event.target.checked }))} />I reviewed every sample’s wording and layout in Word and approve this template for future deeds.</label>{version.preservationVersion !== listing.preservationVersion && <p>Deed rules have changed. Revalidate and review fresh samples before publishing.</p>}<div className="template-actions"><button disabled={busy || !reviewed[version.id] || !version.validation.valid || version.samples.length !== (version.expectedSampleCount || 8) || version.samples.some(item => item.error) || version.samplesSchemaHash !== version.schemaHash || version.samplesPreservationVersion !== listing.preservationVersion} onClick={() => void run(async () => { await mutation(`/versions/${version.id}/publish`, { expectedActive: activeId, expectedSchemaRevision: version.schemaRevision, expectedSchemaHash: version.schemaHash, reviewed: true }); await refresh(); onPublished(); setNotice('Published. New and saved deeds will use this version.'); })}>Publish version</button><button disabled={busy} onClick={() => void run(async () => { await mutation(`/versions/${version.id}/validate`, {}); await refresh(); setReviewed(old => ({ ...old, [version.id]: false })); })}>Revalidate and rebuild samples</button></div></>}
-        {version.publishedAt && version.id !== activeId && <button disabled={busy} onClick={() => void run(async () => { await mutation(`/versions/${version.id}/rollback`, { expectedActive: activeId }); await refresh(); onPublished(); setNotice('Previous version activated for new and saved deeds.'); })}>Restore this published version</button>}
+        {version.publishedAt && version.id !== activeId && <button disabled={busy} onClick={() => { setError(''); setRollback({ target: version.id, active: activeId }); }}>Restore this published version</button>}
       </>}
     </section>)}
+    {session.authenticated && rollback && <dialog className="download-warning-dialog" aria-labelledby="rollback-title"
+      ref={element => { if (element && !element.open) element.showModal(); }}
+      onCancel={event => { event.preventDefault(); if (!busy) setRollback(null); }}>
+      <h2 id="rollback-title">Restore published template?</h2>
+      <p>Active version <strong>{rollback.active || 'None'}</strong></p>
+      <p>Version to restore <strong>{rollback.target}</strong></p>
+      <p>New drafts and saved drafts using the published default for {TEMPLATE_FAMILIES[family].label} will use the restored version. Drafts using a custom template or a different template family will keep their selections. Previously downloaded files keep their original contents.</p>
+      {error && <p role="alert">{error}</p>}
+      <div className="template-actions">
+        <button autoFocus disabled={busy} onClick={() => setRollback(null)}>Cancel</button>
+        {error && <button disabled={busy} onClick={() => { setRollback(null); void run(refresh); }}>Refresh library</button>}
+        <button disabled={busy} onClick={() => void run(async () => {
+          await mutation(`/versions/${rollback.target}/rollback`, { expectedActive: rollback.active });
+          setRollback(null); await refresh(); onPublished(); setNotice('Published default restored.');
+        })}>Confirm restore</button>
+      </div>
+    </dialog>}
     {session.authenticated && <section className="template-panel"><details><summary>Trash ({listing?.deletedVersions?.length || 0})</summary><p>Deleted unpublished revisions can be restored. Their Word files and samples are retained. Published versions cannot be deleted because saved deeds may use them.</p>{listing?.deletedVersions?.map(version => <div key={version.id}><h3>{version.filename}</h3><p>{version.id} · Deleted {new Date(version.deletedAt!).toLocaleString()}</p><button disabled={busy} onClick={() => void run(async () => { await mutation(`/versions/${version.id}/restore`, {}); await refresh(); setNotice('Revision restored. Review validation and samples before publishing.'); })}>Restore revision</button></div>)}</details></section>}
     {session.authenticated && !!listing?.history?.length && <section className="template-panel"><h2>Publication history</h2><ul>{listing.history.map((item, index) => <li key={`${item.at}-${index}`}>{new Date(item.at).toLocaleString()} · {item.action} · {item.versionId}</li>)}</ul></section>}
   </main>;

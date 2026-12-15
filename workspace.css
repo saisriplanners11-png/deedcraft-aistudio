@@ -66,7 +66,7 @@
 .wizard-app.modern-workspace .header-actions .theme-toggle { min-width:44px; width:44px; padding:10px; }
 .wizard-app.modern-workspace .shell {
   display:grid; flex:1; grid-template-columns:232px minmax(0,1fr);
-  grid-template-rows:minmax(0,1fr) auto; align-items:stretch;
+  grid-template-rows:minmax(0,1fr); align-items:stretch;
   max-width:none; width:100%; min-width:0; min-height:0; margin:0;
 }
 .wizard-app.modern-workspace .shell:has(.workflow-navigation[data-expanded=false]) {
@@ -170,16 +170,20 @@
 .wizard-app.modern-workspace .schedule-switcher button.active { background:var(--dc-gold-bg); color:var(--dc-gold); border-color:var(--dc-gold-light); }
 .wizard-app.modern-workspace .repayment-total { background:var(--dc-hero); color:var(--dc-hero-text); }
 .wizard-app.modern-workspace .repayment-total input[readonly] { background:transparent; color:inherit; border:0; font-size:26px!important; font-weight:700!important; }
-.wizard-app.modern-workspace .navigation {
-  position:static; grid-column:2; grid-row:2; display:flex; flex-wrap:wrap; align-items:center; gap:10px;
-  padding:10px var(--workspace-gutter) max(10px,env(safe-area-inset-bottom));
-  margin:0; background:var(--dc-paper); border:0; border-top:1px solid var(--dc-rule); border-radius:0;
+.wizard-app.modern-workspace .workflow-forward {
+  display:flex; justify-content:flex-end; margin-top:24px;
 }
-.wizard-app.modern-workspace .navigation .primary { margin-left:auto; }
-.wizard-app.modern-workspace :is(.navigation .primary,.dashboard-cta) {
+.wizard-app.modern-workspace button.workflow-next {
+  min-height:44px; max-width:100%; background:transparent; border:1px solid var(--dc-control-border);
+  color:var(--dc-ink); white-space:normal; overflow-wrap:anywhere;
+}
+.wizard-app.modern-workspace button.workflow-next:hover {
+  background:var(--dc-rule-soft); border-color:var(--workspace-action);
+}
+.wizard-app.modern-workspace .dashboard-cta {
   background:var(--workspace-saffron); color:var(--workspace-on-saffron); border-color:var(--workspace-saffron);
 }
-.wizard-app.modern-workspace :is(.navigation .primary,.dashboard-cta):hover {
+.wizard-app.modern-workspace .dashboard-cta:hover {
   background:var(--workspace-saffron-hover); border-color:var(--workspace-saffron-hover);
 }
 .wizard-app.modern-workspace :is(.saved-deeds-dashboard,.template-library) { max-width:none; width:100%; margin:0; padding:32px var(--workspace-gutter) 48px; }
@@ -212,7 +216,7 @@
 @media (max-width:767px) {
   .wizard-app.modern-workspace .shell,
   .wizard-app.modern-workspace .shell:has(.workflow-navigation[data-expanded=false]) {
-    grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto;
+    grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr);
   }
   .wizard-app.modern-workspace .workflow-navigation {
     grid-area:1 / 1; max-height:36dvh; padding:4px var(--workspace-gutter);
@@ -221,13 +225,8 @@
   .wizard-app.modern-workspace .workflow-rail-content { overflow:auto; }
   .wizard-app.modern-workspace .workflow-steps { display:none; }
   .wizard-app.modern-workspace .stage { grid-area:2 / 1; scrollbar-gutter:auto; }
-  .wizard-app.modern-workspace .navigation { grid-area:3 / 1; }
-  .wizard-app.modern-workspace .navigation { flex-wrap:nowrap; }
-  .wizard-app.modern-workspace .navigation button { width:auto; min-width:0; white-space:normal; }
-  .wizard-app.modern-workspace .navigation .primary { order:0; }
-  .wizard-app.modern-workspace .navigation > span { display:none; }
 
-  .wizard-app.modern-workspace .workflow-mobile-navigation { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; gap:8px; align-items:end; padding:10px; border-top:1px solid var(--dc-rule-soft); }
+  .wizard-app.modern-workspace .workflow-mobile-navigation { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; align-items:end; padding:10px; border-top:1px solid var(--dc-rule-soft); }
   .wizard-app.modern-workspace .workflow-mobile-navigation label { display:grid; gap:4px; min-width:0; font-size:12px; }
   .wizard-app.modern-workspace .workflow-mobile-navigation select { width:100%; }
   .wizard-app.modern-workspace .workflow-mobile-navigation button { padding:10px; display:grid; place-items:center; }
@@ -258,8 +257,7 @@
 .wizard-app.modern-workspace .source-review-status { overflow-wrap:anywhere; font-size:14px; }
 .wizard-app.modern-workspace #step-review { scroll-margin-top:5rem; }
 @media (max-width: 600px) {
-  .wizard-app.modern-workspace :is(.step-quick-actions button, .navigation button, .document-upload button) { min-height:44px; }
-  .wizard-app.modern-workspace .navigation > span { display:none; }
+  .wizard-app.modern-workspace :is(.step-quick-actions button, .document-upload button) { min-height:44px; }
 }
 
 .wizard-app.modern-workspace .required-field-note { color:var(--dc-ink, inherit); font-size:11px; font-weight:600; }

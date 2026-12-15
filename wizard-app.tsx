@@ -5,6 +5,7 @@ import { getUiLanguage } from './ui-language/store';
 import { uiText } from './ui-language/text';
 import { PartitionPreview } from './partition-preview';
 import { PartitionWorkspace } from './partition-workspace';
+import { AccountAdminAccess, DraftingAccountMenu } from './account-gate';
 import { accountStore, session } from './account';
 import { RecordMove, RecordDropTarget } from './record-move';
 import { ReleaseFields } from './release-fields';
@@ -26,7 +27,7 @@ import { RECONVEYANCE_FIELDS } from './fields';
 import { applyAuthorityPerson, applyGpaExtraction } from './authority-import';
 import { hasPaymentStep, stepsFor, adjacentWorkflowStep, normalizeWorkflowStep } from './workflow-steps';
 import { isEntity, partyDisplayName, representativeDesignationOptions } from './party-entities';
-import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { GripVertical, ChevronDown, ChevronUp, Pencil, ArrowLeft, ArrowRight, Check, FileText, FolderOpen, LayoutGrid, Moon, Plus, Search, Sun, Files, ListChecks, CircleCheck, Users, CreditCard, UserRound, Building2, House } from 'lucide-react';
 import { SALE_FINAL_OPTIONS, SALE_FINAL_OPTION_IDS } from './sale-final-fields';
@@ -52,7 +53,7 @@ import {
 } from './docx';
 import { templateBytes } from './docx';
 import { TemplateLibrary } from './template-library';
-import { listTemplates, pinFor, requireCurrentDeedRules, sha256 } from './template-library-client';
+import { listTemplates, pinFor, requireCurrentDeedRules, sha256, templateRequest } from './template-library-client';
 import { libraryFamilyFor } from './template-library-families';
 import { DEED_PRESERVATION_VERSION } from './deed-preservation';
 import type { TemplatePin } from './template-library-types';
@@ -64,12 +65,12 @@ import { TemplatePlacementSurface, TemplatePlacementFallback } from './template-
 import { PlacementRecord, PlacementSlot, PlacementAnchor } from './template-placement-context';
 import { PLACEMENT_CATALOG, placementStepIndex } from './template-placement';
 import { deedFilename, propertyForm, mergeValues, rewritesFor, scheduleMergesFor, variantFor } from './merge';
-import { buildViewModel, generationBlockers, partyRecords, scheduleRecords, uppercasePartyIdentity, vendeeShareCents, type VendeeSharesBySchedule } from './logic';
+import { buildViewModel, type MissingDetail, partyRecords, scheduleRecords, uppercasePartyIdentity, vendeeShareCents, type VendeeSharesBySchedule } from './logic';
 import { housePtinPairsForSources, newPropertyHousePtinPair, propertyHousePtinPairsForEditor, serializePropertyHousePtinPairs, type PropertyHousePtinPair } from './property-house-ptin';
 import { planPdf, planPng, registrationPlanSvg } from './registration-plan';
 import { paymentPatchError, type Payment } from './payments';
 import { C, Section, FieldGroup, Button, Empty, ExtractDialog, Input, type ProgressStep } from './ui';
-import { deedMobile, isMobileNumber } from './deed-format';
+import { deedDate, deedMobile, isMobileNumber } from './deed-format';
 import { maskDeedAadhaar } from './deed-aadhaar-export';
 import { PaymentCard, AddPayment } from './paymentui';
 import { GuidedReferenceStep } from './guided-reference-step';
@@ -407,10 +408,10 @@ function LinkRecordCard({
   </section>;
 }
 
-function TitlePointCard({ option, record, ordinal, form, onField, onUpload, sources, busy, onDelete, instrument, variant, templateSource }: {
+function TitlePointCard({ option, record, ordinal, form, onField, onUpload, sources, busy, onDelete, uploadRecovery, instrument, variant, templateSource }: {
   option: (typeof LINK_OPTIONS)[number]; record: string; ordinal?: number; form: Record<string, string>;
   onField: (field: string, value: string) => void; onUpload: (files: File[]) => void;
-  sources: Source[]; busy: boolean; onDelete?: () => void;
+  sources: Source[]; busy: boolean; onDelete?: () => void; uploadRecovery?: React.ReactNode;
   instrument: Draft['instrumentId']; variant: string; templateSource: DeedTemplateSource;
 }) {
   const visibleFields = option.fields.filter(field => !field.hidden);
@@ -431,6 +432,7 @@ function TitlePointCard({ option, record, ordinal, form, onField, onUpload, sour
   const [expanded, setExpanded] = useState(false);
   return <section className="panel link-record" aria-label={`${label} ${ordinal || 1}`} tabIndex={-1} data-record-id={record} data-title-point={option.id} data-title-amendment={kind}>
     <div className="document-card-heading" draggable tabIndex={0} title="Drag to reorder, or use Alt + Up / Down" aria-label={label + ". Drag to reorder, or use Alt and arrow keys"}><span className="document-card-icon"><GripVertical size={20} aria-hidden="true" /></span><div><h3>{label}{ordinal ? ' ' + ordinal : ''}</h3></div><button type="button" className="quiet document-card-toggle" draggable={false} onDragStart={event => { event.preventDefault(); event.stopPropagation(); }} aria-label={(expanded ? 'Collapse ' : 'Expand ') + label + ' ' + (ordinal || 1)} aria-expanded={expanded} aria-controls={'document-body-' + record} onClick={() => setExpanded(value => !value)}>{expanded ? <ChevronUp size={20} aria-hidden="true" /> : <ChevronDown size={20} aria-hidden="true" />}</button></div>
+    {uploadRecovery}
     <div id={'document-body-' + record} hidden={!expanded}>
 
     <DocumentUpload label={`Upload ${option.id === 'linkDoc' ? 'a Link Deed' : option.label.toLowerCase()}`} busy={busy} multiple onUpload={onUpload} />
@@ -461,7 +463,15 @@ function TitlePointCard({ option, record, ordinal, form, onField, onUpload, sour
       {previewError ? <p role="alert">{previewError}</p> : templates[kind] ? <p className="title-amendment-prose">{titleAmendmentPreview(templates[kind]!, amendmentValues, kind)}</p> : previewLoaded ? <p role="alert">The selected Word template has no {titleAmendmentLabel(kind)} recital. Use the current default or restore that paragraph to include this record.</p> : <p>Loading the selected Word recital…</p>}
 
     </div>}
-    {onDelete && <IconButton label={`Delete ${label} details`} onClick={onDelete} />}
+    {onDelete && <IconButton label={`Delete ${label} details`} onClick={() => {
+      const numberField = visibleFields.find(field => /(?:No|Number|Ref)$/.test(field.id) && form[field.id]);
+      const number = form.linkDocNo || (numberField && form[numberField.id]);
+      const dates = visibleFields.filter(field => field.type === 'date');
+      const matchingDate = numberField && dates.find(field => field.id === numberField.id.replace(/No$/, 'Date'));
+      const date = form.linkDocDate || (matchingDate && form[matchingDate.id]) || (dates.length === 1 ? form[dates[0].id] : '');
+      const details = [number && `No. ${number}`, date && (deedDate(date) || date)].filter(Boolean).join(' · ');
+      if (window.confirm(`Remove ${label} ${ordinal || 1}${details ? ` (${details})` : ''}? Its fields and uploaded files will be removed.`)) onDelete();
+    }} />}
     </div>
   </section>;
 }
@@ -570,7 +580,7 @@ function PartyRecordCard({
       <button type="button" className="quiet" onClick={() => { const id = crypto.randomUUID(); dispatch({ type: 'add-person', side: role, record, id, kind: 'representativeIds' }); edit('party-person', id, 'personRelation', 'S/O'); }}>+ Add representative</button>
     </Section>;
   };
-  return <PlacementRecord scope={role} id={record}><section className="panel party-record-card">
+  return <PlacementRecord scope={role} id={record}><section className="panel party-record-card" data-record-id={record}>
     <div className="party-card-heading"><span className="record-heading-icon">{entity ? <Building2 size={21} aria-hidden="true" /> : <UserRound size={21} aria-hidden="true" />}</span><div><h2>{label || (role === 'executant' ? 'Executant' : 'Claimant')}</h2><p>{(entity ? entityForm[role + 'EntityName'] : resolved.values[fieldKey(role, record, role + 'Name')]) || ''}</p></div><span className="record-kind">{partyType}</span></div>
     {partyType !== 'Bank' && <div className="party-type-selector"><FieldGroup group={{ step, title: 'Party type', fields: GROUPS.flatMap(g => g.fields).filter(f => f.id === role + 'PartyType') }} form={{ [role + 'PartyType']: partyType }} setField={(id, value) => onCapacityChange ? onCapacityChange(value) : edit(role, record, id, value)} /></div>}
     {relationshipFields}
@@ -723,7 +733,7 @@ function ScheduleSwitcher({ records, activeId, onSelect, onReorder, describeType
   </div>;
 }
 
-/** Native modal semantics provide focus containment and Escape; keep this scoped to setup. */
+/** Native modal semantics provide focus containment and Escape; shared by setup and property details. */
 function SetupDeleteDialog({ number, label, finalSchedule, onCancel, onDelete }: { number: number; label: string; finalSchedule: boolean; onCancel: () => void; onDelete: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -733,7 +743,7 @@ function SetupDeleteDialog({ number, label, finalSchedule, onCancel, onDelete }:
     dialog.current?.showModal();
     cancel.current?.focus();
     return () => { requestAnimationFrame(() => {
-      const target = !deleted.current && previous?.isConnected ? previous : document.querySelector<HTMLElement>(deleted.current ? '.setup-step .property-type-control select' : '.setup-delete-area button');
+      const target = !deleted.current && previous?.isConnected ? previous : (document.querySelector<HTMLElement>('.setup-step .property-type-control select') || document.getElementById('workspace-main'));
       target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'center' });
     }); };
   }, []);
@@ -745,7 +755,7 @@ function SetupDeleteDialog({ number, label, finalSchedule, onCancel, onDelete }:
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }}>
     <h2 id="setup-delete-title">Delete Schedule {number}?</h2><p>{label}</p>
-    <p id="setup-delete-description">Its property details and linked documents will be removed. {finalSchedule ? 'This is the last schedule. A blank property schedule will remain so you can start again.' : 'Other schedules will be kept.'}</p>
+    <p id="setup-delete-description">Its property details, linked documents and plan attachments will be removed. {finalSchedule ? 'This is the last schedule. A blank property schedule will remain so you can start again.' : 'Other schedules will be kept.'}</p>
     <div className="setup-dialog-actions"><button ref={cancel} type="button" onClick={onCancel}>Cancel</button><button className="setup-delete" type="button" onClick={() => { deleted.current = true; onDelete(); }}>Delete Schedule {number}</button></div>
   </dialog>;
 }
@@ -800,7 +810,17 @@ export default function WizardApp() {
   const draftName = useRef<string | undefined>(undefined);
   const [deedSearch, setDeedSearch] = useState('');
   const [creatingDeed, setCreatingDeed] = useState(false);
-  const [templatesView, setTemplatesView] = useState(false);
+  const accountAdmin = useContext(AccountAdminAccess);
+  const accountMenu = useContext(DraftingAccountMenu);
+  const [templatesView, setTemplatesView] = useState(() => accountAdmin && new URLSearchParams(location.search).get('templates') === '1');
+  const [templateAdmin, setTemplateAdmin] = useState(false);
+  useEffect(() => {
+    let current = true;
+    void templateRequest<{ authenticated: boolean }>('/session').then(result => {
+      if (current) setTemplateAdmin(result.authenticated);
+    }).catch(() => { if (current) setTemplateAdmin(false); });
+    return () => { current = false; };
+  }, [templatesView]);
   const [libraryTemplate, setLibraryTemplate] = useState<TemplatePin | null>(null);
   const [defaultTemplates, setDefaultTemplates] = useState<Record<string, TemplatePin>>({});
   const [templateLibraryError, setTemplateLibraryError] = useState('');
@@ -814,7 +834,8 @@ export default function WizardApp() {
   const [backupNotice, setBackupNotice] = useState('');
   const [backupBusy, setBackupBusy] = useState(false);
   const backupInput = useRef<HTMLInputElement>(null);
-  const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'error'>('saved');
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const saveLabel = { idle: 'No changes to save', saving: 'Saving…', saved: 'Saved', error: 'Save failed' }[saveStatus];
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const saveSequence = useRef(0);
   const skipRestoreSave = useRef(false);
@@ -845,8 +866,12 @@ export default function WizardApp() {
   const templateInput = useRef<HTMLInputElement>(null);
   const templateValidationRevision = useRef(0);
   const [maskAadhaar, setMaskAadhaar] = useState(false);
-  const [download, setDownload] = useState<{ revision: number; draftId: string; templateKey: string; maskAadhaar: boolean; docx?: Blob; telugu?: Blob; pdf?: Blob; filename: string } | null>(null);
-  const [downloadWarning, setDownloadWarning] = useState<{ kind: 'word' | 'telugu' | 'pdf'; reasons: string[]; draftId: string; revision: number; templateKey: string } | null>(null);
+  const [downloadRecovery, setDownloadRecovery] = useState<{
+    draftId: string; revision: number; templateKey: string;
+    title: string; issues: string[]; retry: () => void; proceed?: () => void; proceedLabel?: string;
+  } | null>(null);
+  const [planPdfErrors, setPlanPdfErrors] = useState<{ id?: string; message: string }[]>([]);
+  const [downloadWarning, setDownloadWarning] = useState<{ kind: 'word' | 'telugu'; reasons: string[]; draftId: string; revision: number; templateKey: string } | null>(null);
   const dataDraftRef = useRef(draft);
   if (Object.keys(draft).some(key => key !== 'step' && draft[key as keyof Draft] !== dataDraftRef.current[key as keyof Draft])) {
     dataDraftRef.current = draft;
@@ -862,16 +887,13 @@ export default function WizardApp() {
   const agreementSaleGpa = draft.instrumentId === 'agreement_of_sale';
   const generalPoa = isGeneralPoa(draft.instrumentId, draft.variantId);
   const instrumentTitle = isPartition ? 'Partition Deed' : isRelease ? 'Release Deed' : isReconveyance ? 'Deed Of Reconvayance' : draft.instrumentId === 'power_of_attorney' ? 'General Power of Attorney' : agreementSaleGpa ? 'Agreement of Sale Cum GPA' : draft.instrumentId === 'gift' ? (municipalGift ? 'Municipal Gift' : 'Gift Settlement') : 'Sale Deed';
-  // Read-only: only its pure-derived numbers (checks, pct, conversions) are used below.
-  // Every real edit goes through `dispatch`/`edit`, never this setter.
-  const baseNotices = [...generationBlockers(state), ...(draft.sources.some(s=>s.status==='reading'||s.status==='queued') ? [{id:'pending-uploads',label:'Document verification',reason:'Wait for all uploads to finish verification.',source:'Uploaded documents',step:1}] : [])];
   const recordOptions = (role: Role) => {
     const ids = [...new Set(Object.keys(resolved.values).filter(k => k.startsWith(role + '|')).map(k => k.split('|')[1]))];
     return role === 'link' ? orderedEnclosureIds(ids, draft.linkPropertyRecords, draft.manual) : ids;
   };
   const workflowSteps = stepsFor(state.deedType);
   const step = draft.step;
-  const followingStep = adjacentWorkflowStep(state.deedType, step, 1);
+  const followingStep = workflowSteps.find(item => item.id === adjacentWorkflowStep(state.deedType, step, 1));
   const displayedStep = workflowSteps.findIndex(item => item.id === step) + 1;
 
   const repayment = repaymentFor(state);
@@ -890,8 +912,12 @@ export default function WizardApp() {
     additionalClaimants: [...state.additionalClaimants, ...extraPartyRecords.claimant.filter(id => !state.additionalClaimants.some(record => record.id === id)).map(id => ({ id, values: {}, docNames: [] }))],
   }), [state, extraPartyRecords]);
   const templateFieldResolution = useMemo(() => resolveTemplateFieldData(dataDraft, templateFieldState, fieldContract), [dataDraft, templateFieldState, fieldContract]);
-  const vm = useMemo(() => buildViewModel(state, () => {}, templateFieldResolution.instances), [state, templateFieldResolution]);
-  const notices = [...baseNotices, ...templateFieldResolution.instances.filter(instance => instance.error && instance.field.placement).map(instance => ({ id: `template:${instance.field.id}:${instance.record.scope}:${instance.record.id}`, label: `${instance.record.label} — ${instance.field.label}`, reason: instance.error!, source: 'Template field', step: placementStepIndex(instance.field.placement) ?? 0 }))];
+  const uploadPending = draft.sources.some(source => source.status === 'reading' || source.status === 'queued');
+  // The view model is read-only here. Edits go through the draft reducer.
+  const vm = useMemo(() => buildViewModel(state, () => {}, templateFieldResolution.instances, uploadPending
+    ? [{ id: 'pending-uploads', label: 'Document verification', reason: 'Wait for all uploads to finish verification.', source: 'Uploaded documents', step: 1 }]
+    : []), [state, templateFieldResolution, uploadPending]);
+  const notices = vm.generationBlockers;
   const templateFieldErrors = templateFieldResolution.instances.filter(instance => instance.error).map(instance => `${instance.record.label}: ${instance.error}`);
   const templateReady = templateMode === 'built-in' || !!customTemplate?.validation.valid;
   const templateKey = `${draft.instrumentId}:${draft.variantId}:${DEED_PRESERVATION_VERSION}:${activeTemplateSource.kind === 'custom' ? `custom:${activeTemplateSource.hash}:${canonicalContract(fieldContract)}` : activeTemplateSource.kind === 'library' ? `library:${activeTemplateSource.versionId}:${activeTemplateSource.packageHash || activeTemplateSource.hash}` : 'built-in'}`;
@@ -921,8 +947,10 @@ export default function WizardApp() {
       if (libraryView) setLibraryRevision(value => value + 1);
       if (sequence === saveSequence.current && !pendingAutoSave.current) { setSaveStatus('saved'); setStorageError(''); }
     }).catch(error => {
-      if (sequence === saveSequence.current) setSaveStatus('error');
-      setStorageError(`This deed was not saved: ${error?.message || String(error)}`);
+      if (sequence === saveSequence.current && !pendingAutoSave.current) {
+        setSaveStatus('error');
+        setStorageError(`This deed was not saved: ${error?.message || String(error)}`);
+      }
       throw error;
     });
   };
@@ -1047,13 +1075,45 @@ export default function WizardApp() {
     }
     void showLibrary();
   };
-  const gotoTemplateField = (instance: TemplateFieldInstance) => {
-    if (instance.record.scope === 'property') dispatch({ type: 'active-property', id: instance.record.id });
-    goto(placementStepIndex(instance.field.placement) ?? 0);
+  const focusEntry = (destination: number, selector: string, propertyId?: string) => {
+    if (propertyId) {
+      const partitionSchedule = draft.partitionData?.schedules.find(schedule =>
+        schedule.allotmentType === 'property' && schedule.partIds.includes(propertyId));
+      if (partitionSchedule && partitionSchedule.id !== draft.partitionData?.selectedScheduleId) {
+        dispatch({ type: 'partition-select-schedule', id: partitionSchedule.id });
+      }
+      dispatch({ type: 'active-property', id: propertyId });
+    }
+    goto(destination);
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      const field = document.querySelector<HTMLElement>(`[data-template-field="${CSS.escape(instance.field.id)}"][data-template-record="${CSS.escape(instance.record.scope + ':' + instance.record.id)}"] input, [data-template-field="${CSS.escape(instance.field.id)}"][data-template-record="${CSS.escape(instance.record.scope + ':' + instance.record.id)}"] select, [data-template-field="${CSS.escape(instance.field.id)}"][data-template-record="${CSS.escape(instance.record.scope + ':' + instance.record.id)}"] textarea`);
-      field?.focus(); field?.scrollIntoView({ block: 'center' });
+      const fields = document.querySelectorAll<HTMLElement>(selector);
+      const field = fields.length === 1 ? fields[0] : undefined;
+      const disclosure = field?.closest('.link-record')?.querySelector<HTMLButtonElement>('.document-card-toggle[aria-expanded="false"]');
+      if (disclosure) flushSync(() => disclosure.click());
+      for (let parent = field?.parentElement; parent; parent = parent.parentElement) {
+        if (parent instanceof HTMLDetailsElement) parent.open = true;
+      }
+      const target = field?.getClientRects().length ? field : document.getElementById('step-review');
+      target?.scrollIntoView({ block: 'center' });
+      target?.focus({ preventScroll: true });
     }));
+  };
+  const editableField = ' :is(input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]))';
+  const gotoTemplateField = (instance: TemplateFieldInstance) => {
+    focusEntry(placementStepIndex(instance.field.placement) ?? 0,
+      `[data-template-field="${CSS.escape(instance.field.id)}"][data-template-record="${CSS.escape(instance.record.scope + ':' + instance.record.id)}"]${editableField}`,
+      instance.record.scope === 'property' ? instance.record.id : undefined);
+  };
+  const issueTemplateField = (issue: MissingDetail) => issue.id.startsWith('template:') && templateFieldResolution.instances
+    .find(instance => issue.id === `template:${instance.field.id}:${instance.record.scope}:${instance.record.id}`);
+  const canNavigateIssue = (issue: MissingDetail) => !!(issueTemplateField(issue) || issue.target);
+  const gotoIssue = (issue: MissingDetail) => {
+    const instance = issueTemplateField(issue);
+    if (instance) return gotoTemplateField(instance);
+    if (!issue.target) return;
+    const { fieldId, recordId, propertyId } = issue.target;
+    const scope = recordId ? `[data-record-id="${CSS.escape(recordId)}"] ` : '';
+    focusEntry(issue.step, `${scope}[data-deed-field="${CSS.escape(fieldId)}"]${editableField}`, propertyId);
   };
   const deedPageCount = Math.ceil(matchingDeedCount / SAVED_DEEDS_PAGE_SIZE);
   const featuredProgress = libraryView && featuredDeed ? buildViewModel(appStateFor(featuredDeed.draft), () => {}).pct : 0;
@@ -1065,7 +1125,6 @@ export default function WizardApp() {
     if (sro) {
       dispatch({ type: 'manual', key: fieldKey(role, record, sro.nameField), value: sro.name });
       dispatch({ type: 'manual', key: fieldKey(role, record, sro.codeField), value: sro.code });
-      setDownload(null);
       return;
     }
     value = normalizePropertyPlaceName(field, value, true);
@@ -1078,7 +1137,6 @@ export default function WizardApp() {
         if (role !== 'property') return {};
         const next = { ...old }; delete next[record]; return next;
       });
-      setDownload(null);
     }
     dispatch({ type: 'manual', key: fieldKey(role, record, field), value });
   };
@@ -1094,23 +1152,31 @@ export default function WizardApp() {
   }, [draft.sources]);
 
   /** Reads one ordered source bundle, binding it to one record so it never spills into another. */
-  async function runUpload(files: File[], assignment?: { role: Role; record: string; propertyRecord?: string }, profile: ExtractionProfile = 'general') {
+  async function runUpload(files: File[], assignment?: { role: Role; record: string; propertyRecord?: string }, profile: ExtractionProfile = 'general', retry?: Source) {
     if (!files.length) return;
     const templateKeyAtUpload = activeTemplateKeyRef.current;
-    const sourceId = crypto.randomUUID();
-    setSourceFiles(old => ({ ...old, [sourceId]: files }));
+    const sourceId = retry?.id || crypto.randomUUID();
+    const sourceRevision = retry ? retry.revision + 1 : 0;
+    if (!retry) setSourceFiles(old => ({ ...old, [sourceId]: files }));
     const draftId = current.current.id;
     controllers.current.get(sourceId)?.abort();
     const controller = new AbortController(); controllers.current.set(sourceId, controller);
     const option = profile.startsWith('phase1:') ? LINK_OPTIONS.find(item => item.id === profile.slice('phase1:'.length)) : undefined;
+    if (retry) setPendingReviews(queue => queue.filter(item => !item.id.startsWith(sourceId + ':')));
     setActiveUpload({
       id: sourceId,
       label: option?.label || (assignment?.role === 'executant' ? 'Executant ID' : assignment?.role === 'claimant' ? 'Claimant ID' : 'Document'),
       names: files.map(file => file.name),
     });
     const valid = () => !controller.signal.aborted && current.current.id === draftId && (assignment?.role !== 'party-person' || Object.values(current.current.partyPeople || {}).some(p => [...p.representativeIds, ...p.memberIds].includes(assignment.record)));
-    const job = (patch: any) => dispatch({ type: 'job', draftId, sourceId, sourceRevision: 0, patch });
-    dispatch({ type: 'add', source: { id: sourceId, revision: 0, name: files.map(file => file.name).join(' · '), hash: '', status: 'queued', assignment, profile } });
+    const job = (patch: any) => dispatch({ type: 'job', draftId, sourceId, sourceRevision, patch });
+    const name = files.map(file => file.name).join(' · ');
+    if (retry) {
+      dispatch({ type: 'replace', id: sourceId, name });
+      job({ hash: retry.hash, ...(retry.result ? { result: retry.result } : {}) });
+    } else {
+      dispatch({ type: 'add', source: { id: sourceId, revision: sourceRevision, name, hash: '', status: 'queued', assignment, profile } });
+    }
     setUploadSteps(s => ({ ...s, [sourceId]: [] }));
     const started = performance.now();
     try {
@@ -1119,6 +1185,11 @@ export default function WizardApp() {
         job({ status: 'reading' });
         const hash = await fileHash(files);
         if (!valid()) return;
+        if (retry?.hash && retry.hash !== hash) {
+          job({ hash: retry.hash });
+          throw new Error('This does not match the original upload. Reattach the original file to retry reading it.');
+        }
+        if (retry) setSourceFiles(old => ({ ...old, [sourceId]: files }));
         job({ hash });
         const reconveyance = current.current.instrumentId === 'reconveyance';
         const key = JSON.stringify([draftId, hash, EXTRACTION_VERSION, profile, reconveyance, files.map(file => file.name)]);
@@ -1156,7 +1227,7 @@ export default function WizardApp() {
             if (!valid() || activeTemplateKeyRef.current !== templateKeyAtUpload || !current.current.sources.some(source => source.id === sourceId && source.status === 'done')) return;
             const latest = resolveTemplateFieldData(current.current, appStateFor(current.current), fieldContract);
             const customRecord = latest.data.records.find(record => record.scope === scope && (record.id === recordId || record.sourceRecordId === recordId));
-            if (customRecord && latest.instances.some(instance => instance.record.scope === customRecord.scope && instance.record.id === customRecord.id && instance.field.extractionEnabled)) void runTemplateExtraction(files, customRecord, { id: sourceId, revision: 0 } as Source);
+            if (customRecord && latest.instances.some(instance => instance.record.scope === customRecord.scope && instance.record.id === customRecord.id && instance.field.extractionEnabled)) void runTemplateExtraction(files, customRecord, { id: sourceId, revision: sourceRevision } as Source);
           });
         }
       }, controller.signal);
@@ -1167,12 +1238,16 @@ export default function WizardApp() {
         job({ status: 'error', error: message });
       }
     } finally {
-      controllers.current.delete(sourceId);
+      if (controllers.current.get(sourceId) === controller) controllers.current.delete(sourceId);
     }
   }
   function retryUpload(source: Source) {
     const files = sourceFiles[source.id];
     if (!files?.length) { setMessage('The original upload is unavailable. Please upload the file again.'); return; }
+    if (source.assignment?.role === 'link') {
+      void runUpload(files, source.assignment, (source.profile || 'general') as ExtractionProfile, source);
+      return;
+    }
     controllers.current.get(source.id)?.abort();
     dispatch({ type: 'remove', id: source.id });
     setSourceFiles(old => { const next = { ...old }; delete next[source.id]; return next; });
@@ -1262,7 +1337,12 @@ export default function WizardApp() {
     if (files.length) void runUpload(files, { role, record }, role === 'executant' ? 'party:executant' : 'party:claimant');
   };
   const clearPartyRecord = (role: 'executant' | 'claimant', record: string) => {
-    if (isPartition && !window.confirm('Remove this partitioner and all their property parts?')) return;
+    const values = Object.fromEntries(Object.entries(resolved.values)
+      .filter(([key]) => key.startsWith(`${role}|${record}|`)).map(([key, value]) => [key.split('|')[2], value]));
+    const name = partyDisplayName(values, role).trim();
+    const label = isPartition ? 'partitioner' : role;
+    const consequences = isPartition ? ' Their schedule and all its property parts will be removed.' : '';
+    if (!window.confirm(`Remove ${label} ${name || 'with no name entered'}?${consequences}`)) return;
     dispatch({ type: 'remove-party', role, record });
     setExtraPartyRecords(s => ({ ...s, [role]: s[role].filter(r => r !== record) }));
   };
@@ -1283,18 +1363,24 @@ export default function WizardApp() {
     setUploadSteps(steps => ({ ...steps, [activeUpload.id]: (steps[activeUpload.id] || []).map(step => step.state === 'running' || step.state === 'queued' ? { ...step, state: 'error' } : step) }));
   };
 
-  useEffect(() => { setDownload(null); setMessage(''); }, [draft.id, draft.revision]);
+  useEffect(() => { setMessage(''); }, [draft.id, draft.revision]);
+  useEffect(() => { setPlanPdfErrors([]); }, [draft.id]);
   useEffect(() => { setMaskAadhaar(false); }, [draft.id]);
   const selectedPlanDraftId = useRef(draft.id);
+  const scopedRemoval = useRef<string | null>(null);
   useEffect(() => {
     if (selectedPlanDraftId.current !== draft.id) { selectedPlanDraftId.current = draft.id; return; }
+    // The removal handlers scope cleanup to the deleted record. Guided plans
+    // still follow the existing seed comparison for changes to retained property facts.
+    if (scopedRemoval.current === draft.id) { scopedRemoval.current = null; return; }
     setSelectedPlanSvgs({});
   }, [draft.id, draft.manual, draft.sources, draft.propertyIds, draft.structureDetailsBySchedule, draft.instrumentId, draft.variantId]);
 
   function clearTransient() {
     stepHistory.current = [];
+    scopedRemoval.current = null;
     controllers.current.forEach(c => c.abort()); controllers.current.clear(); cache.current.clear();
-    setUploadSteps({}); setActiveUpload(null); setDownload(null); setMessage(''); setExtraPartyRecords({ executant: [], claimant: [] });
+    setUploadSteps({}); setActiveUpload(null); setMessage(''); setExtraPartyRecords({ executant: [], claimant: [] });
     setPendingReviews([]); setStep13PlanDrafts({}); setStep13PlanSelectedSvgs({}); setPlanDrafts({}); setReferencePlanDrafts({}); setSelectedPlanSvgs({}); setSourceFiles({});
     templateValidationRevision.current++; if (templateInput.current) templateInput.current.value = '';
     setTemplateMode('built-in'); setCustomTemplate(null); setValidatingTemplate(false);
@@ -1316,6 +1402,8 @@ export default function WizardApp() {
     try {
       if (!await saveBeforeSwitch()) return;
       clearTransient();
+      setSaveStatus('idle');
+      setStorageError('');
       const nextDraft = newDraft();
       draftName.current = undefined;
       setLibraryTemplate(defaultTemplateForDraft(nextDraft, defaultTemplates) || null);
@@ -1341,7 +1429,9 @@ export default function WizardApp() {
     const localTemplateMissing = saved.customTemplate && !saved.customTemplate.bytes;
     if (localTemplateMissing) saved = { ...saved, customTemplate: null, templateMode: 'built-in' };
     const deed = updateSavedDeedTemplate(saved, defaultTemplates);
+    setStorageError('');
     if (deed !== saved) void persist(deed).catch(() => {});
+    else setSaveStatus('saved');
     skipRestoreSave.current = true;
     clearTransient();
     draftName.current = deed.name;
@@ -1453,7 +1543,6 @@ export default function WizardApp() {
     });
     if (stale.length) {
       invalidateGuidedAttachments(stale);
-      setDownload(null);
     }
     setStep13PlanDrafts(old => {
       let next = old;
@@ -1527,21 +1616,23 @@ export default function WizardApp() {
       id: index === 0 ? (side === 'executant' ? state.primaryExecutantId : state.primaryClaimantId) || 'primary' : record.id,
       name: partyDisplayName(record.values, side).trim(),
     })).filter(option => option.name);
-  const buildPlanPreviews = () => propertyRecords.map((record) => {
-    const id = record.id;
-    if (selectedPlanSvgs[id]) return { id, svg: selectedPlanSvgs[id], note: 'Reviewed plan selected for this schedule.', error: '' };
+  const planRecords = isPartition ? (draft.partitionData?.schedules || [])
+    .filter(schedule => schedule.allotmentType !== 'cash')
+    .flatMap(schedule => schedule.partIds.flatMap(id => propertyRecords.filter(record => record.id === id))) : propertyRecords;
+  const planLabel = (id: string) => isPartition ? partitionPartLabel(draft.partitionData, id) : `Schedule ${propertyRecords.findIndex(record => record.id === id) + 1}`;
+  const buildPlanPreviews = () => planRecords.flatMap(record => {
+    const { id } = record;
+    if (selectedPlanSvgs[id]) return [{ id, svg: selectedPlanSvgs[id], error: '' }];
     const plans = plansFor(draft, id);
     const unique = [...new Map(plans.map(plan => [JSON.stringify(plan.drawing), plan])).values()];
+    if (!unique.length) return [];
+    if (unique.length > 1) return [{ id, svg: '', error: 'Several drawings disagree. Select a reviewed plan in the editor.' }];
     const form: Record<string, string> = { ...propertyForm(state, record.values), category: record.category };
     const values = mergeValues({ ...state, form, unit: record.unit, additionalSchedules: [] });
     form.extentSqYards = values['Extent in Sq.yards']; form.extentSqMeters = values['Extent in Sq.Meters'];
     try {
-      return {
-        id, svg: registrationPlanSvg(form, unique.length === 1 ? unique[0].drawing : null, { vendors: executantRecords.map(r => r.values), buyers: claimantRecords.map(r => r.values) }),
-        note: unique.length > 1 ? 'Several plans disagree. Remove or replace the superseded plan; the drawing remains blank.' : unique.length === 0 ? 'No plan drawing entered yet; the drawing remains blank.' : unique[0].linked ? 'Drawing from the linked deed.' : 'Drawing from the uploaded plan.',
-        error: '',
-      };
-    } catch (error: any) { return { id, svg: '', note: '', error: error.message }; }
+      return [{ id, svg: registrationPlanSvg(form, unique[0].drawing, { vendors: executantRecords.map(r => r.values), buyers: claimantRecords.map(r => r.values) }), error: '' }];
+    } catch (error) { return [{ id, svg: '', error: error instanceof Error ? error.message : String(error) }]; }
   });
   const showSchedulePreview = !libraryView && !templatesView && (step === 3 || step === 8);
   const scheduleMerges = useMemo(() => showSchedulePreview ? scheduleMergesFor(state) : [], [showSchedulePreview, state]);
@@ -1577,80 +1668,156 @@ export default function WizardApp() {
     ? { name: typingName, mobile: typingMobile, place: typingDetails.typingStampPlace }
     : undefined;
 
-  async function generate(kind: 'word' | 'telugu' | 'pdf', confirmedReasons?: string[]) {
-    const planPreviews = kind === 'pdf' ? buildPlanPreviews() : [];
+  async function enteredDetailsWord(reasons: string[], reason: string) {
+    const { Document, Packer, Paragraph } = await import('docx');
+    const fields = new Map([...ALL_FIELDS, ...PERSON_FIELDS, ...RECONVEYANCE_FIELDS].map(field => [field.id, field.label]));
+    const stampTotal = formatDeedAmount(stampPaperValue(state.form));
+    const details = Object.entries(resolved.values).flatMap(([key, value]) => {
+      const [role, record, field] = key.split('|');
+      const label = fields.get(field);
+      const printed = /(?:mobile|phone)$/i.test(field) ? deedMobile(value) : value;
+      const reconveyanceDimension = deedDefinition.id === 'reconveyance' && /^dimension(?:North|South|East|West)$/.test(field);
+      return label && field !== 'stampValue' && !reconveyanceDimension && printed.trim() ? [new Paragraph({ text: `${role} ${record} / ${label}: ${printed}` })] : [];
+    });
+    if (stampTotal) details.push(new Paragraph({ text: `Stamp paper value (₹): ${stampTotal}` }));
+    for (const instance of templateFieldResolution.instances) {
+      if (instance.value) details.push(new Paragraph({ text: `${instance.record.label} / ${instance.field.label}: ${instance.value}` }));
+    }
+    const blob = await Packer.toBlob(new Document({ sections: [{ children: [
+      new Paragraph({ text: `${deedDefinition.label.toUpperCase()} — INCOMPLETE DRAFT DETAILS`, heading: 'Heading1' }),
+      new Paragraph('The deed template could not be rendered. Review and complete the draft before use.'),
+      ...[...new Set([...reasons, reason])].map(text => new Paragraph(text)), ...details,
+    ] }] }));
+    return blob;
+  }
+
+  async function generatePlanPdf() {
+    setExporting(true); setMessage(''); setPlanPdfErrors([]);
+    try {
+      const previews = buildPlanPreviews();
+      if (!previews.length) {
+        setPlanPdfErrors([{ message: 'No drawing is ready for PDF export. Open the property plan editor and choose Use this plan in deed for the schedule you want to export.' }]);
+        return;
+      }
+      const pages = await Promise.all(previews.map(async preview => {
+        try {
+          if (preview.error) throw new Error(preview.error);
+          return { png: await planPng(preview.svg) };
+        } catch (error) {
+          return { error: { id: preview.id, message: `${planLabel(preview.id)}: ${error instanceof Error ? error.message : String(error)}` } };
+        }
+      }));
+      const errors = pages.flatMap(page => page.error ? [page.error] : []);
+      if (errors.length) { setPlanPdfErrors(errors); return; }
+      const pdf = await planPdf(pages.flatMap(page => page.png ? [page.png] : []));
+      if (current.current.id !== draft.id || current.current.revision !== draft.revision) return;
+      saveBlob(pdf, deedFilename(state, draftName.current).replace(/\.docx$/, '-plan.pdf'));
+      setMessage(`Downloaded plan PDF for ${previews.map(preview => planLabel(preview.id)).join(', ')}.`);
+    } catch (error) {
+      setPlanPdfErrors([{ message: error instanceof Error ? error.message : String(error) }]);
+    } finally { setExporting(false); }
+  }
+
+  async function generate(kind: 'word' | 'telugu', confirmedReasons?: string[], options: {
+    source?: DeedTemplateSource; detailsReason?: string; omitPlans?: string[];
+  } = {}) {
     const allowIncomplete = confirmedReasons !== undefined;
-    const isWord = kind !== 'pdf';
     const reasons = [...new Set([
       ...(confirmedReasons || []),
       ...notices.map(item => `${item.label}: ${item.reason}`),
-      ...(isWord ? [
-        ...(includeTypingStamp && !typingStamp ? ['Enter the name and a 10-digit mobile number to include the Typed By stamp.'] : []),
-        ...deedRelease.reasons, ...authorityErrors, ...templateFieldErrors, ...(mergeValues(state)['Minor Representation Errors'] || '').split('\n').filter(Boolean),
-        ...(!templateReady ? [...(customTemplate?.validation.errors || ['No compatible custom Word template is selected.']), 'The download will try the default template for this deed.'] : []),
-      ] : planPreviews.map(preview => preview.error).filter(Boolean)),
+      ...(includeTypingStamp && !typingStamp ? ['Enter the name and a 10-digit mobile number to include the Typed By stamp.'] : []),
+      ...deedRelease.reasons, ...authorityErrors, ...templateFieldErrors, ...(mergeValues(state)['Minor Representation Errors'] || '').split('\n').filter(Boolean),
     ])];
-    const warn = (issues: string[]) => setDownloadWarning({ kind, reasons: issues, draftId: draft.id, revision: draft.revision, templateKey });
-    if (reasons.length && !allowIncomplete) { warn(reasons); return; }
-    if (isWord) {
-      try { requireCurrentDeedRules(await listTemplates()); }
-      catch (error) {
-        setMessage(error instanceof Error ? error.message : 'Could not confirm the current deed rules. Retry when the shared dashboard is available.');
+    const snapshot = draft;
+    const context = { draftId: snapshot.id, revision: snapshot.revision, templateKey };
+    const stillCurrent = () => current.current.id === snapshot.id && current.current.revision === snapshot.revision && activeTemplateKeyRef.current === templateKey;
+    if (reasons.length && !allowIncomplete && templateReady) { setDownloadWarning({ kind, reasons, ...context }); return; }
+    setExporting(true); setMessage('');
+    const source = options.source || activeTemplateSource;
+    const recoverTemplate = (reason: string) => {
+      if (!stillCurrent()) return;
+      const defaultVersion = defaultPin;
+      const configuredValuesFitDefault = !templateFieldResolution.instances.some(instance => instance.value)
+        || canonicalContract(defaultPin?.fieldContract) === canonicalContract(fieldContract);
+      const fallback = !options.source && templateMode === 'custom' && defaultVersion && configuredValuesFitDefault
+        ? { source: defaultSource, version: defaultVersion } : undefined;
+      const failedName = source.kind === 'custom' || source.kind === 'library' && templateReady ? source.name : 'The selected Word template';
+      setDownloadRecovery({
+        ...context, title: 'Word template could not be rendered', issues: [`${failedName}: ${reason}`,
+          ...(!configuredValuesFitDefault && templateMode === 'custom' ? ['The published default cannot carry the configured fields entered for this template.'] : []),
+          ...(allowIncomplete ? [] : reasons)],
+        retry: () => void generate(kind, confirmedReasons, options),
+        proceedLabel: fallback ? `Download with ${fallback.version.name} (${fallback.version.versionId})`
+          : kind === 'telugu' ? 'Download English incomplete details draft' : 'Download incomplete details draft',
+        proceed: () => fallback ? void generate(kind, reasons, { source: fallback.source })
+          : void generate('word', reasons, { detailsReason: reason }),
+      });
+    };
+    try {
+      requireCurrentDeedRules(await listTemplates());
+      if (!options.source && !options.detailsReason && !templateReady) {
+        recoverTemplate(customTemplate?.validation.errors.join(' ') || 'Choose a compatible custom Word template in Reverify.');
         return;
       }
-    }
-    const snapshot = draft;
-    const savedName = draftName.current;
-    setExporting(true); setMessage('');
-    try {
-      const filename = deedFilename(state, savedName);
-      const templateSource = templateReady ? activeTemplateSource : defaultSource;
-      let artifact = download?.draftId === snapshot.id && download.revision === snapshot.revision && download.templateKey === templateKey
-        && download.maskAadhaar === maskAadhaar
-        ? { ...download, filename } : { draftId: snapshot.id, revision: snapshot.revision, templateKey, maskAadhaar, filename };
-      if (isWord && !artifact.docx) {
+      let blob: Blob;
+      let manifest: GenerationManifest | undefined;
+      if (options.detailsReason) {
+        blob = await enteredDetailsWord(reasons, options.detailsReason);
+      } else {
         const deedValues = mergeValues(state);
         const scheduleMerges = scheduleMergesFor(state);
         const inputSnapshotHash = await sha256(new TextEncoder().encode(JSON.stringify({ deedValues, typingStamp, maskAadhaar, partitionData: snapshot.partitionData, saleAuthority: snapshot.saleAuthority, scheduleMerges, selectedPlanSvgs, templateFieldData: templateFieldResolution.data })));
-        const render = async (source: DeedTemplateSource) => renderArtifact(compileDeed({
-          state,
-          instrumentId: snapshot.instrumentId, variantId: snapshot.variantId, snapshotHash: inputSnapshotHash, values: deedValues,
-          schedules: scheduleMerges, rewrites: rewritesFor(state),
-          unresolvedWarnings: [...reasons, ...templateFieldResolution.instances.filter(instance => !instance.value).map(instance => `${instance.field.label}: write-in blank`)],
-          templateFieldData: templateFieldResolution.data,
-        }, source, allowIncomplete), 'docx', source);
-        const { result: merged, manifest } = await render(templateSource).catch(error => {
-          if (!allowIncomplete || templateSource.kind === 'built-in') throw error;
-          reasons.push(`The selected Word template could not be rendered. Using the default template. ${error.message}`);
-          return templateSource.kind !== 'custom' ? render(BUILT_IN_TEMPLATE_SOURCE) : render(defaultSource).catch(() => render(BUILT_IN_TEMPLATE_SOURCE));
-        });
-        const planRecords = isPartition ? (snapshot.partitionData?.schedules || []).flatMap(schedule => schedule.partIds.flatMap(id => propertyRecords.filter(record => record.id === id))) : propertyRecords;
-        const reviewed = await Promise.all(planRecords.flatMap((record, index) =>
-          selectedPlanSvgs[record.id] ? [{ schedule: index + 1, svg: selectedPlanSvgs[record.id], label: isPartition ? partitionPartLabel(snapshot.partitionData, record.id) : undefined }] : []
-        ).map(async plan => {
-          try { return [{ schedule: plan.schedule, label: plan.label, png: await planPng(plan.svg) }]; }
-          catch (error) { if (!allowIncomplete) throw error; return []; }
-        })).then(pages => pages.flat());
-        const word = await appendRegistrationPlans(merged.blob, reviewed, typingStamp);
-        artifact = { ...artifact, docx: maskAadhaar ? await maskDeedAadhaar(word) : word };
-        const outputHash = await sha256(new Uint8Array(await artifact.docx.arrayBuffer()));
-        if (current.current.id !== snapshot.id || current.current.revision !== snapshot.revision || activeTemplateKeyRef.current !== templateKey) {
-          setMessage('The deed or its template changed during generation. Download again to use the current version.');
+        try {
+          const rendered = await renderArtifact(compileDeed({
+            state, instrumentId: snapshot.instrumentId, variantId: snapshot.variantId, snapshotHash: inputSnapshotHash, values: deedValues,
+            schedules: scheduleMerges, rewrites: rewritesFor(state),
+            unresolvedWarnings: [...reasons, ...templateFieldResolution.instances.filter(instance => !instance.value).map(instance => `${instance.field.label}: write-in blank`)],
+            templateFieldData: templateFieldResolution.data,
+          }, source, allowIncomplete), 'docx', source);
+          blob = rendered.result.blob;
+          manifest = rendered.manifest;
+        } catch (error) {
+          recoverTemplate(error instanceof Error ? error.message : String(error));
           return;
         }
-        setGenerationManifest({ ...manifest, outputHash });
       }
-      if (kind === 'pdf' && !artifact.pdf) {
-        const pngs = await Promise.all(planPreviews.map(async preview => {
-          try {
-            if (preview.error) throw new Error(preview.error);
-            return await planPng(preview.svg);
-          } catch (error) { if (!allowIncomplete) throw error; return null; }
+      const attachments = await Promise.all(planRecords.flatMap((record, index) =>
+        selectedPlanSvgs[record.id] && !options.omitPlans?.includes(record.id) ? [{ id: record.id, schedule: index + 1, svg: selectedPlanSvgs[record.id] }] : []
+      ).map(async plan => {
+        try {
+          return { page: { schedule: plan.schedule, label: isPartition ? planLabel(plan.id) : undefined, png: await planPng(plan.svg) } };
+        } catch (error) {
+          return { failure: { id: plan.id, message: `${planLabel(plan.id)}: ${error instanceof Error ? error.message : String(error)}` } };
+        }
+      }));
+      if (!stillCurrent()) { setMessage('The deed or its template changed. Download again to use the current version.'); return; }
+      const failedPlans = attachments.flatMap(attachment => attachment.failure ? [attachment.failure] : []);
+      const recoverPlans = (failures: typeof failedPlans) => {
+        setDownloadRecovery({ ...context, title: 'Attached plans could not be rendered', issues: failures.map(plan => plan.message),
+          retry: () => void generate(kind, confirmedReasons, options),
+          proceedLabel: 'Download without listed plans',
+          proceed: () => void generate(kind, confirmedReasons, { ...options, omitPlans: [...(options.omitPlans || []), ...failures.map(plan => plan.id)] }),
+        });
+      };
+      if (failedPlans.length) { recoverPlans(failedPlans); return; }
+      const pages = attachments.flatMap(attachment => attachment.page ? [attachment.page] : []);
+      let assembled: Blob;
+      try {
+        assembled = await appendRegistrationPlans(blob, pages, typingStamp);
+      } catch (error) {
+        if (!pages.length) throw error;
+        await appendRegistrationPlans(blob, [], typingStamp);
+        if (!stillCurrent()) return;
+        const message = error instanceof Error ? error.message : String(error);
+        recoverPlans(pages.map(page => {
+          const id = planRecords[page.schedule - 1].id;
+          return { id, message: `${planLabel(id)}: ${message}` };
         }));
-        const pdf = await planPdf(pngs);
-        artifact = { ...artifact, pdf };
+        return;
       }
-      if (kind === 'telugu' && !artifact.telugu) {
+      const word = maskAadhaar ? await maskDeedAadhaar(assembled) : assembled;
+      let output = word;
+      if (kind === 'telugu') {
         const { translateDeedToTelugu } = await import('./telugu-deed');
         const fields = Object.entries(resolved.values);
         const identifiers = fields.flatMap(([key, value]) =>
@@ -1663,59 +1830,31 @@ export default function WizardApp() {
           identifiers.push(deedMobile(typingStamp.mobile));
           namesAndPlaces.push(typingStamp.name, typingStamp.place);
         }
-        artifact = { ...artifact, telugu: await translateDeedToTelugu(artifact.docx!, identifiers, undefined, namesAndPlaces) };
-        if (current.current.id !== snapshot.id || current.current.revision !== snapshot.revision
-          || activeTemplateKeyRef.current !== templateKey) {
-          setMessage('The deed changed during translation. Download the Telugu copy again for the current draft.');
-          return;
-        }
+        output = await translateDeedToTelugu(word, identifiers, undefined, namesAndPlaces);
       }
-      setDownload(artifact);
-      if (kind === 'telugu') {
-        saveBlob(artifact.telugu!, artifact.filename.replace(/\.docx$/i, ' Telugu.docx'));
-        setMessage('Downloaded the Telugu Word draft. Compare the translation with the English deed before signing or registration.');
-        return;
-      }
-      saveBlob(kind === 'word' ? artifact.docx! : artifact.pdf!, kind === 'word' ? artifact.filename : artifact.filename.replace(/\.docx$/, '-plan.pdf'));
+      const outputHash = manifest ? await sha256(new Uint8Array(await word.arrayBuffer())) : undefined;
+      if (!stillCurrent()) { setMessage('The deed or its template changed. Download again to use the current version.'); return; }
+      setGenerationManifest(manifest && outputHash && !options.omitPlans?.length ? { ...manifest, outputHash } : null);
       const outstandingCount = reasons.length + templateFieldResolution.instances.filter(instance => !instance.value).length;
-      setMessage(outstandingCount ? `Downloaded an incomplete draft with ${outstandingCount} outstanding items. Review and complete it before signing or registration.` : 'Downloaded using the current verified and manually entered details.');
+      const omitted = options.omitPlans?.map(planLabel) || [];
+      const qualifiers = [options.detailsReason ? 'Incomplete Details' : '', kind === 'telugu' ? 'Telugu' : ''].filter(Boolean);
+      const filename = deedFilename(state, draftName.current);
+      saveBlob(output, qualifiers.length ? filename.replace(/\.docx$/i, ` ${qualifiers.join(' ')}.docx`) : filename);
+      const feedback = options.detailsReason ? 'Downloaded an incomplete Word draft containing the entered details.' : outstandingCount
+        ? `Downloaded an incomplete draft with ${outstandingCount} outstanding items. Review and complete it before signing or registration.`
+        : 'Downloaded using the current verified and manually entered details.';
+      setMessage([feedback, options.source?.kind === 'library' ? `Template used: ${options.source.name} (${options.source.versionId}).` : '',
+        omitted.length ? `Omitted attached plans: ${omitted.join(', ')}.` : '',
+        kind === 'telugu' ? 'Compare the translation with the English deed before signing or registration.' : ''].filter(Boolean).join(' '));
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      if (kind === 'telugu') {
-        setMessage(`Telugu Word download could not be prepared: ${reason}`);
-      } else if (!allowIncomplete) {
-        warn([...reasons, reason]);
-      } else if (kind === 'word') {
-        const { Document, Packer, Paragraph } = await import('docx');
-        const fields = new Map([...ALL_FIELDS, ...PERSON_FIELDS, ...RECONVEYANCE_FIELDS].map(field => [field.id, field.label]));
-        const stampTotal = formatDeedAmount(stampPaperValue(state.form));
-        const details = Object.entries(resolved.values).flatMap(([key, value]) => {
-          const [role, record, field] = key.split('|');
-          const label = fields.get(field);
-          const printed = /(?:mobile|phone)$/i.test(field) ? deedMobile(value) : value;
-          const reconveyanceDimension = deedDefinition.id === 'reconveyance' && /^dimension(?:North|South|East|West)$/.test(field);
-          return label && field !== 'stampValue' && !reconveyanceDimension && printed.trim() ? [new Paragraph({ text: `${role} ${record} / ${label}: ${printed}` })] : [];
-        });
-        if (stampTotal) details.push(new Paragraph({ text: `Stamp paper value (₹): ${stampTotal}` }));
-        const blob = await Packer.toBlob(new Document({ sections: [{ children: [
-          new Paragraph({ text: `${deedDefinition.label.toUpperCase()} — INCOMPLETE DRAFT DETAILS`, heading: 'Heading1' }),
-          new Paragraph('The deed template could not be rendered. Review and complete the draft before use.'),
-          ...[...new Set([...reasons, reason])].map(text => new Paragraph(text)), ...details,
-        ] }] }));
-        const word = await appendRegistrationPlans(blob, [], typingStamp);
-        saveBlob(maskAadhaar ? await maskDeedAadhaar(word) : word, deedFilename(state, savedName).replace(/\.docx$/, ' Incomplete Details.docx'));
-        setMessage('Downloaded the entered details as a Word file because the deed template could not be rendered.');
-      } else {
-        setMessage(`Download could not be prepared: ${reason}`);
-      }
-    }
-    finally { setExporting(false); }
+      setMessage(`Download could not be prepared: ${error instanceof Error ? error.message : String(error)}`);
+    } finally { setExporting(false); }
   }
 
   async function chooseTemplate(file?: File) {
     if (!file) return;
     const validationRevision = ++templateValidationRevision.current;
-    setValidatingTemplate(true); setDownload(null); setMessage('');
+    setValidatingTemplate(true); setMessage('');
     try {
       if (file.size > MAX_CUSTOM_TEMPLATE_BYTES) {
         if (customTemplate?.validation.valid) { setMessage('The replacement is larger than 20 MB. Your existing template and entered details are retained.'); return; }
@@ -1776,7 +1915,10 @@ export default function WizardApp() {
   const removePayment = (record: string) => {
     dispatch({ type: 'remove-record', role: 'payment', record });
   };
-  const clearLinkRecord = (record: string) => { dispatch({ type: 'remove-record', role: 'link', record }); };
+  const clearLinkRecord = (record: string) => {
+    scopedRemoval.current = draft.id;
+    dispatch({ type: 'remove-record', role: 'link', record });
+  };
   const propertyForLinkRecord = (record: string) => draft.linkPropertyRecords[record]
     || draft.sources.find(source => source.assignment?.role === 'link' && source.assignment.record === record)?.assignment?.propertyRecord
     || 'primary';
@@ -1803,12 +1945,36 @@ export default function WizardApp() {
           <div className="gift-clause-preview"><strong>Clause preview</strong><p>{giftRelationshipValues(state)['Gift Relationship Recital'] || 'Choose a relationship to preview the gift recital.'}</p></div>
         </section>;
   return <TemplatePlacementSurface step={libraryView || templatesView ? -1 : step} activePropertyId={activePropertyId} draft={draft} contract={fieldContract} instances={templateFieldResolution.instances} dispatch={dispatch} onExtract={(files, record) => void runTemplateExtraction(files, record)} onReadSaved={() => void readSavedTemplateFields()} onCancel={cancelTemplateExtraction} sourceFiles={sourceFiles} busy={extractingTemplateFields} message={templateFieldMessage}><div className={`wizard-app modern-workspace`} data-theme={theme}>
+    {setupDeleteId && !isPartition && propertyRecords.some(record => record.id === setupDeleteId) && (() => {
+      const record = propertyRecords.find(item => item.id === setupDeleteId)!;
+      return <SetupDeleteDialog number={propertyRecords.indexOf(record) + 1}
+        label={setupPropertyTypeLabel(record.category, record.values[record.category === 'Flat' ? 'flatStage' : 'houseStage'])}
+        finalSchedule={propertyRecords.length === 1} onCancel={() => setSetupDeleteId(null)}
+        onDelete={() => {
+          scopedRemoval.current = draft.id;
+          dispatch({ type: 'remove-record', role: 'property', record: record.id });
+          const omit = <T,>(plans: Record<string, T>) => Object.fromEntries(Object.entries(plans).filter(([id]) => id !== record.id));
+          setStep13PlanDrafts(omit); setStep13PlanSelectedSvgs(omit); setSelectedPlanSvgs(omit);
+          setPlanDrafts(omit); setReferencePlanDrafts(omit);
+          setSetupDeleteId(null);
+        }} />;
+    })()}
+    {downloadRecovery && downloadRecovery.draftId === draft.id && downloadRecovery.revision === draft.revision && downloadRecovery.templateKey === templateKey &&
+      <dialog className="download-warning-dialog" ref={element => { if (element && !element.open) element.showModal(); }}
+        onCancel={() => setDownloadRecovery(null)} aria-labelledby="download-recovery-title">
+        <h2 id="download-recovery-title">{downloadRecovery.title}</h2>
+        <ul>{downloadRecovery.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>
+        <button autoFocus type="button" onClick={() => setDownloadRecovery(null)}>Cancel</button>
+        <button type="button" onClick={() => { setDownloadRecovery(null); downloadRecovery.retry(); }}>Retry</button>
+        {downloadRecovery.proceed && <button type="button" className="primary" onClick={() => {
+          setDownloadRecovery(null); downloadRecovery.proceed?.();
+        }}>{downloadRecovery.proceedLabel}</button>}
+      </dialog>}
     {downloadWarning && downloadWarning.draftId === draft.id && downloadWarning.revision === draft.revision && downloadWarning.templateKey === templateKey &&
         <dialog className="download-warning-dialog" ref={element => { if (element && !element.open) element.showModal(); }}
           onCancel={() => setDownloadWarning(null)} aria-labelledby="download-warning-title">
           <h2 id="download-warning-title">Review download issues</h2>
           <ul>{downloadWarning.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
-          {downloadWarning.kind === 'word' && <p>If the selected template cannot be rendered, the download will use the deed’s default template when available or include the entered details for review.</p>}
 
           <button type="button" autoFocus onClick={() => setDownloadWarning(null)}>Cancel</button>
           {notices.length > 0 && <button type="button" onClick={() => { setDownloadWarning(null); goto(8); }}>Find details to fix</button>}
@@ -1830,7 +1996,7 @@ export default function WizardApp() {
     />
     <UnverifiedReviewDialog review={pendingReviews[0] || null} onConfirm={confirmUnverified} onDismiss={dismissUnverified} />
     <a className="skip-link" href="#workspace-main">Skip to content</a>
-    <header className="app-top"><a href="#" className="brand" onClick={event => { event.preventDefault(); void showLibrary(); }}><span className="brand-mark" aria-hidden="true">D</span><span className="brand-name">DeedCraft <small>MULTI-INSTRUMENT</small></span></a><div className="header-actions"><button type="button" className="theme-toggle" onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}</button>{!libraryView && <IconButton icon={FolderOpen} label="Saved deeds" onClick={() => void showLibrary()} />}<LanguageToggle /><button className="new-deed" disabled={creatingDeed} aria-busy={creatingDeed} onClick={() => void createDeed()}><Plus size={16} aria-hidden="true" />{creatingDeed ? 'Preparing…' : 'New deed'}</button></div></header>
+    <header className="app-top"><a href="#" className="brand" onClick={event => { event.preventDefault(); void showLibrary(); }}><span className="brand-mark" aria-hidden="true">D</span><span className="brand-name">DeedCraft <small>MULTI-INSTRUMENT</small></span></a><div className="header-actions"><button type="button" className="theme-toggle" onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}</button>{!libraryView && <IconButton icon={FolderOpen} label="Saved deeds" onClick={() => void showLibrary()} />}{!accountMenu && <LanguageToggle />}{(accountAdmin || templateAdmin) && !templatesView && <button type="button" onClick={() => setTemplatesView(true)}>Manage templates</button>}<button className="new-deed" disabled={creatingDeed} aria-busy={creatingDeed} onClick={() => void createDeed()}><Plus size={16} aria-hidden="true" />{creatingDeed ? 'Preparing…' : 'New deed'}</button>{accountMenu}</div></header>
     {templateLibraryError && <p className="notice" role="alert">Shared template library: {templateLibraryError} <button onClick={() => void refreshPublishedTemplate()}>Retry</button></p>}
     {templatesView ? <TemplateLibrary onClose={() => setTemplatesView(false)} onPublished={() => void refreshPublishedTemplate()} /> : libraryView ? <main id="workspace-main" tabIndex={-1} className="saved-deeds-dashboard">
       <section className="draft-options" aria-labelledby="draft-options-title">
@@ -1885,13 +2051,13 @@ export default function WizardApp() {
         <GettingStartedGuide />
       </details>
     </main> : <div className="shell" data-step={step}>
-      <WorkflowNavigation steps={workflowSteps} current={step} completed={vm.doneIds} attention={notices.map(notice => notice.step)} title={deedDefinition.label} onNavigate={goto} onBack={goBack} />
+      <WorkflowNavigation steps={workflowSteps} current={step} statuses={vm.sectionStatuses} title={deedDefinition.label} onNavigate={goto} />
 
       <main id="workspace-main" tabIndex={-1} className="stage">
-        <p role="status">{saveStatus === 'saving' ? 'Saving…' : saveStatus === 'saved' ? 'Saved to your account' : 'Save failed'}</p>
+        <p role="status">{saveLabel}</p>
         {saveStatus === 'error' && <button type="button" onClick={() => void persist(snapshot()).catch(() => {})}>Retry save</button>}
         {storageError && <p className="notice" role="alert">{storageError}</p>}
-        {draft.sources.filter(source => source.error?.includes('Reading was interrupted')).map(source => <div className="notice" key={source.id} role="alert">Upload interrupted: {source.name}. <button type="button" onClick={() => retryUpload(source)}>Retry upload</button></div>)}
+        {draft.sources.filter(source => source.assignment?.role !== 'link' && source.error?.includes('Reading was interrupted')).map(source => <div className="notice" key={source.id} role="alert">Upload interrupted: {source.name}. <button type="button" onClick={() => retryUpload(source)}>Retry upload</button></div>)}
         <header className="compact-step-header">
           <button type="button" className="workflow-back" onClick={goBack}><ArrowLeft size={16} aria-hidden="true" /> Back</button>
           <div className="stage-head"><div className="step-title-line"><h1 id="workspace-title" tabIndex={-1}>{step < 0 ? 'Draft overview' : (workflowSteps.find(item => item.id === step)?.label || STEPS[step].label)}</h1><span className="step-position">{step < 0 ? 'Overview' : `Step ${displayedStep} of ${workflowSteps.length}`}</span></div>
@@ -1928,7 +2094,7 @@ export default function WizardApp() {
               <h3><span className="phase-icon">{phase === 1 ? <FolderOpen size={17} aria-hidden="true" /> : phase === 2 ? <LayoutGrid size={17} aria-hidden="true" /> : phase === 3 ? <Users size={17} aria-hidden="true" /> : <CircleCheck size={17} aria-hidden="true" />}</span><span>{['', 'Setup & sources', 'Property', hasPaymentStep(state.deedType) ? 'Parties & payments' : 'Parties', 'Review & finish'][phase]}</span><i /></h3>
               <div className="overview-grid">{workflowSteps.filter(s => s.phase === phase).map(s => (
                 <button key={s.id} type="button" className={`overview-card${vm.doneIds.includes(s.id) ? ' done' : ''}${s.id >= 10 ? ' optional' : ''}`} onClick={() => goto(s.id)}>
-                  <span className="overview-card-top"><b>{String(workflowSteps.indexOf(s) + 1).padStart(2, '0')}</b><em>{s.id >= 10 ? 'Optional plan' : vm.doneIds.includes(s.id) ? 'Complete' : 'To do'}</em></span>
+                  <span className="overview-card-top"><b>{String(workflowSteps.indexOf(s) + 1).padStart(2, '0')}</b><em>{vm.sectionStatuses[s.id]}</em></span>
                   <span className="overview-card-title">{s.label}</span>
                   <small>{s.sub}</small>
                   <span className="overview-card-arrow" aria-hidden="true">→</span>
@@ -1947,7 +2113,7 @@ export default function WizardApp() {
             const id = index === 0 ? (side === 'executant' ? state.primaryExecutantId : state.primaryClaimantId) || 'primary' : party.id;
             const count = state.partyPeopleByParty?.[partyKey(side, id)]?.representatives.length || 0;
             const open = notices.filter(n => n.step === (side === 'executant' ? 6 : 7)).length;
-            return <div className="party-summary" key={side + id}><b>{partyDisplayName(party.values, side) || 'Unnamed ' + side}</b><span>{party.values[side + 'PartyType'] || 'Individual'}{isEntity(party.values, side) ? ' · ' + count + ' representative(s)' : ''} · {open ? open + ' outstanding details on this side' : 'Complete'}</span><button type="button" className="quiet" onClick={() => goto(side === 'executant' ? 6 : 7)}>Edit {side}</button></div>;
+            return <div className="party-summary" key={side + id}><b>{partyDisplayName(party.values, side) || 'Unnamed ' + side}</b><span>{party.values[side + 'PartyType'] || 'Individual'}{isEntity(party.values, side) ? ' · ' + count + ' representative(s)' : ''} · {open ? open + ' outstanding details on this side' : vm.sectionStatuses[side === 'executant' ? 6 : 7]}</span><button type="button" className="quiet" onClick={() => goto(side === 'executant' ? 6 : 7)}>Edit {side}</button></div>;
           }))}</section></div>
           </div>
           </div>
@@ -1999,7 +2165,6 @@ export default function WizardApp() {
               <PlacementSlot sectionId="setup-property" anchorFieldId="category" position="before" />
               <ScheduleTypeControl editable partition={isPartition} municipal={municipalGift} key={activePropertyId} scheduleNumber={isPartition ? (draft.partitionData?.schedules.find(schedule => schedule.partIds.includes(activePropertyId))?.partIds.indexOf(activePropertyId) ?? 0) + 1 : setupPropertyIndex + 1} category={propertyRecords.find(record => record.id === activePropertyId)?.category || ''} stage={propertyRecords.find(record => record.id === activePropertyId)?.values[propertyRecords.find(record => record.id === activePropertyId)?.category === 'Flat' ? 'flatStage' : 'houseStage'] || ''} onChange={(value, stage) => { edit('property', activePropertyId, 'category', value); if (stage) edit('property', activePropertyId, value === 'Flat' ? 'flatStage' : 'houseStage', stage); }} /><PlacementSlot sectionId="setup-property" anchorFieldId="category" position="after" /><PlacementSlot sectionId="setup-property" />
               {!isPartition && <div className="setup-delete-area"><button type="button" className="setup-delete" onClick={() => setSetupDeleteId(activePropertyId)}>Delete Schedule {setupPropertyIndex + 1}</button></div>}
-              {setupDeleteId && step === 0 && !isPartition && <SetupDeleteDialog number={propertyRecords.findIndex(record => record.id === setupDeleteId) + 1} label={setupPropertyTypeLabel(propertyRecords.find(record => record.id === setupDeleteId)?.category || '', propertyRecords.find(record => record.id === setupDeleteId)?.values[propertyRecords.find(record => record.id === setupDeleteId)?.category === 'Flat' ? 'flatStage' : 'houseStage'])} finalSchedule={propertyRecords.length === 1} onCancel={() => setSetupDeleteId(null)} onDelete={() => { dispatch({ type: 'remove-record', role: 'property', record: setupDeleteId }); setSetupDeleteId(null); }} />}
               </div>
           </section>}
           </div>
@@ -2073,6 +2238,15 @@ export default function WizardApp() {
                   onField={(field, value) => { ensureRecord(); edit('link', record, field, value); }}
                   onUpload={files => { ensureRecord(); void runUpload(files, { role: 'link', record, propertyRecord: activePropertyId }, `phase1:${option.id}` as ExtractionProfile); }}
                   sources={draft.sources.filter(source => source.assignment?.role === 'link' && source.assignment.record === record)}
+                  uploadRecovery={draft.sources.filter(source => source.assignment?.role === 'link' && source.assignment.record === record && source.status === 'error').map(source =>
+                    <div className="notice" key={source.id}>
+                      <p role="alert">{source.name}. {source.error}{!sourceFiles[source.id]?.length && ' The original file is unavailable.'}</p>
+                      {sourceFiles[source.id]?.length ? <button type="button" onClick={() => retryUpload(source)}>Retry upload</button>
+                        : <><input type="file" hidden id={`reattach-${source.id}`} accept="image/*,.pdf,.docx" multiple onChange={event => {
+                          const files = Array.from(event.currentTarget.files || []);
+                          if (files.length) void runUpload(files, source.assignment, (source.profile || 'general') as ExtractionProfile, source);
+                        }} /><button type="button" onClick={() => document.getElementById(`reattach-${source.id}`)?.click()}>Reattach file</button></>}
+                    </div>)}
                   busy={!!sourceBusyFor('link', record)}
                   onDelete={() => clearLinkRecord(record)} />
               {option.id !== 'landLayoutLrs' && sectionRecords(option.id).at(-1) === record && <div className="add-document-row"><button type="button" className="quiet" onClick={() => addDocumentsAndOpenCard(() => [addLinkDocument(option.id)])}>+ Add another {option.id === 'linkDoc' ? 'Link Deed' : option.label}</button></div>}
@@ -2131,8 +2305,8 @@ export default function WizardApp() {
               propertyGroups.splice(boundaries + 1, 0, PROPERTY_DIMENSIONS);
             }
             const sectionNames = [...propertyGroups.map(group => group.title), ...(isHouseCategory(record.category) ? ['Structure Details'] : [])];
-            return <section className="panel property-schedule-card" key={record.id}>
-              <div className="property-card-heading"><span className="record-heading-icon"><House size={21} aria-hidden="true" /></span><div><h2>{isPartition ? partitionPartLabel(draft.partitionData, id) + ' · Property details' : multipleProperties ? `Schedule ${i + 1} · Property details` : 'Property details'}</h2></div><span className="record-kind">{isPartition ? partitionPartLabel(draft.partitionData, id) : `Schedule ${i + 1}`}</span>{!isPartition && <IconButton label={`Delete property schedule ${i + 1}`} onClick={() => dispatch({ type: 'remove-record', role: 'property', record: id })} />}</div>
+            return <section className="panel property-schedule-card" key={record.id} data-record-id={id}>
+              <div className="property-card-heading"><span className="record-heading-icon"><House size={21} aria-hidden="true" /></span><div><h2>{isPartition ? partitionPartLabel(draft.partitionData, id) + ' · Property details' : multipleProperties ? `Schedule ${i + 1} · Property details` : 'Property details'}</h2></div><span className="record-kind">{isPartition ? partitionPartLabel(draft.partitionData, id) : `Schedule ${i + 1}`}</span>{!isPartition && <IconButton label={`Delete property schedule ${i + 1}`} onClick={() => setSetupDeleteId(id)} />}</div>
               <ScheduleTypeControl partition={isPartition} municipal={municipalGift} scheduleNumber={i + 1} category={record.category} stage={record.values[record.category === 'Flat' ? 'flatStage' : 'houseStage'] || ''} onChange={(value, stage) => { edit('property', id, 'category', value); if (stage) edit('property', id, value === 'Flat' ? 'flatStage' : 'houseStage', stage); }} />
               {multipleProperties && <div className="add-document-row"><IconButton icon={Pencil} label={`Edit documents for property ${i + 1}`} onClick={() => { dispatch({ type: 'active-property', id }); goto(1); }} /></div>}
               <SourceFeedback sources={draft.sources.filter(s => s.assignment?.role === 'link' && (s.assignment.propertyRecord || 'primary') === id)} visibleFields={[...GROUPS.filter(g => g.step === 3).flatMap(g => g.fields.map(f => f.id)), 'category', 'unit']} />
@@ -2206,7 +2380,7 @@ export default function WizardApp() {
           <div className="payment-list-heading"><h3>Payment records</h3><span>Choose a method for each payment</span></div>
           {!state.payments.length && <div className="payment-empty"><CreditCard size={22} aria-hidden="true" /><div><strong>No payment records yet</strong></div></div>}
           {state.payments.map((p, i) => (
-            <div key={p.id}><RecordMove scope="payment" id={p.id} ids={state.payments.map(item => item.id)} onChange={ids => dispatch({ type: 'record-order', scope: 'payment', ids })} /><PaymentCard index={i} payment={p} canRemove={true}
+            <div key={p.id} data-record-id={p.id}><RecordMove scope="payment" id={p.id} ids={state.payments.map(item => item.id)} onChange={ids => dispatch({ type: 'record-order', scope: 'payment', ids })} /><PaymentCard index={i} payment={p} canRemove={true}
               vendors={paymentPartyOptions('executant', executantRecords)} vendees={paymentPartyOptions('claimant', claimantRecords)}
               onPatch={patch => patchPayment(p.id, patch)} onRemove={() => removePayment(p.id)} /></div>
           ))}
@@ -2266,7 +2440,9 @@ export default function WizardApp() {
             })}
             <AddPartyRecord noun={noun} onAdd={addPartyRecord(role)} />
           </>;
-          return role === 'executant' && !isPartition && !isRelease && !isReconveyance ? <SaleAuthorityEditor key={draft.id} state={state} principalIds={records} onRecordOrder={ids => dispatch({ type: 'record-order', scope: 'executant', ids })} onCapacityChange={changeCapacity} onDeleteAttorney={id => { const cleared = draftReducer(current.current, { type: 'remove-party', role: 'executant', record: id }); dispatch({ type: 'load', draft: { ...cleared, saleAuthority: { ...cleared.saleAuthority!, attorneys: cleared.saleAuthority!.attorneys.filter(item => item.id !== id) } } }); }} onChange={value => dispatch({ type: 'sale-authority', value })} onApplyGpa={(authority, result) => { try { const next = withReplacedExecutantOrder(current.current, applyGpaExtraction(current.current, authority, result)); setExtraPartyRecords(records => ({ ...records, executant: [] })); dispatch({ type: 'load', draft: next }); return ''; } catch (error) { return error instanceof Error ? error.message : 'Could not fill GPA principals.'; } }} onApplyPerson={(person, role, targetId) => { try { dispatch({ type: 'load', draft: applyAuthorityPerson(current.current, person, role, targetId) }); return ''; } catch (error) { return error instanceof Error ? error.message : 'Could not fill this role.'; } }}>{parties}</SaleAuthorityEditor> : parties;
+          return role === 'executant' && !isPartition && !isRelease && !isReconveyance ? <SaleAuthorityEditor key={draft.id} state={state} principalIds={records} onRecordOrder={ids => dispatch({ type: 'record-order', scope: 'executant', ids })} onCapacityChange={changeCapacity} onDeleteAttorney={id => { const attorney = current.current.saleAuthority?.attorneys.find(item => item.id === id);
+            if (!attorney || !window.confirm(`Remove executant attorney ${attorney.values.Name || 'with no name entered'}?`)) return;
+            const cleared = draftReducer(current.current, { type: 'remove-party', role: 'executant', record: id }); dispatch({ type: 'load', draft: { ...cleared, saleAuthority: { ...cleared.saleAuthority!, attorneys: cleared.saleAuthority!.attorneys.filter(item => item.id !== id) } } }); }} onChange={value => dispatch({ type: 'sale-authority', value })} onApplyGpa={(authority, result) => { try { const next = withReplacedExecutantOrder(current.current, applyGpaExtraction(current.current, authority, result)); setExtraPartyRecords(records => ({ ...records, executant: [] })); dispatch({ type: 'load', draft: next }); return ''; } catch (error) { return error instanceof Error ? error.message : 'Could not fill GPA principals.'; } }} onApplyPerson={(person, role, targetId) => { try { dispatch({ type: 'load', draft: applyAuthorityPerson(current.current, person, role, targetId) }); return ''; } catch (error) { return error instanceof Error ? error.message : 'Could not fill this role.'; } }}>{parties}</SaleAuthorityEditor> : parties;
         })()}
 
 
@@ -2274,7 +2450,7 @@ export default function WizardApp() {
           <section className="template-field-summary" aria-label="Configured template fields"><h2>Template fields</h2>{templateFieldResolution.instances.filter(instance => instance.field.placement).map(instance => <div key={`${instance.field.id}:${instance.record.scope}:${instance.record.id}`}><strong>{instance.record.label} — {instance.field.label}</strong><span>{instance.value || '____'}</span>{instance.error && <p role="alert">{instance.error}</p>}<button type="button" onClick={() => gotoTemplateField(instance)}>Edit in {PLACEMENT_CATALOG.find(step => step.id === instance.field.placement?.stepId)?.label}</button></div>)}</section>
           <div className="finish-banner"><span className="finish-banner-icon"><ListChecks size={26} aria-hidden="true" /></span><div><span className="finish-kicker">FINAL REVIEW</span><h2>Give your deed a final check</h2></div><div className="finish-banner-metric"><strong>{vm.checks.filter(c => c.ok).length}<span> / {vm.checks.length}</span></strong><span>readiness checks complete</span></div></div>
           {generalPoa && <section aria-label="GPA appointment recital"><h2>Appointment recital</h2><p>{poaValues(state)['Poa Appointment Recital']}</p>{poaRelationshipErrors(state).map(error => <p key={error} role="status">{error}</p>)}</section>}
-          <ReviewIssues steps={workflowSteps} issues={notices} onNavigate={goto} onNavigateIssue={issue => { const instance = templateFieldResolution.instances.find(instance => issue.id === `template:${instance.field.id}:${instance.record.scope}:${instance.record.id}`); if (instance) gotoTemplateField(instance); else goto(issue.step); }} /><details className="completed-checks"><summary>View all readiness checks · {vm.checks.filter(c => c.ok).length} of {vm.checks.length} complete</summary>
+          <ReviewIssues steps={workflowSteps} issues={notices} onNavigate={goto} onNavigateIssue={gotoIssue} canNavigateIssue={canNavigateIssue} /><details className="completed-checks"><summary>View all readiness checks · {vm.checks.filter(c => c.ok).length} of {vm.checks.length} complete</summary>
           <ul className="checks">{vm.checks.map((c: any) => <li key={c.label} className={c.ok ? 'ok' : ''}><span className="mark">{c.mark}</span><span><b>{c.label}</b><small>{c.note}</small></span></li>)}</ul>
           </details>
           <PreviewDetails className="schedule-review" summary={<>Read {scheduleMerges.length > 1 ? 'property schedules' : 'the property schedule'} <span>Preview the wording before download</span></>}>
@@ -2287,11 +2463,11 @@ export default function WizardApp() {
             <summary>Word template for this draft</summary>
             <div className="template-choices">
               <label className={templateMode === 'built-in' ? 'selected' : ''}>
-                <input type="radio" name="template-mode" checked={templateMode === 'built-in'} onChange={() => { setTemplateMode('built-in'); setDownload(null); setMessage(''); }} />
+                <input type="radio" name="template-mode" checked={templateMode === 'built-in'} onChange={() => { setTemplateMode('built-in'); setMessage(''); }} />
                 <span><b>Published / pinned template</b><small>{defaultPin?.name || `${instrumentTitle} template`}</small></span>
               </label>
               <label className={templateMode === 'custom' ? 'selected' : ''}>
-                <input type="radio" name="template-mode" checked={templateMode === 'custom'} onChange={() => { setTemplateMode('custom'); setDownload(null); setMessage(''); }} />
+                <input type="radio" name="template-mode" checked={templateMode === 'custom'} onChange={() => { setTemplateMode('custom'); setMessage(''); }} />
                 <span><b>My template</b><small>Use a compatible tagged Word template for this draft.</small></span>
               </label>
             </div>
@@ -2301,7 +2477,7 @@ export default function WizardApp() {
                 <button type="button" className="gold" disabled={validatingTemplate} onClick={() => templateInput.current?.click()}>{validatingTemplate ? 'Checking…' : customTemplate ? 'Replace template' : 'Upload .docx template'}</button>
                 <input ref={templateInput} type="file" disabled={validatingTemplate} accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={event => void chooseTemplate(event.target.files?.[0])} />
                 <button type="button" onClick={() => void downloadStarterTemplate()}>Download starter template</button>
-                {customTemplate && <IconButton label="Remove custom template" onClick={() => { templateValidationRevision.current++; setValidatingTemplate(false); setCustomTemplate(null); setDownload(null); setMessage(''); if (templateInput.current) templateInput.current.value = ''; }} />}
+                {customTemplate && <IconButton label="Remove custom template" onClick={() => { templateValidationRevision.current++; setValidatingTemplate(false); setCustomTemplate(null); setMessage(''); if (templateInput.current) templateInput.current.value = ''; }} />}
               </div>
               {customTemplate?.validation.valid && <div className="template-status valid"><b>{customTemplate.name}</b><span>Compatible — {customTemplate.validation.detectedPlaceholders.length} supported placeholders found.</span>{customTemplate.validation.omittedPlaceholders.length > 0 && <small>{customTemplate.validation.omittedPlaceholders.length} optional starter placeholders are omitted from this template.</small>}</div>}
               {customTemplate && !customTemplate.validation.valid && <div className="template-status invalid" role="alert"><b>{customTemplate.name} is not compatible</b><ul>{customTemplate.validation.errors.map(error => <li key={error}>{error}</li>)}</ul></div>}
@@ -2346,8 +2522,15 @@ export default function WizardApp() {
         {step === 9 && isPartition && <PartitionPreview state={state} source={activeTemplateSource} />}
         {step === 10 && !partitionCashActive && <section className="panel reference-plan-step">
           <div className="plan-download-actions">
-            <button type="button" disabled={exporting} onClick={() => void generate('pdf')}>{exporting ? 'Preparing…' : 'Download plan PDF'}</button>
+            <button type="button" disabled={exporting} onClick={() => void generatePlanPdf()}>{exporting ? 'Preparing…' : 'Download plan PDF'}</button>
             {message && <p role="status">{message}</p>}
+            {!!planPdfErrors.length && <div role="alert"><ul>{planPdfErrors.map(error => <li key={error.id || error.message}>{error.message} {error.id && <button type="button" onClick={() => {
+                const owner = draft.partitionData?.schedules.find(schedule => schedule.partIds.includes(error.id!));
+                if (owner) dispatch({ type: 'partition-select-schedule', id: owner.id });
+                dispatch({ type: 'active-property', id: error.id! });
+              }}>Open {planLabel(error.id)} in editor</button>}</li>)}</ul>
+              <button type="button" disabled={exporting} onClick={() => void generatePlanPdf()}>Retry plan PDF</button>
+            </div>}
           </div>
           {!isPartition && <div className="plan-schedule-tabs">{propertyIds.map((id, index) => <button key={id} className={id === activePropertyId ? 'primary' : ''} onClick={() => dispatch({ type: 'active-property', id })}>Schedule {index + 1}</button>)}</div>}
           <GuidedReferenceStep key={`${step}:${draft.id}:${activePropertyId}`} draftId={draft.id} scheduleId={activePropertyId} theme={theme}
@@ -2356,12 +2539,10 @@ export default function WizardApp() {
             onChange={doc => {
               setStep13PlanDrafts(old => ({ ...old, [activePropertyId]: doc }));
               invalidateGuidedAttachments([activePropertyId]);
-              setDownload(null);
             }}
             onUse={svg => {
               setSelectedPlanSvgs(old => ({ ...old, [activePropertyId]: svg }));
               setStep13PlanSelectedSvgs(old => ({ ...old, [activePropertyId]: svg }));
-              setDownload(null);
             }} />
         </section>}
 
@@ -2375,18 +2556,12 @@ export default function WizardApp() {
         </section>}
         {step >= 0 && step < 8 && notices.some(issue => issue.step === step) && <section id="step-review" className="notice" tabIndex={-1} aria-label="Details to check in this step">
           <strong>Details to check in this step</strong>
-          <ul>{notices.filter(issue => issue.step === step).map(issue => <li key={issue.id}><strong>{issue.label}:</strong> {issue.reason} <button type="button" className="quiet" onClick={() => {
-            const fields = [...document.querySelectorAll<HTMLElement>(`[data-deed-field="${CSS.escape(issue.id)}"] :is(input, select, textarea)`)].filter(field => field.getClientRects().length);
-            if (fields.length === 1) { fields[0].focus(); fields[0].scrollIntoView({ block: 'center' }); }
-            else document.getElementById('workspace-title')?.focus();
-          }}>Return to entry</button></li>)}</ul>
+          <ul>{notices.filter(issue => issue.step === step).map(issue => <li key={issue.id}><strong>{issue.label}:</strong> {issue.reason} {canNavigateIssue(issue) && <button type="button" className="quiet" onClick={() => gotoIssue(issue)}>Return to entry</button>}</li>)}</ul>
         </section>}
+        {step >= 0 && step < 9 && followingStep && <div className="workflow-forward">
+          <button type="button" className="workflow-next" onClick={() => goto(followingStep.id)}>{`Continue to ${followingStep.label} →`}</button>
+        </div>}
       </main>
-      {step >= 0 && <footer className="navigation">
-          <button type="button" onClick={goBack}>← Back</button>
-          <span><strong>Saved</strong></span>
-          {step < 9 && <button className="primary" onClick={() => goto(followingStep)}>{step === 0 ? `Continue to ${workflowSteps.find(item => item.id === followingStep)?.label || STEPS[followingStep]?.label}` : 'Next step'} →</button>}
-      </footer>}
     </div>}
   </div></TemplatePlacementSurface>;
 }

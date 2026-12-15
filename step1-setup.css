@@ -89,12 +89,9 @@
 .setup-delete-dialog { max-width:min(480px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain; }
 .setup-dialog-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:12px; }
 .wizard-app.modern-workspace .setup-step :is(summary,button):focus-visible, .setup-delete-dialog button:focus-visible { outline:2px solid var(--dc-gold); outline-offset:3px; }
-.wizard-app.modern-workspace .shell[data-step="0"] .navigation>button.primary { max-width:75%; min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.35; }
 @media(max-width:700px) {
   .wizard-app.modern-workspace .shell[data-step="0"] .stage .setup-step :is(input,select,textarea):not([type=checkbox],[type=radio],[type=file]) { font-size:16px!important; }
   .wizard-app.modern-workspace .setup-step .setup-schedule-chip { flex:1 1 130px; }
-  .wizard-app.modern-workspace .shell[data-step="0"] .navigation { gap:8px; }
-  .wizard-app.modern-workspace .shell[data-step="0"] .navigation>button.primary { max-width:72%; font-size:13px; padding:9px 12px; }
 }
 
 .wizard-app.modern-workspace .setup-step .partition-tabs button[aria-pressed="true"] { background:var(--dc-rule-soft); color:var(--dc-ink); border:2px solid var(--dc-ink); box-shadow:inset 0 -3px 0 var(--dc-ink); }

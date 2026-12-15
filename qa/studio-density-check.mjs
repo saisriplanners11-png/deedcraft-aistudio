@@ -58,7 +58,8 @@ try {
   console.log('Opened workspace');
   await page.getByRole('navigation',{name:'Deed steps',exact:true}).getByRole('button',{name:/1 Deed setup/}).click();
   async function checkFooter(label) {
-    const next = page.locator('.navigation').getByRole('button',{name:'Next step →',exact:true});
+    const next = page.locator('.workflow-next');
+    await next.scrollIntoViewIfNeeded();
     const geometry = await next.evaluate(el => {
       const r=el.getBoundingClientRect();
       const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
@@ -76,10 +77,11 @@ try {
     if ((await page.locator('.workflow-navigation').getAttribute('data-expanded'))!==String(expanded)) await page.getByRole('button',{name:expanded?'Expand deed steps':'Collapse deed steps',exact:true}).click();
     await page.locator('.stage').evaluate(el=>el.scrollTop=0);
     await checkFooter(`Market Value rail=${expanded}`);
+    await page.locator('.stage').evaluate(el=>el.scrollTop=0);
     const metrics=await page.locator('.stage').evaluate(el=>{
       const stage=el.getBoundingClientRect();
       const controls=[...el.querySelectorAll('input:not([type=checkbox]),select,textarea')];
-      const bottom=document.querySelector('.navigation').getBoundingClientRect().top;
+      const bottom=stage.bottom;
       return {stage:{x:stage.x,y:stage.y,width:stage.width,height:stage.height},firstFieldTop:controls[0]?.getBoundingClientRect().top,fullyVisibleFields:controls.filter(c=>{const r=c.getBoundingClientRect();return r.width>0&&r.top>=stage.top&&r.bottom<=bottom}).length};
     });
     console.log('Density',expanded,metrics);

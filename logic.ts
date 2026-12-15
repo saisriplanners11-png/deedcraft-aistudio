@@ -1,3 +1,4 @@
+import { titleAmendmentKind } from './title-amendments';
 import { partySharesEnabled, saleUndividedHistoryErrors } from './sale-options';
 import { SALE_FINAL_OPTIONS, saleFinalRecordErrors } from './sale-final-fields';
 import { partitionValuation, partitionCashErrors } from './partition';
@@ -48,6 +49,7 @@ export type MissingDetail = {
   reason: string;
   source: string;
   step: number;
+  target?: { fieldId: string; recordId?: string; propertyId?: string };
 };
 
 export type ValueRecord = {
@@ -330,6 +332,8 @@ const fieldLabel = (id: string) => ALL_FIELDS.find(field => field.id === id)?.la
 export function generationBlockers(state: AppState): MissingDetail[] {
   const f = state.form;
   const missing: MissingDetail[] = [];
+  const primaryLink = state.linkRecordsBySchedule.primary?.find(({ values }) => !titleAmendmentKind(values) &&
+    (values.linkOption === 'linkDoc' || (!values.linkOption && ['linkDocType', 'linkDocNo', 'linkDocDate', 'linkSro'].some(id => values[id]))));
   const displayLabel = (id: string) => {
     const base = fieldLabel(id);
     if (id.startsWith('executant')) return `Executant: ${base}`;
@@ -341,7 +345,11 @@ export function generationBlockers(state: AppState): MissingDetail[] {
     if (id === 'nearAdjacent' && !has(f.nearHNo) && !has(f.landmarkHNo)) return;
     if (id === 'plotNo' && state.category === 'Open Place') return;
     if (!has(id === 'stampValue' ? stampPaperValue(f) : f[id]) && !missing.some(item => item.id === id)) {
-      missing.push({ id, label: displayLabel(id), reason, source, step });
+      missing.push({ id, label: displayLabel(id), reason, source, step, target: id.startsWith('link') && !primaryLink ? undefined : {
+        fieldId: id,
+        recordId: id.startsWith('link') ? primaryLink?.id : step === 6 ? state.primaryExecutantId : step === 7 ? state.primaryClaimantId : undefined,
+        propertyId: step >= 1 && step <= 3 ? 'primary' : undefined,
+      } });
     }
   };
   const addStructureDetails = (details: StructureDetails | undefined, label: string, step: number, values: Record<string, string>) => {
@@ -420,19 +428,28 @@ export function generationBlockers(state: AppState): MissingDetail[] {
     FLAT_BOUNDARY_FIELDS.forEach(id => add(id, 'All four boundaries of the individual flat are required.', 'Flat plan, apartment record or manual entry.', 3));
   }
 
-  const addRecordField = (record: ValueRecord & { category?: string }, id: string, label: string, reason: string, source: string, step: number) => {
+  const addRecordField = (record: ValueRecord & { category?: string }, id: string, label: string, reason: string, source: string, step: number, propertyId = record.id) => {
     if (['plotNo', 'surveyNo', 'nearHNo', 'landmarkHNo', 'bearingHNo'].includes(id) && !has(record.values[id])) return;
     if (id === 'nearAdjacent' && !has(record.values.nearHNo) && !has(record.values.landmarkHNo)) return;
-    if (!has(record.values[id])) missing.push({ id: `${record.id}-${id}`, label, reason, source, step: ['bltNo', 'housePtinPairs'].includes(id) || (id === 'bearingHNo' && record.category !== 'Residential') ? 1 : step });
+    if (!has(record.values[id])) missing.push({ id: `${record.id}-${id}`, label, reason, source, target: { fieldId: id, recordId: record.id, propertyId: step <= 3 ? propertyId : undefined }, step: ['bltNo', 'housePtinPairs'].includes(id) || (id === 'bearingHNo' && record.category !== 'Residential') ? 1 : step });
   };
+  const propertyByLinkId = new Map(Object.entries(state.linkRecordsBySchedule).flatMap(([propertyId, records]) =>
+    records.map(record => [record.id, propertyId] as const)));
   state.additionalLinkDocuments.forEach((record, index) => {
     for (const id of ['linkDocType', 'linkDocNo', 'linkDocDate', 'linkSro']) {
-      addRecordField(record, id, `Link document ${index + 2}: ${fieldLabel(id)}`, 'Every linked title document must be recited completely.', 'Linked/title deed or manual entry.', 1);
+      addRecordField(record, id, `Link document ${index + 2}: ${fieldLabel(id)}`, 'Every linked title document must be recited completely.', 'Linked/title deed or manual entry.', 1, propertyByLinkId.get(record.id) || 'primary');
     }
   });
   if (state.deedType === 'Sale') for (const [index, property] of scheduleRecords(state).entries()) for (const record of linkDocumentRecordsForSchedule(state, property.id)) {
     for (const option of SALE_FINAL_OPTIONS.filter(option => record.values.linkOption === option.id || ((!record.values.linkOption || record.values.linkOption === 'linkDoc') && option.fields.some(field => !!record.values[field.id])))) {
-      for (const reason of saleFinalRecordErrors({...record.values,linkOption:option.id})) missing.push({id:'sale-final-'+record.id+'-'+option.id,label:'Schedule '+(index+1)+' · '+option.label,reason,source:'Link Deed & Enclosures',step:1});
+      const invalidFields: string[] = [];
+      for (const reason of saleFinalRecordErrors({ ...record.values, linkOption: option.id }, invalidFields)) {
+        missing.push({
+          id: 'sale-final-' + record.id + '-' + option.id, label: 'Schedule ' + (index + 1) + ' · ' + option.label,
+          reason, source: 'Link Deed & Enclosures', step: 1,
+          target: { fieldId: invalidFields[0], recordId: record.id, propertyId: property.id },
+        });
+      }
     }
   }
   for (const side of ['executant', 'claimant'] as const) {
@@ -450,7 +467,7 @@ export function generationBlockers(state: AppState): MissingDetail[] {
       for (const field of mobileFields) {
         if (values[field]?.trim() && !isMobileNumber(values[field])) {
           const label = `${side === 'executant' ? 'Executant' : 'Claimant'} ${index + 1}: ${fieldLabel(field)}`;
-          missing.push({ id: `${side}-${id}-${field}-invalid`, label, reason: `${label}. ${MOBILE_NUMBER_ERROR}`, source: 'Party details', step });
+          missing.push({ id: `${side}-${id}-${field}-invalid`, label, reason: `${label}. ${MOBILE_NUMBER_ERROR}`, source: 'Party details', step, target: { recordId: id, fieldId: field } });
         }
       }
       const required = entity ? entityRequiredFields(side, values[side + 'PartyType'] as PartyType) : ['Name', 'Relation', 'RelativeName', 'Dob', 'Occupation', 'Aadhaar', 'HNo', 'Village', 'Mandal', 'District', 'State', 'PinCode'].map(suffix => side + suffix);
@@ -540,7 +557,7 @@ export function generationBlockers(state: AppState): MissingDetail[] {
         : ['amount', 'refNo', 'bank', 'branch', 'date', 'payer', 'payee'];
       fields.forEach(name => {
         if (!has((payment as any)[name])) {
-          missing.push({ id: `payment-${payment.id}-${name}`, label: `Payment ${index + 1}: ${name === 'payer' ? 'Vendee' : name === 'payee' ? 'Vendor' : name}`, reason: 'The receipt clause requires a complete payment record.', source: 'Payment instrument or manual entry.', step: 5 });
+          missing.push({ id: `payment-${payment.id}-${name}`, label: `Payment ${index + 1}: ${name === 'payer' ? 'Vendee' : name === 'payee' ? 'Vendor' : name}`, reason: 'The receipt clause requires a complete payment record.', source: 'Payment instrument or manual entry.', step: 5, target: { fieldId: name, recordId: payment.id } });
         }
       });
     });
@@ -551,7 +568,8 @@ export function generationBlockers(state: AppState): MissingDetail[] {
     missing.push({ id: `conflict-${id}`, label: displayLabel(id), reason: 'Uploaded documents disagree about this value.', source: 'Review and choose the correct source value.', step: FIELD_STEPS[id] ?? (id.startsWith('executant') ? 6 : id.startsWith('claimant') ? 7 : 0) });
   }
   const invalid = (id: string, reason: string, step: number) => {
-    if (!missing.some(item=>item.id===id)) missing.push({id,label:displayLabel(id),reason,source:'Correct or manually enter the verified value.',step});
+    if (missing.some(item => item.id === id)) return;
+    missing.push({ id, label: displayLabel(id), reason, source: 'Correct or manually enter the verified value.', step });
   };
   const positive = (value: string | number) => !!value && Number.isFinite(Number(value)) && Number(value)>0;
   if (!positive(f.extentSqYards)) invalid('extentSqYards','A positive verified extent in Sq. Yards is required.',3);
@@ -559,10 +577,10 @@ export function generationBlockers(state: AppState): MissingDetail[] {
   if (f.structValue && (!Number.isFinite(Number(f.structValue)) || Number(f.structValue)<0)) invalid('structValue','Structure valuation must be a valid non-negative amount.',3);
   if (['Residential','Commercial','Flat'].includes(state.category)) add('structValue','A structure valuation is required for this category.','Valuation record or manual entry',3);
   if (!positive(f.consid)) invalid('consid','Final consideration must be a positive valid amount.',3);
-  if (hasPaymentStep(state.deedType) && state.payments.some(p=>!positive(p.amount))) invalid('payment-total','Every payment amount must be positive and valid.',4);
+  if (hasPaymentStep(state.deedType) && state.payments.some(p=>!positive(p.amount))) invalid('payment-total','Every payment amount must be positive and valid.',5);
   const total = state.payments.reduce((sum,p)=>sum+(Number(p.amount)||0),0);
   if (hasPaymentStep(state.deedType) && positive(f.consid) && state.payments.length && Math.round(total*100)!==Math.round(Number(f.consid)*100)) {
-    invalid('payment-total',total>Number(f.consid)?'Payments exceed final consideration.':'Payments must exactly equal final consideration before generation.',4);
+    invalid('payment-total',total>Number(f.consid)?'Payments exceed final consideration.':'Payments must exactly equal final consideration before generation.',5);
   }
   if (state.deedType === 'Deed Of Reconvayance') {
     const omitted = /govtRate|consid|structValue|structureDetails|bltNo|constructionDescription|taxesPerAnnum|annualRentalValue|tapConnectionNo|metersNo|payment|(?:vendor|vendee)-share-/i;
@@ -705,7 +723,7 @@ export function dismissConflicts(state: AppState, ids?: string[]): Partial<AppSt
 
 export type ViewModel = ReturnType<typeof buildViewModel>;
 
-export function buildViewModel(state: AppState, setState: (patch: Partial<AppState>) => void, templateFields: TemplateFieldInstance[] = []) {
+export function buildViewModel(state: AppState, setState: (patch: Partial<AppState>) => void, templateFields: TemplateFieldInstance[] = [], additionalNotices: MissingDetail[] = []) {
   const f = state.form;
   const set = (patch: Partial<AppState>) => setState(patch);
   const setField = (id: string, value: string) => {
@@ -807,13 +825,15 @@ export function buildViewModel(state: AppState, setState: (patch: Partial<AppSta
   const filled = applicable.filter(x => has(f[x.id])).length + additional.filter(instance => instance.value.trim() && !instance.error).length;
   const pct = applicableCount ? Math.round((filled / applicableCount) * 100) : 0;
 
+  const blockers: MissingDetail[] = [...generationBlockers(state), ...additionalNotices, ...placed.filter(instance => instance.error).map(instance => ({ id: `template:${instance.field.id}:${instance.record.scope}:${instance.record.id}`, label: `${instance.record.label} — ${instance.field.label}`, reason: instance.error!, source: 'Template field', step: placementStepIndex(instance.field.placement)! }))];
+  const attention = new Set(blockers.map(issue => issue.step));
   const stepIsDone = (id: number) => {
-    if (placed.some(instance => placementStepIndex(instance.field.placement) === id && instance.error)) return false;
+    if (attention.has(id)) return false;
     if (id === 0) return !!(state.deedType && state.category && state.draft);
     if (id === 4 && state.deedType === 'Deed Of Reconvayance') return !reconveyanceErrors(state).length && !!stampPaperValue(f);
     if (id === 5) return payMatched;
     if (id === 3) return !!state.scheduleText;
-    if (id === 6 || id === 7) return !generationBlockers(state).some(item => item.step === id);
+    if (id === 6 || id === 7) return true;
     const gs = groupsForStep(id, state.category);
     if (gs.length) {
       const fs = gs.flatMap(g => g.fields).filter(x => !x.derived);
@@ -822,27 +842,29 @@ export function buildViewModel(state: AppState, setState: (patch: Partial<AppSta
     return false;
   };
   const workflowSteps = stepsFor(state.deedType);
-  const doneIds = workflowSteps.filter((s: any) => stepIsDone(s.id)).map((s: any) => s.id);
+  const sectionStatuses = Object.fromEntries(workflowSteps.map(({ id }) => [id,
+    attention.has(id) ? 'Needs review' : stepIsDone(id) ? 'Complete' : id >= 10 ? 'Optional' : 'To complete',
+  ]));
+  const doneIds = workflowSteps.filter(({ id }) => sectionStatuses[id] === 'Complete').map(({ id }) => id);
 
   // ---- readiness checks ----------------------------------------------------
   const checks = [
-    { label: 'Deed setup chosen', ok: !!state.deedType, note: 'Selects the approved instrument and draft form' },
-    { label: 'Property schedules typed', ok: scheduleRecords(state).every(record => !!record.category), note: 'Each schedule selects its own legal wording and fields' },
-    { label: 'Link document recited', ok: !!(f.linkDocNo && f.linkDocDate), note: 'Title flow must be traceable' },
-    { label: 'Jurisdiction complete', ok: !!(f.district && f.mandal && f.village && f.sro), note: 'Determines the registering office' },
-    { label: 'Extent and boundaries entered', ok: hasExtent && !!(f.boundaryNorth && f.boundarySouth && f.boundaryEast && f.boundaryWest)
+    { label: 'Deed setup chosen', ok: stepIsDone(0), note: 'Selects the approved instrument and draft form' },
+    { label: 'Property schedules typed', ok: !attention.has(0) && scheduleRecords(state).every(record => !!record.category), note: 'Each schedule selects its own legal wording and fields' },
+    { label: 'Link document recited', ok: stepIsDone(1), note: 'Title flow must be traceable' },
+    { label: 'Jurisdiction complete', ok: stepIsDone(2), note: 'Determines the registering office' },
+    { label: 'Extent and boundaries entered', ok: !attention.has(3) && hasExtent && !!(f.boundaryNorth && f.boundarySouth && f.boundaryEast && f.boundaryWest)
         && (state.category !== 'Flat' || FLAT_BOUNDARY_FIELDS.every(id => !!f[id])),
       note: state.category === 'Flat' ? 'All four apartment and all four flat abutments are required' : 'All four abutments are required' },
-    { label: 'Valuation entered', ok: hasBase, note: 'Duty is computed on the higher of the two' },
-    ...(hasPaymentStep(state.deedType) || state.deedType === 'Gift' ? [{ label: state.deedType === 'Gift' ? 'Gift without monetary consideration' : 'Consideration fully received', ok: state.deedType === 'Gift' || payMatched, note: state.deedType === 'Gift' ? 'Consideration is Nil' : 'Payments must total the consideration' }] : []),
+    { label: 'Valuation entered', ok: !attention.has(4) && hasBase, note: 'Duty is computed on the higher of the two' },
+    ...(hasPaymentStep(state.deedType) || state.deedType === 'Gift' ? [{ label: state.deedType === 'Gift' ? 'Gift without monetary consideration' : 'Consideration fully received', ok: state.deedType === 'Gift' || stepIsDone(5), note: state.deedType === 'Gift' ? 'Consideration is Nil' : 'Payments must total the consideration' }] : []),
     { label: 'Executant details complete', ok: stepIsDone(6), note: 'Identity and capacity of the vendor' },
     { label: 'Claimant details complete', ok: stepIsDone(7), note: 'Identity of the purchaser' },
-    { label: 'Schedule of property composed', ok: !!state.scheduleText, note: 'Reads into the deed verbatim' },
+    { label: 'Schedule of property composed', ok: stepIsDone(3), note: 'Reads into the deed verbatim' },
     ...[...new Set(placed.map(instance => placementStepIndex(instance.field.placement)))].map(id => ({ label: `Template fields — ${STEPS[id!]?.label}`, ok: !placed.some(instance => placementStepIndex(instance.field.placement) === id && instance.error), note: 'Complete required fields in their configured step' })),
   ].filter(c => state.deedType !== 'Deed Of Reconvayance' || !['Valuation entered','Consideration fully received'].includes(c.label)).concat(state.deedType === 'Deed Of Reconvayance' ? [{ label: 'Repayment amounts complete', ok: !reconveyanceErrors(state).length, note: 'Principal plus interest with complete mortgage records' }] : []).map(c => ({ ...c, mark: c.ok ? '✓' : '!' }));
 
   const openCount = checks.filter(c => !c.ok).length;
-  const blockers = [...generationBlockers(state), ...placed.filter(instance => instance.error).map(instance => ({ id: `template:${instance.field.id}:${instance.record.scope}:${instance.record.id}`, label: `${instance.record.label} — ${instance.field.label}`, reason: instance.error!, source: 'Template field', step: placementStepIndex(instance.field.placement)! }))];
 
   const cur = STEPS[state.step];
   const partyName = (side: 'executant' | 'claimant') => partyDisplayName(f, side);
@@ -957,7 +979,7 @@ export function buildViewModel(state: AppState, setState: (patch: Partial<AppSta
     pctLabel: pct + '%',
     filled,
     applicableCount,
-    doneIds,
+    doneIds, sectionStatuses,
     checks,
     openCount,
     ready: openCount === 0 && blockers.length === 0,

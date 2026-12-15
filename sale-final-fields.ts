@@ -27,12 +27,16 @@ export const SALE_FINAL_OPTIONS: LinkOption[] = [
   ] },
 ];
 
-export function saleFinalRecordErrors(values: Record<string,string>): string[] {
+export function saleFinalRecordErrors(values: Record<string,string>, invalidFields?: string[]): string[] {
   const option = SALE_FINAL_OPTIONS.find(item => item.id === values.linkOption);
   if (!option || !option.fields.some(field => !!values[field.id]?.trim())) return [];
   const missing: string[] = [];
+  const report = (id: string, qualifier = '') => {
+    missing.push(qualifier + option.fields.find(field => field.id === id)!.label);
+    invalidFields?.push(id);
+  };
   const require = (ids: string[]) => {
-    for (const id of ids) if (!values[id]?.trim()) missing.push(option.fields.find(field => field.id === id)!.label);
+    for (const id of ids) if (!values[id]?.trim()) report(id);
   };
   if (option.id === 'previousRegisteredDeed' || option.id === 'earlierRegisteredDeed') {
     const prefix = option.id === 'previousRegisteredDeed' ? 'previous' : 'earlier';
@@ -42,7 +46,7 @@ export function saleFinalRecordErrors(values: Record<string,string>): string[] {
     if (values.otherOriginalJointPurchasers || values.originalAcquisitionExtent) require(['otherOriginalJointPurchasers','originalAcquisitionExtent']);
     if (values.historicalVendorShare || values.historicalVendorShareExtent) require(['historicalVendorShare','historicalVendorShareExtent']);
   }
-  for (const field of option.fields) if (field.type === 'date' && values[field.id] && !deedDate(values[field.id])) missing.push('valid '+field.label);
-  for (const id of ['originalAcquisitionExtent','historicalVendorShareExtent']) if (values[id] && (!/^\d+(?:\.\d+)?$/.test(values[id].trim()) || Number(values[id]) <= 0)) missing.push('positive '+option.fields.find(field => field.id === id)!.label);
+  for (const field of option.fields) if (field.type === 'date' && values[field.id] && !deedDate(values[field.id])) report(field.id, 'valid ');
+  for (const id of ['originalAcquisitionExtent','historicalVendorShareExtent']) if (values[id] && (!/^\d+(?:\.\d+)?$/.test(values[id].trim()) || Number(values[id]) <= 0)) report(id, 'positive ');
   return missing.length ? [option.label+': enter '+[...new Set(missing)].join(', ')+'.'] : [];
 }

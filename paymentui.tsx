@@ -31,7 +31,7 @@ function PInput({
   const hintId = useId();
   const errorId = useId();
   return (
-    <PlacementAnchor sectionId="payment-records" fieldId={fieldId || label}><label className="deed-field payment-field" style={css(`grid-column:span ${span};display:flex;flex-direction:column;gap:5px;min-width:0`)}>
+    <PlacementAnchor sectionId="payment-records" fieldId={fieldId || label}><label className="deed-field payment-field" data-deed-field={fieldId} style={css(`grid-column:span ${span};display:flex;flex-direction:column;gap:5px;min-width:0`)}>
       <span style={css('display:flex;align-items:baseline;gap:7px;flex-wrap:wrap')}>
         <span style={css(`font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:${C.mutedSoft}`)}>
           {label}
@@ -105,7 +105,7 @@ function PaymentPartyField({ fieldId, label, value, partyIds, options, onChange 
     closeMenu();
   }
 
-  return <div className="payment-party-field">
+  return <div className="payment-party-field" data-deed-field={fieldId}>
     <PlacementAnchor sectionId="payment-records" fieldId={fieldId}>
       <fieldset className="payment-party-options" onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) closeMenu();

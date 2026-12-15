@@ -6,6 +6,6 @@ import './studio-theme';
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <AccountGate><App /></AccountGate>
+    <AccountGate preserveWorkspace><App /></AccountGate>
   </React.StrictMode>
 );

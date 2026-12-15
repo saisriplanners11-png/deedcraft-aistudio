@@ -1,5 +1,5 @@
 import './account-gate.css';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LogOut, UserRound, ShieldCheck } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { auth } from './account';
@@ -9,7 +9,10 @@ import { AccountPolicies } from './account-policies';
 import { AccountAdmin } from './account-admin';
 import { LanguageToggle } from './ui-language/LanguageToggle';
 
-export function AccountGate({ children }: { children: ReactNode }) {
+export const AccountAdminAccess = createContext(false);
+export const DraftingAccountMenu = createContext<ReactNode>(null);
+
+export function AccountGate({ children, preserveWorkspace = false }: { children: ReactNode; preserveWorkspace?: boolean }) {
   const [active, setActive] = useState<Session | null | undefined>(undefined);
   const [mode, setMode] = useState('Sign in');
   const [notice, setNotice] = useState('');
@@ -18,7 +21,8 @@ export function AccountGate({ children }: { children: ReactNode }) {
   const [editingProfile, setEditingProfile] = useState(false);
   const [verificationEmail, setVerificationEmail] = useState('');
   const [accepted, setAccepted] = useState(false);
-  const [admin, setAdmin] = useState<boolean | undefined>(undefined);
+  const [admin, setAdmin] = useState<boolean | 'error' | undefined>(undefined);
+  const [adminAttempt, setAdminAttempt] = useState(0);
   const adminPage = new URLSearchParams(location.search).get('admin') === '1';
   const [workspaceRequested, setWorkspaceRequested] = useState(() =>
     new URLSearchParams(location.search).get('workspace') === '1' || !['/', '/index.html'].includes(location.pathname));
@@ -40,11 +44,15 @@ export function AccountGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let current = true;
-    if (active) void auth!.rpc('is_account_admin').then(({ data, error }) => {
-      if (current) setAdmin(!error && data === true);
-    });
-    return () => { current = false; };
-  }, [active?.user.id, active?.access_token]);
+    const controller = new AbortController();
+    if (active) {
+      if (adminPage) setAdmin(undefined);
+      void Promise.resolve(auth!.rpc('is_account_admin').abortSignal(AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]))).then(({ data, error }) => {
+        if (current) setAdmin(error || typeof data !== 'boolean' ? 'error' : data);
+      }).catch(() => { if (current) setAdmin('error'); });
+    }
+    return () => { current = false; controller.abort(); };
+  }, [active?.user.id, active?.access_token, adminAttempt]);
 
   const policy = new URLSearchParams(location.search).get('policy');
   const redirectAdmin = !!active && admin === true && !workspaceRequested && !adminPage
@@ -69,18 +77,19 @@ export function AccountGate({ children }: { children: ReactNode }) {
 
   if (!auth) return <main>DeedCraft account service needs configuration.</main>;
   if (active === undefined) return <main role="status">Checking your session…</main>;
-  if (active && mode !== 'Update password' && (admin === undefined || redirectAdmin)) return <main role="status">Opening your workspace…</main>;
-  if (active && mode !== 'Update password' && editingProfile) {
+  if (active && mode !== 'Update password' && !adminPage && (admin === undefined || redirectAdmin)) return <main role="status">Opening your workspace…</main>;
+  if (active && mode !== 'Update password' && editingProfile && !preserveWorkspace) {
     return <AccountProfileForm key={active.user.id} user={active.user} onDone={() => setEditingProfile(false)} />;
   }
   if (active && mode !== 'Update password' && adminPage) {
     if (admin === undefined) return <main role="status">Checking administrator access…</main>;
+    if (admin === 'error') return <main className="dc-policy"><h1>Could not check administrator access</h1><p role="alert">The account service could not confirm your permissions. Try the check again.</p><button onClick={() => setAdminAttempt(attempt => attempt + 1)}>Retry access check</button> <a href="/?workspace=1">Open drafting workspace</a></main>;
     if (!admin) return <main className="dc-policy"><h1>Administrator access required</h1><p>This account does not have access to the admin dashboard.</p><a href="/">Return to your workspace</a><p><button disabled={busy} onClick={() => void run(() => auth.auth.signOut())}>Sign out to use an admin account</button></p></main>;
   }
-  if (active && mode !== 'Update password') return <div key={active.user.id} className="dc-account-workspace">
-    <nav className="dc-account-bar" aria-label="Account">
-      {(adminPage || !['/', '/index.html'].includes(location.pathname)) && <LanguageToggle />}
-      {admin && <a className="dc-account-button dc-account-profile" href="/?admin=1"><ShieldCheck size={18} aria-hidden="true" /> Admin dashboard</a>}
+  if (active && mode !== 'Update password') {
+    const drafting = preserveWorkspace && !adminPage;
+    const actions = <>
+      {admin === true && <a className="dc-account-button dc-account-profile" href="/?admin=1"><ShieldCheck size={18} aria-hidden="true" /> Admin dashboard</a>}
       <span className="dc-account-email">{active.user.email}</span>
       <button className="dc-account-button dc-account-profile" disabled={busy} onClick={() => setEditingProfile(true)}>
         <UserRound size={18} aria-hidden="true" /> <span>Profile</span>
@@ -88,10 +97,45 @@ export function AccountGate({ children }: { children: ReactNode }) {
       <button className="dc-account-button dc-account-signout" disabled={busy} onClick={() => void run(() => auth.auth.signOut())}>
         <LogOut size={18} aria-hidden="true" /> <span>{busy ? 'Signing out…' : 'Sign out'}</span>
       </button>
+    </>;
+    const accountMenu = <details className="dc-drafting-account"
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+      }}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || !event.currentTarget.open) return;
+        event.stopPropagation();
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector('summary')?.focus();
+      }}>
+      <summary className="dc-account-button" aria-label="Account and language" title="Account and language">
+        <UserRound size={18} aria-hidden="true" /><span>Account</span>
+      </summary>
+      <div className="dc-drafting-account-panel">
+        <LanguageToggle />
+        {actions}
+      </div>
+    </details>;
+    return <div key={active.user.id} className="dc-account-workspace">
+    {editingProfile && <AccountProfileForm key={active.user.id} homeHref={adminPage ? '/?admin=1' : '/?workspace=1'} user={active.user} onDone={() => setEditingProfile(false)} />}
+    <div hidden={editingProfile}>
+    {(!drafting || notice || admin === 'error') && <nav className="dc-account-bar" aria-label="Account">
+      {!drafting && <>
+        {(adminPage || !['/', '/index.html'].includes(location.pathname)) && <LanguageToggle />}
+        {preserveWorkspace && adminPage && admin === true && <a className="dc-account-button dc-account-profile" href="/?workspace=1&templates=1">Manage templates</a>}
+        {actions}
+      </>}
       {notice && <span className="dc-account-notice" role="status">{notice}</span>}
-    </nav>
-    {adminPage ? <AccountAdmin onBack={() => location.assign('/?workspace=1')} /> : children}
+      {preserveWorkspace && !adminPage && admin === 'error' && <span className="dc-account-notice" role="alert">
+        Could not check administrator access. <button type="button" onClick={() => { setWorkspaceRequested(true); setAdminAttempt(attempt => attempt + 1); }}>Retry access check</button>
+      </span>}
+    </nav>}
+    {adminPage ? <AccountAdmin onBack={() => location.assign('/?workspace=1')} /> : <AccountAdminAccess.Provider value={admin === true}>
+      <DraftingAccountMenu.Provider value={drafting ? accountMenu : null}>{children}</DraftingAccountMenu.Provider>
+    </AccountAdminAccess.Provider>}
+    </div>
   </div>;
+  }
 
   return <main className="dc-auth">
     <section className="dc-auth-intro">

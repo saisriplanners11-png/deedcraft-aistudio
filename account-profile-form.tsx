@@ -5,7 +5,7 @@ import type { User } from '@supabase/supabase-js';
 import { auth } from './account';
 import { accountReady, POLICY_VERSION, profileFor, type AccountProfile } from './account-profile';
 
-export function AccountProfileForm({ user, onDone }: { user: User; onDone: () => void }) {
+export function AccountProfileForm({ user, onDone, homeHref = '/' }: { user: User; onDone: () => void; homeHref?: string }) {
   const [current, setCurrent] = useState(user);
   const [profile, setProfile] = useState(() => profileFor(user));
   const [nextEmail, setNextEmail] = useState('');
@@ -47,7 +47,7 @@ export function AccountProfileForm({ user, onDone }: { user: User; onDone: () =>
     <section className="dc-auth-panel" aria-labelledby="dc-profile-title">
       <nav className="dc-profile-nav" aria-label="Profile navigation">
         <button type="button" onClick={onDone}><ArrowLeft size={18} aria-hidden="true" /> Back</button>
-        <a href="/"><House size={18} aria-hidden="true" /> Home</a>
+        <a href={homeHref}><House size={18} aria-hidden="true" /> Home</a>
         <LanguageToggle />
       </nav>
       <h1 id="dc-profile-title">Your profile</h1>

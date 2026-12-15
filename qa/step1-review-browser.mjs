@@ -105,10 +105,10 @@ try {
  const long=await seed('ordinary-plot',0);const longDraft=drafts.get(long).body.draft;longDraft.propertyIds=['long-property'];longDraft.activePropertyId='long-property';longDraft.manual['property|long-property|category']='Very long saved property description with identifiers and a name that needs to wrap comfortably on mobile';await open();
  await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);await type().scrollIntoViewIfNeeded();await page.screenshot({path:'tmp/step1-review/long-name-mobile.png'});
  for(const instrument of ['sale','gift','power_of_attorney','reconveyance','release','partition','agreement_of_sale']) {
-   await page.locator('#setup-instrument').selectOption(instrument);await page.locator('.navigation button.primary').filter({hasText:'Continue to Link Deed & Enclosures'}).waitFor();
-   if(instrument==='gift') {await page.locator('#setup-variant').selectOption('municipal-gift');await page.locator('.setup-municipal-guidance').waitFor();await page.locator('.navigation button.primary').filter({hasText:'Continue to Link Deed & Enclosures'}).waitFor();}
+   await page.locator('#setup-instrument').selectOption(instrument);await page.locator('.workflow-next').filter({hasText:'Continue to Link Deed & Enclosures'}).waitFor();
+   if(instrument==='gift') {await page.locator('#setup-variant').selectOption('municipal-gift');await page.locator('.setup-municipal-guidance').waitFor();await page.locator('.workflow-next').filter({hasText:'Continue to Link Deed & Enclosures'}).waitFor();}
    if(instrument==='partition')await page.locator('#setup-partition').waitFor();
  }
- await page.locator('.navigation button.primary').click();await page.getByRole('heading',{name:'Link Deed & Enclosures',exact:true}).waitFor();await page.locator('.navigation button.primary').filter({hasText:'Next step'}).waitFor();
+ await page.locator('.workflow-next').click();await page.getByRole('heading',{name:'Link Deed & Enclosures',exact:true}).waitFor();await page.locator('.workflow-next').filter({hasText:'Continue to Jurisdiction'}).waitFor();
  assert.deepEqual(errors,[]);console.log('PASS desktop/mobile 320/390/1440; summary focus, type changes, incomplete draft, switching, keyboard reorder, modal focus/Escape/cancel/confirm, final reset, instrument destinations and unchanged later labels.');assertionsPassed=true;
 }catch(e){console.log(await page.locator('body').innerText());await page.screenshot({path:'tmp/step1-review/failure.png'});throw e;}finally{tearingDown=true;await browser.close();}

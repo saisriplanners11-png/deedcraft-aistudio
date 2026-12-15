@@ -6,6 +6,7 @@ const origin = process.env.STUDIO_QA_ORIGIN || 'http://127.0.0.1:5173';
 const browser = await chromium.launch({ channel: 'chrome', headless: true, ignoreDefaultArgs: ['--headless=old'], args: ['--headless=new'] });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await context.newPage();
+await page.routeWebSocket(url => url.host === new URL(origin).host, () => {});
 page.setDefaultTimeout(60000);
 const errors = [];
 let assertionsPassed = false;
@@ -61,11 +62,20 @@ try {
   await page.getByRole('button',{name:'Documents',exact:false}).first().click();
   await page.locator('.workflow-navigation').waitFor();
   const steps=page.locator('.workflow-steps button');
-  const toggle=page.locator('.app-top .ui-language-toggle');
-  assert.equal(await page.locator('.workflow-navigation .ui-language-toggle,.dc-account-bar .ui-language-toggle').count(),0,'The language switch belongs in the top toolbar');
-  const setLanguage=async language=>{if((await toggle.getAttribute('data-language'))!==language) await toggle.click();assert.equal(await page.locator('html').getAttribute('lang'),language);};
-  const next=page.locator('.navigation>button').last();
+  const account=page.locator('.app-top .dc-drafting-account > summary');
+  const toggle=page.locator('.dc-drafting-account .ui-language-toggle');
+  assert.equal(await page.locator('.workflow-navigation .ui-language-toggle,.dc-account-bar .ui-language-toggle').count(),0,'The language switch belongs in the Account menu');
+  const setLanguage=async language=>{
+    if((await toggle.getAttribute('data-language'))!==language) {
+      await account.click();
+      await toggle.click();
+      await page.keyboard.press('Escape');
+    }
+    assert.equal(await page.locator('html').getAttribute('lang'),language);
+  };
+  const next=page.locator('.workflow-next');
   async function checkFooter(label) {
+    await next.scrollIntoViewIfNeeded();
     assert.equal(await next.evaluate(el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.top>=0&&r.bottom<=innerHeight&&r.right<=innerWidth&&(hit===el||el.contains(hit));}),true,`${label}: footer covered`);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${label}: page overflow`);
   }
@@ -115,12 +125,14 @@ try {
   await setLanguage('en');
   assert.equal(await page.locator('#workspace-title').textContent(),'Market Value');
   assert.equal(await consideration.inputValue(),'12,34,567');
+  await account.click();
   await toggle.focus();
   await page.keyboard.press('Space');
   assert.equal(await page.locator('html').getAttribute('lang'),'te','The switch supports the keyboard');
   assert.notEqual(await toggle.locator('.ui-language-thumb').evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
+  await page.keyboard.press('Escape');
   assert.equal(await page.locator('.app-top').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 241, 226)');
-  assert.equal(await page.locator('.navigation').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 237, 218)');
+  assert.equal(await next.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
   await page.setViewportSize({width:390,height:844});
   await checkFooter('Telugu mobile');
   await page.locator('.theme-toggle').click();
@@ -139,7 +151,7 @@ try {
   await plan.locator('html[lang=te]').waitFor();
   await page.reload();
   assert.equal(await page.locator('html').getAttribute('lang'),'te','Language preference should survive reload');
-  await toggle.waitFor();
+  await toggle.waitFor({state:'attached'});
   // Other same-origin app windows and the embedded plan inherit and track the preference.
   const other=await context.newPage();
   other.on('pageerror',error=>console.log('Other app error',error.message));
@@ -147,7 +159,7 @@ try {
   await other.goto(origin+'/applications/index.html');
   await other.locator('.ui-language-toggle[data-language=te]').waitFor();
   await other.locator('.ui-language-toggle').click();
-  await page.locator('.app-top .ui-language-toggle[data-language=en]').waitFor();
+  await page.locator('.dc-drafting-account .ui-language-toggle[data-language=en]').waitFor({state:'attached'});
   await other.close();
   assert.deepEqual(errors,[]);
   assertionsPassed=true;

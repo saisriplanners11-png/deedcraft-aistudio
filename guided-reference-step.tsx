@@ -3,13 +3,19 @@ import type { PlanDocument } from './step13-reference-plan/src/types';
 import { samePlan } from './step13-reference-plan/src/draft-sync';
 import { isGuidedPlan } from './guided-reference-integration';
 
-export function GuidedReferenceStep({ draftId, scheduleId, seed, doc, selected, onChange, onUse, theme = 'light' }: {
+export function GuidedReferenceStep(props: Omit<React.ComponentProps<typeof GuidedReferenceFrame>, 'onRetry'>) {
+  const [attempt, setAttempt] = useState(0);
+  return <GuidedReferenceFrame key={attempt} {...props} onRetry={() => setAttempt(value => value + 1)} />;
+}
+
+function GuidedReferenceFrame({ draftId, scheduleId, seed, doc, selected, onChange, onUse, onRetry, theme = 'light' }: {
   draftId: string; scheduleId: string; seed: PlanDocument; doc?: PlanDocument; selected: boolean;
-  onChange: (doc: PlanDocument) => void; onUse: (svg: string) => void; theme?: 'light' | 'dark';
+  onRetry: () => void; onChange: (doc: PlanDocument) => void; onUse: (svg: string) => void; theme?: 'light' | 'dark';
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [sessionId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
+  const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const revision = useRef(0);
   const lastSeed = useRef<PlanDocument | undefined>(undefined);
@@ -30,6 +36,13 @@ export function GuidedReferenceStep({ draftId, scheduleId, seed, doc, selected, 
   useEffect(() => send('deedcraft:guided-plan-theme', { theme }), [theme]);
 
   useEffect(() => {
+    if (ready || failed) return;
+    const timeout = window.setTimeout(() => setFailed(true), 15000);
+    return () => window.clearTimeout(timeout);
+  }, [ready, failed]);
+
+  useEffect(() => {
+    if (failed) return;
     const receive = (event: MessageEvent) => {
       const data = event.data;
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow
@@ -58,16 +71,19 @@ export function GuidedReferenceStep({ draftId, scheduleId, seed, doc, selected, 
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, [draftId, scheduleId, sessionId]);
+  }, [draftId, scheduleId, sessionId, failed]);
   return <>
     <div className="plan-workspace-actions">
-      <button className="primary" disabled={!ready} onClick={() => send('deedcraft:guided-plan-request-use', { revision: revision.current })}>Use this plan in deed</button>
+      <button className="primary" disabled={!ready || failed} onClick={() => send('deedcraft:guided-plan-request-use', { revision: revision.current })}>Use this plan in deed</button>
       {selected && <span role="status">This generator plan is selected for this schedule.</span>}
     </div>
     {error && <p role="alert">{error}</p>}
-    <iframe className="plan-workspace-frame" ref={frame} title="Property Plan"
+    {!ready && !failed && <p role="status">Loading the property plan editor…</p>}
+    {failed && <p role="alert">The property plan editor could not start. <button type="button" onClick={onRetry}>Retry plan editor</button></p>}
+    {!failed && <iframe className="plan-workspace-frame" ref={frame} title="Property Plan"
       src={'/step13-reference-plan/index.html?' + new URLSearchParams({ draftId, scheduleId, sessionId })}
+      onError={() => setFailed(true)}
       onLoad={() => { if (!lastSeed.current) send('deedcraft:guided-plan-handshake'); }}
-      style={{ display: 'block', width: '100%', minHeight: 900, height: 'calc(100vh - 170px)', border: 0, background: 'var(--dc-ground)' }} />
+      style={{ display: 'block', width: '100%', minHeight: 900, height: 'calc(100vh - 170px)', border: 0, background: 'var(--dc-ground)' }} />}
   </>;
 }

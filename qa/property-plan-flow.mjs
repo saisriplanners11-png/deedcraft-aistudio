@@ -69,7 +69,7 @@ async function until(check, timeout = 20000) {
 const expectValue = (locator, value) => until(async () => assert.equal(await locator.inputValue({ timeout: 500 }), value));
 
 try {
-  await page.goto(base + '/?workspace=1');
+  await page.goto(base + '/?workspace=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
   const seeded = await page.evaluate(async () => {
     const { newDraft, draftReducer, appStateFor } = await import('/source-draft.ts');
     const { guidedPlanFromDraft } = await import('/guided-reference-integration.ts');
@@ -106,12 +106,34 @@ try {
     return [first, second];
   });
   for (const body of seeded) rows.set('deed|' + body.id, { kind: 'deed', id: body.id, body, revision: 1 });
-  await page.reload();
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
   const open = async name => page.locator('.saved-deed-card, article').filter({ hasText: name }).getByRole('button', { name: 'Continue / Edit' }).first().click();
   const plan = page.frameLocator('iframe[title="Property Plan"]');
   const survey = plan.locator('#input-survey-no');
+  let blockEditor = true;
+  await page.route('**/step13-reference-plan/index.html?*', async route => {
+    if (blockEditor) await route.fulfill({ contentType: 'text/html', body: '<p>Editor did not initialize</p>' });
+    else await route.continue();
+  });
   await open('Property plan fixture A');
+  await page.getByText('Loading the property plan editor…').waitFor();
+  const failedFrame = await page.locator('iframe[title="Property Plan"]').getAttribute('src');
+  const retry = page.getByRole('button', { name: 'Retry plan editor' });
+  await retry.waitFor({ timeout: 22000 });
+  blockEditor = false;
+  await retry.click();
   await expectValue(survey, 'FIRST/123');
+  assert.notEqual(await page.locator('iframe[title="Property Plan"]').getAttribute('src'), failedFrame);
+  await page.evaluate(url => {
+    const former = new URL(url, location.origin);
+    window.dispatchEvent(new MessageEvent('message', {
+      source: document.querySelector('iframe[title="Property Plan"]').contentWindow, origin: location.origin, data: {
+        type: 'deedcraft:guided-plan-error', revision: 1, error: 'Late message from failed editor',
+        ...Object.fromEntries(former.searchParams),
+      },
+    }));
+  }, failedFrame);
+  assert.equal(await page.getByText('Late message from failed editor').count(), 0);
   await page.getByText('This generator plan is selected for this schedule.').waitFor();
   await page.getByRole('button', { name: 'Schedule 2', exact: true }).click();
   await expectValue(survey, 'SECOND/456');
@@ -133,7 +155,7 @@ try {
   await page.getByRole('button', { name: /11 Property Plan/ }).click();
   await expectValue(survey, 'FIRST/UPDATED');
   assert.equal(await page.getByRole('button', { name: /Review and refresh from deed/ }).count(), 0);
-  await plan.getByRole('button', { name: /Parties \(/ }).first().click();
+  await plan.getByRole('button', { name: /Next: Parties/ }).first().click();
   const seller = plan.locator('input[value="SAMPLE SELLER"]:visible').first();
   await seller.fill('PLAN SELLER');
   await plan.locator('input[value="PLAN SELLER"]').waitFor();
@@ -141,7 +163,6 @@ try {
   await page.getByText('This generator plan is selected for this schedule.').waitFor({ timeout: 20000 });
   const download = page.waitForEvent('download', { timeout: 30000 });
   await page.getByRole('button', { name: 'Download plan PDF' }).click();
-  await page.getByRole('button', { name: 'Download Anyway' }).click();
   assert.match((await download).suggestedFilename(), /\.pdf$/i);
   await page.getByRole('button', { name: 'Saved deeds' }).click();
   await open('Property plan fixture B');
@@ -149,10 +170,10 @@ try {
   await page.getByRole('button', { name: 'Saved deeds' }).click();
   await open('Property plan fixture A');
   await expectValue(survey, 'FIRST/UPDATED');
-  await plan.getByRole('button', { name: /Parties \(/ }).first().click();
+  await plan.getByRole('button', { name: /Next: Parties/ }).first().click();
   await plan.locator('input[value="PLAN SELLER"]:visible').waitFor();
   assert.deepEqual(errors, []);
-  console.log('PASS: draft and schedule isolation, old attachment retained until a deed edit, automatic sync, stale-message guard, capture and PDF export.');
+  console.log('PASS: draft and schedule isolation, old attachment retained until a deed edit, automatic sync, editor timeout and retry, stale-message guards, capture and plan-only PDF export.');
 } catch (error) {
   console.error('Browser errors:', errors);
   console.error('Active frames:', page.frames().map(frame => frame.url()));

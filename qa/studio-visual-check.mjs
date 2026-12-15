@@ -5,6 +5,7 @@ const origin = process.env.STUDIO_QA_ORIGIN || 'http://127.0.0.1:5173';
 const browser = await chromium.launch({ channel: 'chrome', headless: true, ignoreDefaultArgs: ['--headless=old'], args: ['--headless=new'] });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await context.newPage();
+await page.routeWebSocket(url => url.host === new URL(origin).host, () => {});
 page.setDefaultTimeout(60000);
 const errors = [];
 let assertionsPassed = false;
@@ -58,7 +59,8 @@ try {
   console.log('Opened workspace');
   await page.getByRole('navigation',{name:'Deed steps',exact:true}).getByRole('button',{name:/1 Deed setup/}).click();
   async function checkFooter(label) {
-    const next = page.locator('.navigation').getByRole('button',{name:'Next step →',exact:true});
+    const next = page.locator('.workflow-next');
+    await next.scrollIntoViewIfNeeded();
     const geometry = await next.evaluate(el => {
       const r=el.getBoundingClientRect();
       const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
@@ -79,10 +81,10 @@ try {
       await page.locator('.stage').evaluate(el=>el.scrollTop=el.scrollHeight);
       await checkFooter(`${size.width}x${size.height} scrolled rail=${expanded}`);
     }
-    console.log('Footer remains reachable',size);
+    console.log('Continue button remains reachable',size);
   }
   await page.setViewportSize({width:1366,height:768});
-  await page.locator('.navigation').getByRole('button',{name:'Next step →',exact:true}).click();
+  await page.locator('.workflow-next').click();
   await page.getByRole('heading',{name:'Link Deed & Enclosures',exact:true}).waitFor();
   await page.getByRole('button',{name:'Expand deed steps',exact:true}).click();
   await page.getByRole('navigation',{name:'Deed steps',exact:true}).getByRole('button',{name:/1 Deed setup/}).click();

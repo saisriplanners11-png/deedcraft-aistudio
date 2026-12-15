@@ -44,7 +44,7 @@ try {
   await page.locator('.plan-refresh-review').getByRole('checkbox', { name: /survey/i }).check();
   await page.getByRole('button', { name: 'Apply selected deed facts to plan' }).click();
   assert.equal(await updated.locator('#input-survey-no').inputValue(), '508/B');
-  assert.equal(await page.locator('.navigation .primary').count(), 0);
+  assert.equal(await page.locator('.workflow-next').count(), 0);
   await page.getByRole('button', { name: 'Saved deeds' }).click();
   await page.getByRole('button', { name: 'Continue / Edit' }).click();
   await updated.locator('#input-survey-no').waitFor();
