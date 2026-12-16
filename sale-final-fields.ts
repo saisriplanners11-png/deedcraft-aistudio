@@ -50,3 +50,5 @@ export function saleFinalRecordErrors(values: Record<string,string>, invalidFiel
   for (const id of ['originalAcquisitionExtent','historicalVendorShareExtent']) if (values[id] && (!/^\d+(?:\.\d+)?$/.test(values[id].trim()) || Number(values[id]) <= 0)) report(id, 'positive ');
   return missing.length ? [option.label+': enter '+[...new Set(missing)].join(', ')+'.'] : [];
 }
+
+export const SALE_V16_HASH = "d5d48a131a5a04436231cecb8174f8665baf638b66d6a59e681302b20fe9baef";

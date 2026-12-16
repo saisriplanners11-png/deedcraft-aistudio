@@ -72,7 +72,7 @@ for (const [instrumentId, variantId, deedType, draft, file, mode] of modes) {
     assert.match(sections[0], /w:top="8640"/, context);
     for (const section of sections.slice(1)) assert.doesNotMatch(section, /w:top="(?:9600|8640)"/, context);
     if (regularGift) { assert.doesNotMatch(text, /following undivided shares|NALA converted extent:|30%|20%/i, context); assert.match(text, /WHEREAS the Donees are the friends of the Donor\./); }
-    else { assert.doesNotMatch(text, /NALA converted extent:/i, context); if(instrumentId==='sale')assert.doesNotMatch(text, /30%|20%/, context);else assert.match(text, /30%/, context); }
+    else { assert.doesNotMatch(text, /NALA converted extent:/i, context); if(instrumentId==='sale')assert.doesNotMatch(text, /30%|20%/, context);else { assert.doesNotMatch(text, /30%/, context + ': single executant allocation inactive'); assert.match(text, /20%/, context + ': multiple claimant allocation retained'); } }
     if (!municipal) assert.match(text, /7,65,432/, context);
     else { assert.match(text, /Mixed Village/); assert.doesNotMatch(text, /Represented by its Commissioner|MUNICIPAL COUNCIL, SIRCILLA|FAMILY MEMBER|ANNEXURE/); }
     if (instrumentId === 'sale' && mode !== 'ordinary') { assert.match(text, /AUTH-42/); assert.match(text, mode === 'gpa' ? /Authority SRO/ : /AUTHORITY SRO/); }

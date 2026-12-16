@@ -57,6 +57,11 @@ for (const [instrumentId, variantId, deedType, mode, file] of cases) {
     }));
     const firstMinor = { id: 'first-minor', docNames: [], values: state.form };
     const secondMinor = { id: 'second-minor', docNames: [], values: { ...minor(state.form, 2), claimantGuardianIds: shared ? 'guardian-1' : 'guardian-2' } };
+    // Current Minor cards store the assignment only. The assigned guardian owns the relationship.
+    for (const { values } of [firstMinor, secondMinor]) {
+      delete values.claimantGuardianName;
+      delete values.claimantGuardianRelationship;
+    }
     if (shared && custom) {
       state.primaryClaimantId = guardians[0].id;
       state.form = guardians[0].values;

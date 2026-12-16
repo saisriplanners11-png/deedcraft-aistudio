@@ -158,7 +158,7 @@ export function PlanSketchStep({ state, scheduleId, doc, selected, sourcePlans =
     <Note tag="Plan for this schedule">Edits stay with this property schedule. Review before copying any plan facts into the deed, then choose “Use this plan in deed” for the downloaded outputs.</Note>
     <label style={css(`display:flex;align-items:center;gap:12px;font-size:12px;color:${C.body}`)}>
       Plan title
-      <input value={doc.title} onChange={e => onChange({ ...doc, title: e.target.value })} style={css(`flex:1;max-width:560px;padding:8px;border:1px solid ${C.rule};background:${C.paper};color:${C.ink}`)} />
+      <input placeholder="Enter plan title" value={doc.title} onChange={e => onChange({ ...doc, title: e.target.value })} style={css(`flex:1;max-width:560px;padding:8px;border:1px solid ${C.rule};background:${C.paper};color:${C.ink}`)} />
     </label>
     <div style={css('display:flex;gap:8px;flex-wrap:wrap')}>
       <Button onClick={() => setShowSync(!showSync)}>Review re-sync from deed</Button>
@@ -199,7 +199,7 @@ export function PlanSketchStep({ state, scheduleId, doc, selected, sourcePlans =
       {extracted && <div style={css(`padding:12px;border:1px solid ${C.rule}`)}>
 
         <div style={css('display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px')}>
-          {REVIEW_FIELDS.map(field => <label key={field} style={css('font-size:11px')}>{field}<input value={String(extracted[field] ?? '')} onChange={e => setExtracted({ ...extracted, [field]: field==='areaSqYards' ? (e.target.value ? Number(e.target.value) : '') : e.target.value })} style={css(`display:block;width:100%;padding:6px;border:1px solid ${C.rule}`)} /></label>)}
+          {REVIEW_FIELDS.map(field => <label key={field} style={css('font-size:11px')}>{field}<input placeholder={field} value={String(extracted[field] ?? '')} onChange={e => setExtracted({ ...extracted, [field]: field==='areaSqYards' ? (e.target.value ? Number(e.target.value) : '') : e.target.value })} style={css(`display:block;width:100%;padding:6px;border:1px solid ${C.rule}`)} /></label>)}
         </div>
         {extracted.summaryNotes && <p>{extracted.summaryNotes}</p>}
         <Button kind="gold" onClick={applyExtracted}>Apply reviewed details to plan</Button>

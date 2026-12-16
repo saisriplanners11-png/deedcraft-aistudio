@@ -1,9 +1,11 @@
 import { formatDeedAmount } from './deed-money';
 import { formatDeedPartyName } from './place-names';
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { FieldIssueHint, useFieldIssue } from './field-issues';
 import { PlacementAnchor, PlacementSlot } from './template-placement-context';
 import { FileUp, Trash2 } from 'lucide-react';
 import { css } from './css';
+import { titleCasePlaceName } from './place-names';
 import { C, Button, ExtractDialog, formatMoneyInput, type ProgressStep } from './ui';
 import { words } from './logic';
 import {
@@ -30,8 +32,11 @@ function PInput({
 }) {
   const hintId = useId();
   const errorId = useId();
+  const feedback = useFieldIssue(fieldId);
+  const missing = !value.trim() && (feedback.issue || fieldId === 'amount');
+  const message = feedback.show && missing ? 'Enter a value.' : undefined;
   return (
-    <PlacementAnchor sectionId="payment-records" fieldId={fieldId || label}><label className="deed-field payment-field" data-deed-field={fieldId} style={css(`grid-column:span ${span};display:flex;flex-direction:column;gap:5px;min-width:0`)}>
+    <PlacementAnchor sectionId="payment-records" fieldId={fieldId || label}><label className="deed-field payment-field" data-field-issue={message ? true : undefined} data-deed-field={fieldId} style={css(`grid-column:span ${span};display:flex;flex-direction:column;gap:5px;min-width:0`)}>
       <span style={css('display:flex;align-items:baseline;gap:7px;flex-wrap:wrap')}>
         <span style={css(`font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:${C.mutedSoft}`)}>
           {label}
@@ -42,24 +47,29 @@ function PInput({
           </span>
         ) : null}
       </span>
-      <input
+      <input placeholder={label}
         type={type === 'money' ? 'text' : type}
         inputMode={type === 'money' ? 'decimal' : undefined}
         value={type === 'money' ? formatMoneyInput(value) : value}
         onChange={e => {
-          if (type !== 'money') { onChange(e.target.value); return; }
+          if (type !== 'money') {
+            onChange(fieldId === 'bank' || fieldId === 'branch' ? titleCasePlaceName(e.target.value, true) : e.target.value);
+            return;
+          }
           const raw = e.target.value.replace(/,/g, '');
           if (raw === '' || /^\d*\.?\d*$/.test(raw)) onChange(raw);
         }}
         aria-label={label}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={[hint ? hintId : '', error ? errorId : ''].filter(Boolean).join(' ') || undefined}
+        onBlur={missing ? feedback.onBlur : undefined}
+        aria-invalid={message || error ? true : undefined}
+        aria-describedby={[hint ? hintId : '', message || error ? errorId : ''].filter(Boolean).join(' ') || undefined}
         style={css(
           `padding:7px 2px;border:0;border-bottom:1px solid ${C.goldLight};background:transparent;font-size:13.5px;color:${C.ink};outline:none` +
             (mono || type === 'number' || type === 'money' ? `;font-family:${C.mono}` : '')
         )}
       />
-      {error && <span id={errorId} className="payment-field-error" role="alert">{error}</span>}
+      {message && <FieldIssueHint id={errorId}>{message}</FieldIssueHint>}
+      {!message && error && <span id={errorId} className="payment-field-error" role="alert">{error}</span>}
       {hint ? <span id={hintId} style={css(`font-size:10.5px;color:${C.mutedSoft}`)}>{hint}</span> : null}
     </label></PlacementAnchor>
   );
@@ -84,6 +94,9 @@ function PaymentPartyField({ fieldId, label, value, partyIds, options, onChange 
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const searchId = useId();
+  const hintId = useId();
+  const feedback = useFieldIssue(fieldId);
+  const issue = feedback.show && feedback.issue && !value.trim();
   const savedOptions = (partyIds || '').split(',').flatMap(id => options.filter(option => option.id === id));
   const formattedValue = formatDeedPartyName(value);
   const legacyMatches = options.filter(option => formatDeedPartyName(option.name) === formattedValue);
@@ -105,10 +118,13 @@ function PaymentPartyField({ fieldId, label, value, partyIds, options, onChange 
     closeMenu();
   }
 
-  return <div className="payment-party-field" data-deed-field={fieldId}>
+  return <div className="payment-party-field" data-field-issue={issue ? true : undefined} data-deed-field={fieldId}>
     <PlacementAnchor sectionId="payment-records" fieldId={fieldId}>
       <fieldset className="payment-party-options" onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) closeMenu();
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          if (feedback.issue && !value.trim()) feedback.onBlur();
+          closeMenu();
+        }
       }} onKeyDown={event => {
         if (event.key === 'Escape' && open) {
           event.preventDefault();
@@ -119,11 +135,12 @@ function PaymentPartyField({ fieldId, label, value, partyIds, options, onChange 
         <legend>{label}</legend>
         <div className="payment-party-dropdown deed-field">
           <input type="search" aria-label={`Search or enter ${label} names`} placeholder="Search or enter names"
+            aria-invalid={!!issue || undefined} aria-describedby={issue ? hintId : undefined}
             aria-controls={open ? searchId : undefined} title={formattedValue || undefined}
             value={open ? query : formattedValue}
             onFocus={() => setOpen(true)}
             onClick={() => setOpen(true)}
-            onChange={event => { setQuery(event.target.value); setOpen(true); }}
+            onChange={event => { setQuery(titleCasePlaceName(event.target.value, true)); setOpen(true); }}
             onKeyDown={event => {
               if ((event.key === 'ArrowDown' || event.key === 'Enter') && !open) {
                 event.preventDefault();
@@ -133,6 +150,7 @@ function PaymentPartyField({ fieldId, label, value, partyIds, options, onChange 
                 keepTypedName();
               }
             }} />
+          {issue && <FieldIssueHint id={hintId}>Enter a name.</FieldIssueHint>}
           {open && <div id={searchId} className="payment-party-menu">
             {visibleOptions.map(option => {
               const checked = selected.some(item => item.id === option.id);

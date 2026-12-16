@@ -544,7 +544,7 @@ export const ManualSketchUploadModal: React.FC<ManualSketchUploadModalProps> = (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200 space-y-1">
                   <span className="text-[11px] font-semibold text-slate-600">Road Width</span>
-                  <input
+                  <input placeholder="Enter road width"
                     type="text"
                     value={editableData.roadWidth || "30'-0\""}
                     onChange={(e) =>

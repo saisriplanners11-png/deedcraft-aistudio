@@ -53,7 +53,7 @@ export const TextField: React.FC<FieldProps> = ({
           value={value}
           onChange={(e) => handleChange(e.target.value)}
           onBlur={onBlur}
-          placeholder={placeholder}
+          placeholder={placeholder ?? label}
           className={`${baseClass} resize-y`}
         />
       ) : (
@@ -62,7 +62,7 @@ export const TextField: React.FC<FieldProps> = ({
           value={value}
           onChange={(e) => handleChange(e.target.value)}
           onBlur={onBlur}
-          placeholder={placeholder}
+          placeholder={placeholder ?? label}
           className={baseClass}
         />
       )}
@@ -111,6 +111,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
           compact ? 'px-2 py-1.5 text-xs' : 'px-3 py-2 text-sm'
         } text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 transition-colors`}
       >
+        {!options.some(option => option.value === '') && <option value="" disabled>Choose an option…</option>}
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>
             {opt.label}

@@ -12,7 +12,7 @@ describe('Sale with Undivided Share',()=>{
   const d=newDraft();d.variantId=saleVariant('undivided');d.vendorSharesBySchedule={primary:{primary:'40'}};d.vendeeSharesBySchedule={primary:{primary:'25'}};
   const restored=JSON.parse(JSON.stringify(d));const active=appStateFor(restored);
   expect(active.saleDocument).toBe('undivided');expect(active.form.executantPartyType).toBe('Individual');expect(saleAuthorityErrors(active)).toEqual([]);
-  expect(mergeValues(active)['Executant Share']).toContain('40%');
+  expect(mergeValues(active)['Executant Share']).toBe(''); // Single-party saved shares stay inactive.
   for(const mode of ['ordinary','gpa','agpa'] as const){
    Object.assign(restored,draftReducer(restored,{type:'instrument',instrumentId:'sale',variantId:saleVariant(mode)}));const inactive=appStateFor(restored);
    expect(partySharesEnabled(inactive)).toBe(false);expect(mergeValues(inactive)['Executant Share']).toBe('');expect(mergeValues(inactive)['Ownership Vendor Enabled']).toBe('false');expect(scheduleMergesFor(inactive)[0].vendorShares).toBeUndefined();
@@ -21,13 +21,13 @@ describe('Sale with Undivided Share',()=>{
   expect(saleDocumentForVariant(restored.variantId)).toBe('undivided');
  });
  it('ignores invalid inactive shares while validating them in the selected share option',()=>{
-  const state={...initialState,deedType:'Sale',vendorSharesBySchedule:{primary:{primary:'101'}}};
+  const state={...initialState,deedType:'Sale',additionalExecutants:[{id:'second',values:{executantName:'Second'},docNames:[]}],vendorSharesBySchedule:{primary:{primary:'101'}}};
   expect(generationBlockers({...state,saleDocument:'ordinary'}).filter(x=>x.id.startsWith('vendor-share'))).toEqual([]);
   expect(generationBlockers({...state,saleDocument:'undivided'}).some(x=>x.id.startsWith('vendor-share'))).toBe(true);
  });
  it('prints only entered party allocations under the operative clause in actual Word output',async()=>{
   for(const mode of ['ordinary','gpa','agpa','undivided'] as const){
-   const state={...initialState,deedType:'Sale',category:'Vacant Plot',saleDocument:mode,form:{...initialState.form,executantName:'Share Seller',claimantName:'Share Buyer',extentSqYards:'200'},vendorSharesBySchedule:{primary:{primary:'40'}},vendeeSharesBySchedule:{}};
+   const state={...initialState,deedType:'Sale',category:'Vacant Plot',saleDocument:mode,additionalExecutants:[{id:'second',values:{executantName:'Second'},docNames:[]}],form:{...initialState.form,executantName:'Share Seller',claimantName:'Share Buyer',extentSqYards:'200'},vendorSharesBySchedule:{primary:{primary:'40'}},vendeeSharesBySchedule:{}};
    // Authority modes are covered by the full authority suite; inspect their inactive merge here.
    if(mode==='gpa'||mode==='agpa'){expect(scheduleMergesFor(state)[0].vendorShares).toBeUndefined();continue;}
    const schedules=scheduleMergesFor(state);const result=await fillSaleDeed(mergeValues(state),schedules[0].variant,rewritesFor(state),schedules);

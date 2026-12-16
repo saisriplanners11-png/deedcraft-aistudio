@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
-import { newPartyRepresentative, type PartyPeople } from './fields';
+import { newPartyRepresentative, partyEntityFields, type PartyPeople } from './fields';
 import { appStateFor, draftReducer, fieldKey, migratePartyPeople, newDraft, peopleFor, resolveDraft, type Candidate, type Source } from './source-draft';
 import { entityRecital, partyDisplayName, representativeDesignationOptions } from './party-entities';
 import { generationBlockers, initialState, type AppState } from './logic';
@@ -18,6 +18,42 @@ function source(id: string, record: string, value: string): Source {
 }
 
 describe('entity parties and their people', () => {
+  it.each(['executant', 'claimant'] as const)('offers editable Local Bodies choices for the %s', side => {
+    const [designation, authority, place] = partyEntityFields(side, 'Local Bodies', true);
+    expect(authority).toMatchObject({ type: 'select', allowCustom: true });
+    expect(authority.options).toHaveLength(14);
+    expect(authority.options).toContain('Greater Hyderabad Municipal Corporation (GHMC)');
+    expect(designation).toMatchObject({ type: 'select', allowCustom: true });
+    expect(designation.options).toHaveLength(12);
+    expect(designation.options).toContain('Mandal Parishad Development Officer (MPDO)');
+    expect(place.options).toBeUndefined();
+    expect(partyEntityFields(side, 'Local Bodies').every(field => !field.options)).toBe(true);
+  });
+
+  it('uses only the three Local Bodies particulars in the saved party and Word identity', async () => {
+    const details = {
+      executantPartyType: 'Local Bodies',
+      executantLocalBodyOfficerDesignation: 'Municipal Commissioner',
+      executantLocalBodyName: 'Example Municipal Council',
+      executantLocalBodyPlace: 'Example Town',
+    };
+    let draft = newDraft();
+    for (const [id, value] of Object.entries(details)) {
+      draft = draftReducer(draft, { type: 'manual', key: fieldKey('executant', 'primary', id), value });
+    }
+    const restored = appStateFor(JSON.parse(JSON.stringify(draft)));
+    expect(restored.form).toMatchObject(details);
+    expect(partyEntityFields('executant', 'Local Bodies').map(field => field.id)).toEqual(Object.keys(details).slice(1));
+    const sample = stateFor('executant');
+    const state = { ...sample, form: { ...sample.form, ...details, consid: '5000000', houseStage: 'Finished' } };
+    const blockers = generationBlockers(state);
+    expect(blockers.some(blocker => /executantEntityPan|executant-.*representative/.test(blocker.id))).toBe(false);
+    const result = await fillSaleDeed(mergeValues(state), 'IF HOUSE', rewritesFor(state), scheduleMergesFor(state));
+    const text = await docxToText(new Uint8Array(await result.blob.arrayBuffer()));
+    expect(text).toMatch(/THE Municipal Commissioner, Example Municipal Council, Example Town, duly authorized to act for and on behalf of the said Example Municipal Council/i);
+    expect(text).not.toContain('FIRST SIGNATORY');
+    expect(text).not.toContain('MORTGAGEE');
+  });
   beforeAll(async () => { const bytes = await readFile(new URL('./sale-deed-template.docx', import.meta.url)); globalThis.fetch = async () => new Response(bytes); });
   it('isolates evidence and manual corrections by selected representative', () => {
     let draft = newDraft();

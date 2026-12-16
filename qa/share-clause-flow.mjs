@@ -30,7 +30,7 @@ for (const mode of ['ordinary', 'gpa', 'agpa', 'undivided']) for (const vendors 
   const operativeStart = text.indexOf('NOW THIS SALE DEED WITNESSETH AS FOLLOWS:');
   const scheduleStart = text.indexOf('SCHEDULE OF PROPERTY', operativeStart);
   const operative = text.slice(operativeStart, scheduleStart);
-  if (mode === 'undivided') assert.match(operative, /following undivided shares:/i);
+  if (mode === 'undivided' && (vendors>1 || vendees>1)) assert.match(operative, /following undivided shares:/i);
   else assert.doesNotMatch(text, /following undivided shares:|50%/i);
   assert.doesNotMatch(text.slice(scheduleStart), /following undivided shares:/i);
   assert.doesNotMatch(text.slice(0, operativeStart), /holding.*undivided share|following undivided shares:/i);
@@ -38,7 +38,7 @@ for (const mode of ['ordinary', 'gpa', 'agpa', 'undivided']) for (const vendors 
   assert.equal(share.test(vendeeBlock), false, `${mode}: ${vendors} vendor(s), ${vendees} vendee(s) — vendee clause`);
   if (vendors > 1) assert.doesNotMatch(vendorBlock, /50%/);
   if (vendees > 1) assert.doesNotMatch(vendeeBlock, /50%/);
-  if (mode === 'undivided' && vendors === 1 && vendees === 1) assert.match(text, /50%/);
+  if (mode === 'undivided' && vendors === 1 && vendees === 1) assert.doesNotMatch(text, /50%/);
 }
 const singleFlat = await render(rt.sampleState('ordinary-flat-finished'));
 assert.match(singleFlat, /undivided share of land/i, 'Flat land-area UDS is independent of party ownership allocation');
@@ -67,7 +67,7 @@ for (const wording of ['50%', 'short', 'unsupported']) {
       await assert.rejects(() => render(state, replacement), /share clause.*not supported/);
       continue;
     }
-    assert.match(await render(state, replacement), /50%/);
+    assert.doesNotMatch(await render(state, replacement), /50%/);
     state.additionalExecutants = [{ id: 'vendor-2', values: { ...state.form, executantName: 'SECOND VENDOR' }, docNames: [] }];
     state.additionalClaimants = [{ id: 'vendee-2', values: { ...state.form, claimantName: 'SECOND VENDEE' }, docNames: [] }];
     state.vendorSharesBySchedule = { primary: { primary: '40', 'vendor-2': '60' } };

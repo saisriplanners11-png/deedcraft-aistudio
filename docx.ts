@@ -901,6 +901,10 @@ function fillParagraph(p: string, values: Map<string, string>, missing: Set<stri
       return fillParagraph(paragraph, new Map([...values, ...Object.entries(record).map(([k, v]) => [norm(k), v] as [string, string])]), missing, rewrites.filter(rw => rw !== repeat));
     }
     let paragraph = repeat.partyRole && repeat.records!.length > 1 ? replaceRunText(p, repeat.find, match => `${index + 1}. ${match[0]}`) : p;
+    if (record['LOCAL BODY PRINCIPAL RECITAL']) {
+      const suffix = repeat.finalSuffix && plainText(p).match(repeat.finalSuffix)?.[0];
+      paragraph = replaceRunText(p, /[\s\S]+/, () => '<LOCAL BODY PRINCIPAL RECITAL>' + (suffix || '.'));
+    }
     if (record['PARTY CAPACITY PREFIX']) {
       paragraph = replaceRunText(paragraph, repeat.find, match => record['PARTY CAPACITY PREFIX'] + match[0]);
     }
@@ -1140,7 +1144,17 @@ export function formatDeedOpening(xml: string, rewrites: Rewrite[], signatureExe
   const output = formatDeedSignatureCaptions(xml.slice(0, start) + formatted.join('') + body.slice(offset) + xml.slice(end),
     signatureExecutants || rewrites.find(r => r.partyRole === 'executant')?.records?.length || 1,
     rewrites.find(r => r.partyRole === 'claimant')?.records?.length || 1);
-  return output.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph =>
+  const paginated = output.includes('<!--sale-source-exact-->') ? output.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph => {
+    const text = plainText(paragraph).trim();
+    if (text !== 'DECLARATION' && !/^SIGNATURES? OF THE VENDORS?\./.test(text)) return paragraph;
+    if (!/<w:pPr>/.test(paragraph)) paragraph = paragraph.replace(/(<w:p\b[^>]*>)/, '$1<w:pPr></w:pPr>');
+    return paragraph.replace(/<w:pPr>[\s\S]*?<\/w:pPr>/, properties => {
+      if (text === 'DECLARATION') return properties.replace(/<w:pageBreakBefore\b[^>]*\/>/g, '').replace('</w:pPr>', '<w:pageBreakBefore/></w:pPr>');
+      const spacing = (tag: string) => tag.replace(/\s+w:before(?:Autospacing)?="[^"]*"/g, '').replace('/>', ' w:before="960" w:beforeAutospacing="0"/>');
+      return /<w:spacing\b/.test(properties) ? properties.replace(/<w:spacing\b[^>]*\/>/, spacing) : properties.replace('</w:pPr>', spacing('<w:spacing/>') + '</w:pPr>');
+    });
+  }) : output;
+  return paginated.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph =>
     replaceRunText(paragraph, /\b(Aadhaa?r(?:\s*(?:Card|Number|No\.?))?\s*:?\s*)(\d(?:[\s-]*\d){11})(?![\s-]*\d)|\b((?:Cell(?:\s*No\.?)?|Mobile(?:\s*(?:Number|No\.?))?)\s*:?\s*)(\d(?:[\s-]*\d){9})(?![\s-]*\d)/gi, match => {
       const label = match[1] || match[3];
       const digits = (match[2] || match[4]).replace(/[\s-]/g, '');

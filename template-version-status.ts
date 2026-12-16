@@ -19,7 +19,7 @@ export function defaultTemplateForDraft(draft: Pick<Draft, 'instrumentId' | 'var
   if (instrument === 'power_of_attorney' && !isGeneralPoa(instrument, draft.variantId)) return undefined;
   const family = libraryFamilyFor(instrument, draft.variantId);
   if (!Object.hasOwn(TEMPLATE_FAMILIES, family)) return undefined;
-  if (defaults[family]) return family === 'sale' && ['sale-deed-v12','sale-deed-v13','sale-deed-v14'].includes(defaults[family].versionId) ? bundledTemplatePin(structuredDefaultVersion(defaults[family].versionId)) : defaults[family];
+  if (defaults[family]) return family === 'sale' && ['sale-deed-v12','sale-deed-v13','sale-deed-v14','sale-deed-v15'].includes(defaults[family].versionId) ? bundledTemplatePin(structuredDefaultVersion(defaults[family].versionId)) : defaults[family];
   const isLegacySale = family === 'sale' && /^sale-[0-9a-f-]{36}$/.test(cached?.versionId || '');
   if (cached && (cached.family === family || isLegacySale) && !TEMPLATE_VERSIONS.some(version => version.id === cached.versionId)) return cached;
   return bundledTemplatePin(TEMPLATE_FAMILIES[family as TemplateFamilyId].defaultId);

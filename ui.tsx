@@ -1,4 +1,5 @@
 import React from 'react';
+import { FieldIssueHint, useFieldIssue } from './field-issues';
 import { displaySro, isSroField, SRO_OFFICES, sroLabel } from './sro-directory';
 import { PlacementSlot } from './template-placement-context';
 import { sectionForGroup } from './template-placement';
@@ -6,7 +7,7 @@ import { flatStage } from './flat-options';
 import { css } from './css';
 import type { Field, Group } from './fields';
 import { fieldHelp } from './field-help';
-import { normalizePropertyPlaceName } from './place-names';
+import { formatManualDeedText, normalizePropertyPlaceName } from './place-names';
 import type { Conflict, FieldEvidence } from './logic';
 import { uppercasePartyIdentity } from './logic';
 import { DOC_KINDS, type DocKind } from './extract';
@@ -81,7 +82,7 @@ export function Section({ title, telugu, aside, children }: { title: string; tel
 
 /** A labelled input. Empty is the resting state — no value is ever pre-filled. */
 export function Input({
-  field, value, onChange, derivedValue, conflict, source, sourceDocument, onAccept, onDismiss,
+  field, value, onChange, derivedValue, conflict, source, sourceDocument, onAccept, onDismiss, validationRecord,
 }: {
   field: Field;
   value: string;
@@ -92,6 +93,7 @@ export function Input({
   sourceDocument?: string;
   onAccept?: () => void;
   onDismiss?: () => void;
+  validationRecord?: string;
 }) {
   const suggestionsId = React.useId();
   const helpId = React.useId();
@@ -101,6 +103,16 @@ export function Input({
   const [blankExecutionDay, setBlankExecutionDay] = React.useState(false);
   const monthOnlyExecution = field.id === 'executionDate' && (blankExecutionDay || /^\d{4}-\d{2}$/.test(value));
   const FieldContainer = field.id === 'executionDate' ? 'div' : 'label';
+  const feedback = useFieldIssue(field.id, validationRecord);
+  const needsEntry = !value.trim() && (feedback.issue || field.required);
+  const entryHint = field.type === 'select' && !field.allowCustom ? 'Choose an option.' : 'Enter a value.';
+  const entryMessage = !field.derived && needsEntry ? entryHint : undefined;
+  const message = feedback.show ? entryMessage : undefined;
+  const accessibility = {
+    'aria-invalid': !!message || invalidMobile || undefined,
+    'aria-describedby': message || invalidMobile ? helpId : undefined,
+    onBlur: entryMessage ? feedback.onBlur : undefined,
+  };
   const help = undefined;
   const span = field.span || 1;
   const readOnly = field.derived;
@@ -111,11 +123,13 @@ export function Input({
   // A saved execution date may predate the month-only control and still include
   // a day. Display its year/month in the native month picker without losing it
   // until the drafter changes the field.
-  const formatted = normalizePropertyPlaceName(field.id, uppercasePartyIdentity(field.id, rawShown), true);
+  const formatted = normalizePropertyPlaceName(field.id, uppercasePartyIdentity(field.id, rawShown, true), true);
+  const placeholder = readOnly ? undefined : field.label.replace(/\s*(?:\(optional\)|\*)\s*$/i, '');
+  const changeText = (value: string) => onChange(formatManualDeedText(field, value));
   const shown = field.id === 'flatStage' ? flatStage(formatted) || formatted : field.type === 'month' && /^\d{4}-\d{2}-\d{2}$/.test(formatted) ? formatted.slice(0, 7) : formatted;
 
   return (
-    <FieldContainer className="deed-field" data-deed-field={field.id} data-span={field.type === 'textarea' ? 'full' : span > 1 ? 'wide' : undefined} style={css(`grid-column:span ${span};display:flex;flex-direction:column;gap:5px;min-width:0`)}>
+    <FieldContainer className="deed-field" data-field-issue={message ? true : undefined} data-deed-field={field.id} data-span={field.type === 'textarea' ? 'full' : span > 1 ? 'wide' : undefined} style={css(`grid-column:span ${span};display:flex;flex-direction:column;gap:5px;min-width:0`)}>
       <span style={css('display:flex;align-items:baseline;gap:7px;flex-wrap:wrap')}>
         <span style={css(`font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:${C.mutedSoft}`)}>
           {field.label}
@@ -129,13 +143,13 @@ export function Input({
         {sourceDocument ? <span style={css(`font-size:9px;color:${C.mutedSoft};max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`)} title={sourceDocument}>{sourceDocument}</span> : null}
       </span>
       {isSroField(field.id) ? (
-        <><input aria-label={field.ariaLabel || field.label} aria-describedby={help && !conflict ? helpId : undefined} list={suggestionsId} value={displaySro(shown)} readOnly={readOnly} placeholder="Type SRO name or code" onChange={e => onChange(e.target.value)} /><datalist id={suggestionsId}>{SRO_OFFICES.map(office => <option key={sroLabel(office)} value={sroLabel(office)} />)}</datalist></>
+        <><input aria-label={field.ariaLabel || field.label} {...accessibility} list={suggestionsId} value={displaySro(shown)} readOnly={readOnly} placeholder="Type SRO name or code" onChange={e => onChange(e.target.value)} /><datalist id={suggestionsId}>{SRO_OFFICES.map(office => <option key={sroLabel(office)} value={sroLabel(office)} />)}</datalist></>
       ) : field.type === 'select' && field.allowCustom ? (
-        <><input aria-label={field.ariaLabel} aria-describedby={help && !conflict ? helpId : undefined} readOnly={readOnly} list={suggestionsId} value={shown} onChange={e => onChange(e.target.value)} /><datalist id={suggestionsId}>{field.options?.map(o => <option key={o} value={o} />)}</datalist></>
+        <><input aria-label={field.ariaLabel || field.label} {...accessibility} readOnly={readOnly} list={suggestionsId} value={shown} placeholder={placeholder} onChange={e => changeText(e.target.value)} /><datalist id={suggestionsId}>{field.options?.map(o => <option key={o} value={o} />)}</datalist></>
       ) : field.type === 'select' ? (
         <select
-          aria-label={field.ariaLabel} aria-describedby={help && !conflict ? helpId : undefined}
-          required={field.required} aria-required={field.required || undefined} aria-invalid={field.required && !shown.trim() || undefined}
+          aria-label={field.ariaLabel || field.label} {...accessibility}
+          required={field.required} aria-required={field.required || undefined}
           disabled={readOnly}
           value={shown}
           onChange={e => onChange(e.target.value)}
@@ -149,11 +163,12 @@ export function Input({
         </select>
       ) : field.type === 'textarea' ? (
         <textarea
-          aria-label={field.ariaLabel} aria-describedby={help && !conflict ? helpId : undefined}
+          aria-label={field.ariaLabel || field.label} {...accessibility}
           readOnly={readOnly}
           value={shown}
+          placeholder={placeholder}
           rows={3}
-          onChange={e => onChange(e.target.value)}
+          onChange={e => changeText(e.target.value)}
           style={css(`padding:7px 2px;border:0;border-bottom:1px solid ${C.goldLight};background:transparent;font-size:13.5px;color:${C.ink};outline:none;resize:vertical;font-family:inherit`)}
         />
       ) : mobile || aadhaar ? (
@@ -161,9 +176,9 @@ export function Input({
           <input
             type={mobile ? 'tel' : 'text'}
             aria-label={field.ariaLabel || field.label}
-            aria-describedby={invalidMobile ? helpId : undefined}
-            aria-invalid={invalidMobile || undefined}
+            {...accessibility}
             inputMode="numeric"
+            placeholder={mobile ? '10-digit mobile number' : '12-digit Aadhaar number'}
             value={groupedIdentityDigits(shown, mobile ? 5 : 4)}
             readOnly={readOnly}
             onChange={event => {
@@ -171,13 +186,13 @@ export function Input({
               if (digits.length <= (mobile ? 10 : 12)) onChange(digits);
             }}
           />
-          {invalidMobile && <small id={helpId}>{MOBILE_NUMBER_ERROR}</small>}
         </>
       ) : field.type === 'money' ? (
         <input
           type="text"
-          aria-label={field.ariaLabel} aria-describedby={help && !conflict ? helpId : undefined}
+          aria-label={field.ariaLabel || field.label} {...accessibility}
           inputMode="decimal"
+          placeholder={placeholder}
           value={formatMoneyInput(shown)}
           readOnly={readOnly}
           onChange={e => {
@@ -191,18 +206,21 @@ export function Input({
       ) : (
         <input
           type={monthOnlyExecution ? 'month' : field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : field.type === 'month' ? 'month' : field.type === 'tel' ? 'tel' : 'text'}
-          {...(field.id === 'stampPaperCount' ? { min: 1, max: 999, placeholder: '1' } : {})}
-          aria-label={field.ariaLabel || (field.id === 'executionDate' ? field.label : undefined)} aria-describedby={help && !conflict ? helpId : undefined}
+          {...(field.id === 'stampPaperCount' ? { min: 1, max: 999 } : {})}
+          placeholder={field.id === 'stampPaperCount' ? '1' : placeholder}
+          aria-label={field.ariaLabel || field.label} {...accessibility}
           list={field.options?.length ? suggestionsId : undefined}
           value={shown}
           readOnly={readOnly}
-          onChange={e => onChange(e.target.value)}
+          onChange={e => changeText(e.target.value)}
           style={css(
             `padding:7px 2px;border:0;border-bottom:1px solid ${C.goldLight};background:transparent;font-size:13.5px;color:${readOnly ? C.mutedSoft : C.ink};outline:none;` +
               (field.type === 'number' || field.id.includes('aadhaar') || field.id.includes('Pan') ? `font-family:${C.mono};` : '')
           )}
         />
       )}
+      {message && <FieldIssueHint id={helpId}>{message}</FieldIssueHint>}
+      {invalidMobile && <small id={helpId}>{MOBILE_NUMBER_ERROR}</small>}
       {field.id === 'executionDate' && <button type="button" aria-pressed={monthOnlyExecution} style={css(`align-self:flex-start;padding:6px 8px;min-height:44px;border:1px solid ${C.goldLight};background:${C.paper};color:${C.ink};cursor:pointer`)} onClick={() => {
         setBlankExecutionDay(!monthOnlyExecution);
         onChange(monthOnlyExecution ? '' : value.slice(0, 7));

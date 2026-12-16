@@ -423,7 +423,7 @@ export function resolveDraft(draft: Draft) {
     } else { values[key] = ''; conflicts[key] = usable; }
   }
   for (const [key, value] of Object.entries(draft.manual)) {
-    values[key] = uppercasePartyIdentity(key.split('|')[2], value);
+    values[key] = uppercasePartyIdentity(key.split('|')[2], value, true);
     if (key.split('|')[2] !== 'housePtinPairs' && groups[key]?.some(c => exact(c.value) !== exact(value))) conflicts[key] = groups[key];
   }
   for (const key of Object.keys(values)) if (key.endsWith('|localAuthorityType')) values[key] = localAuthorityName(values[key]);
@@ -660,7 +660,7 @@ export function migratePartyPeople(draft: Draft): Draft {
   for (const key of keys) {
     if (partyPeople[key]) continue;
     const [side, record] = key.split('|'); const v = (suffix: string) => resolved.values[key + '|' + side + suffix] || '';
-    if (!isEntity({ [side + 'PartyType']: v('PartyType') }, side as 'executant' | 'claimant')) continue;
+    if (v('PartyType') === 'Local Bodies' || !isEntity({ [side + 'PartyType']: v('PartyType') }, side as 'executant' | 'claimant')) continue;
     let reps: any[] = [];
     try { const parsed = JSON.parse(v('Representatives') || '[]'); if (Array.isArray(parsed)) reps = parsed.filter(p => p && typeof p === 'object'); } catch { /* retain malformed legacy value */ }
     if (!reps.length && v('Name')) reps = [{ ...newPartyRepresentative(), name: v('Name'), relation: v('Relation'), relationName: v('RelativeName'), designation: v('SignatoryDesignation'), dob: v('Dob'), age: v('Age'), aadhaar: v('Aadhaar'), pan: v('Pan'), mobile: v('Mobile'), hNo: v('HNo'), locality: v('Locality'), village: v('Village'), mandal: v('Mandal'), district: v('District'), state: v('State'), pinCode: v('PinCode') }];

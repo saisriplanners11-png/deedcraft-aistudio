@@ -18,14 +18,16 @@ export function representativeDesignationOptions(partyType: string): string[] {
   }
 }
 
-export const isEntity = (values: Record<string, string>, side: PartySide) => ['Bank', 'Firm / LLP', 'Company', 'Society / Association', 'Society / Trust', 'Others / HUF'].includes(values[side + 'PartyType']);
+export const isEntity = (values: Record<string, string>, side: PartySide) => ['Bank', 'Firm / LLP', 'Company', 'Society / Association', 'Society / Trust', 'Local Bodies', 'Others / HUF'].includes(values[side + 'PartyType']);
 export function partyDisplayName(values: Record<string, string>, side: PartySide): string {
+  if (values[side + 'PartyType'] === 'Local Bodies') return values[side + 'LocalBodyName'] || '';
   if (side === 'claimant' && (values.claimantPartyType || '').startsWith('Guardian') && values.claimantWardName) return values.claimantWardName;
   const name = values[side + (isEntity(values, side) ? 'EntityName' : 'Name')] ||
     (values[side + 'PartyType'] === 'Bank' ? values[side + 'Name'] : '') || '';
   return isEntity(values, side) ? name.toLocaleUpperCase('en-IN') : name;
 }
 export function entityRequiredFields(side: PartySide, type: PartyType): string[] {
+  if (type === 'Local Bodies') return partyEntityFields(side, type).map(field => field.id);
   if (type === 'Bank') return [side + 'EntityName'];
   const suffixes = ['EntityName', 'EntityMobile', 'EntityNature', 'EntityAddress', 'EntityState', 'EntityDistrict', 'EntityMandal', 'EntityVillage', 'EntityHNo', 'EntityPinCode'];
   if (type === 'Society / Association' || type === 'Society / Trust') suffixes.push('SocietyRegistrationNo', 'SocietyRegistrationDate', 'SocietyClassification', 'SocietyRegisteredAct', 'SocietyRegistrarOffice', 'SocietyTenureFrom', 'SocietyTenureTo');
@@ -39,6 +41,12 @@ const date = deedDate;
 export function entityRecital(values: Record<string, string>, side: PartySide, people: PartyPeople): string {
   const v = (suffix: string) => (values[side + suffix] || '').trim();
   const type = v('PartyType');
+  if (type === 'Local Bodies') {
+    const designation = v('LocalBodyOfficerDesignation') || '____';
+    const name = v('LocalBodyName') || '____';
+    const place = v('LocalBodyPlace') || '____';
+    return `THE ${designation}, ${name}, ${place}, duly authorized to act for and on behalf of the said ${name}`;
+  }
   const company = type === 'Company'; const firm = type === 'Firm / LLP'; const society = type === 'Society / Association' || type === 'Society / Trust';
   const parts = [v('EntityName') || partyDisplayName(values, side) || '____'];
   const add = (label: string, value: string) => { if (value) parts.push(label + value); };

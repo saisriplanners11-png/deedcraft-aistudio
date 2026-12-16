@@ -1,0 +1,59 @@
+:root {
+  --dc-option-height: 2.75rem;
+  --dc-option-window: calc(5 * var(--dc-option-height));
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  select:not([multiple]):not([size]),
+  select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+
+  select:not([multiple]):not([size])::picker(select) {
+    max-block-size: var(--dc-option-window);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-sizing: content-box;
+    padding: 0;
+    background: var(--dc-paper, Canvas);
+    color: var(--dc-body, CanvasText);
+  }
+
+  select:not([multiple]):not([size]) option {
+    box-sizing: border-box;
+    block-size: var(--dc-option-height);
+    padding-inline: 0.65rem;
+    overflow: hidden;
+  }
+
+}
+
+.dc-suggestion-menu {
+  position: fixed;
+  z-index: 10000;
+  max-block-size: var(--dc-option-window);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: content-box;
+  border: 1px solid var(--dc-control-border, GrayText);
+  border-radius: 0.4rem;
+  background: var(--dc-paper, Canvas);
+  color: var(--dc-body, CanvasText);
+  box-shadow: var(--dc-shadow, 0 4px 14px #0002);
+}
+
+.dc-suggestion-option {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  box-sizing: border-box;
+  block-size: var(--dc-option-height);
+  padding-inline: 0.65rem;
+  cursor: pointer;
+}
+
+.dc-suggestion-option:hover,
+.dc-suggestion-option[aria-selected="true"] {
+  background: var(--dc-accent-soft, Highlight);
+  color: var(--dc-body, HighlightText);
+}

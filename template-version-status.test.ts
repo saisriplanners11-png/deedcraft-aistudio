@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bundledTemplatePin, requireCurrentDeedRules } from './template-library-client';
-import { savedTemplateStatus, updateSavedDeedTemplate } from './template-version-status';
+import { defaultTemplateForDraft, savedTemplateStatus, updateSavedDeedTemplate } from './template-version-status';
 import { newDraft } from './source-draft';
 import type { SavedDeed } from './saved-deeds';
 import { INSTRUMENT_IDS } from './instruments';
@@ -90,7 +90,7 @@ describe('Automatic default template updates', () => {
     const custom = saved({ templateMode: 'custom' });
     expect(updateSavedDeedTemplate(custom, { sale })).toBe(custom);
     const old = saved({ libraryTemplate: bundledTemplatePin('sale-deed-v10') });
-    expect(updateSavedDeedTemplate(old, {}).libraryTemplate?.versionId).toBe('sale-deed-v15');
+    expect(updateSavedDeedTemplate(old, {}).libraryTemplate?.versionId).toBe('sale-deed-v16');
     const person = saved({ draft: { ...newDraft(), instrumentId: 'reconveyance', variantId: 'mortgage-deed-person-to-person-and-bank-to-person' } });
     expect(updateSavedDeedTemplate(person, { reconveyance: { ...sale, versionId: 'bank-new' } }).libraryTemplate?.versionId).toBe('reconveyance-person-v2');
   });
@@ -138,4 +138,8 @@ it('refreshes previous Gift defaults without changing saved party, property or r
     expect(kept.templateMode).toBe('custom');
     expect(kept.generationManifest).toBeNull();
   }
+});
+
+it('upgrades a server-published v15 Sale default to v16',()=>{
+ const draft=newDraft();expect(defaultTemplateForDraft(draft,{sale:bundledTemplatePin('sale-deed-v15')})?.versionId).toBe('sale-deed-v16');
 });

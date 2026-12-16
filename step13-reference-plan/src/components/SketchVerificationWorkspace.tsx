@@ -940,7 +940,7 @@ export const SketchVerificationWorkspace: React.FC<SketchVerificationWorkspacePr
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                 <div>
                   <span className="text-[10px] text-slate-500 font-semibold">Label:</span>
-                  <input
+                  <input placeholder="Enter building label"
                     type="text"
                     value={currentPlan.buildings[0]?.label || ''}
                     onChange={(e) => {
@@ -953,7 +953,7 @@ export const SketchVerificationWorkspace: React.FC<SketchVerificationWorkspacePr
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-500 font-semibold">Width:</span>
-                  <input
+                  <input placeholder="Enter building width"
                     type="text"
                     value={currentPlan.buildings[0]?.widthText || `${currentPlan.buildings[0]?.width || 20}'`}
                     onChange={(e) => {
@@ -967,7 +967,7 @@ export const SketchVerificationWorkspace: React.FC<SketchVerificationWorkspacePr
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-500 font-semibold">Length:</span>
-                  <input
+                  <input placeholder="Enter building length"
                     type="text"
                     value={currentPlan.buildings[0]?.lengthText || `${currentPlan.buildings[0]?.length || 25}'`}
                     onChange={(e) => {
@@ -981,7 +981,7 @@ export const SketchVerificationWorkspace: React.FC<SketchVerificationWorkspacePr
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-500 font-semibold">Structure:</span>
-                  <input
+                  <input placeholder="Enter structure type"
                     type="text"
                     value={currentPlan.buildings[0]?.structureType || 'R.C.C. Building'}
                     onChange={(e) => {
@@ -1007,7 +1007,7 @@ export const SketchVerificationWorkspace: React.FC<SketchVerificationWorkspacePr
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
               <div>
                 <span className="text-[10px] text-slate-500 font-semibold">Road Label:</span>
-                <input
+                <input placeholder="Enter road label"
                   type="text"
                   value={currentPlan.roads[0]?.label || "30'-0\" WIDE ROAD"}
                   onChange={(e) => {
@@ -1046,7 +1046,7 @@ export const SketchVerificationWorkspace: React.FC<SketchVerificationWorkspacePr
               <div>
                 <span className="text-[10px] text-slate-500 font-semibold">North Angle:</span>
                 <div className="flex items-center gap-1">
-                  <input
+                  <input placeholder="Angle in degrees"
                     type="number"
                     value={currentPlan.orientation.northArrowAngle || 0}
                     onChange={(e) => {

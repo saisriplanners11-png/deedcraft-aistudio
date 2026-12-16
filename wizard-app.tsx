@@ -1,3 +1,4 @@
+import { FieldIssueRecord, FieldIssues } from './field-issues';
 import './step2-documents.css';
 import { partitionPartLabel, partitionScheduleLetter } from './partition';
 import { LanguageToggle } from './ui-language/LanguageToggle';
@@ -13,6 +14,7 @@ import { releaseErrors } from './release';
 import { inRecordOrder } from './source-draft';
 import { orderedEnclosureIds } from './enclosure-records';
 import { guardianIds, isMinorParty } from './minor-parties';
+import { ageFrom } from './party-age';
 import { resolveSroSelection } from './sro-directory';
 import { normalizePropertyPlaceName, titleCasePlaceName } from './place-names';
 import { titleAmendmentKind, titleAmendmentLabel } from './title-amendments';
@@ -150,13 +152,13 @@ function StructureDetailsTable({ value, defaultRoof, authority, onChange, onNoti
           const stageRate = stage && stage.percent < 100 ? houseStageRate(row, authority, defaultRoof) : '';
           const legacyStage = !wall && !!row.stage && !stage;
           return <tr key={row.id}>
-          <td style={{ padding: 8, border: `1px solid ${C.rule}` }}><input type="number" min="1" aria-label="Total floors" value={details.totalFloors} onChange={event => setTotal(event.target.value)} style={{ width: 78, padding: 6, border: `1px solid ${C.goldLight}`, background: C.paper }} /></td>
+          <td style={{ padding: 8, border: `1px solid ${C.rule}` }}><input placeholder="No. of floors" type="number" min="1" aria-label="Total floors" value={details.totalFloors} onChange={event => setTotal(event.target.value)} style={{ width: 78, padding: 6, border: `1px solid ${C.goldLight}`, background: C.paper }} /></td>
           <td style={{ padding: 8, border: `1px solid ${C.rule}` }}><select aria-label="Floor number" disabled={wall} value={wall ? '' : row.floorNo} onChange={event => patchRow(row.id, { floorNo: event.target.value })} style={{ minWidth: 130, padding: 6 }}><option value="">Select…</option>{floorOptions.map(option => <option key={option} value={option}>{option.replace(/\s+floor$/i, '').replace(/^Floor\s+/i, '')}</option>)}</select></td>
           <td style={{ padding: 8, border: `1px solid ${C.rule}` }}><select aria-label="Roof Type" value={selectedRoof(row)} onChange={event => patchRow(row.id, { structureType: event.target.value, rateOverride: undefined, customStructureType: event.target.value === 'Other / Custom Structure' ? customRoof(row) : '' })} style={{ minWidth: 180, padding: 6 }}><option value="">Select…</option>{roofOptions.map(option => <option key={option} value={option}>{option}</option>)}</select>{selectedRoof(row) === 'Other / Custom Structure' && <input aria-label="Custom roof type" value={customRoof(row)} onChange={event => patchRow(row.id, { structureType: 'Other / Custom Structure', customStructureType: event.target.value })} placeholder="Describe roof" style={{ marginTop: 6, width: 160, padding: 6, border: `1px solid ${C.goldLight}` }} />}</td>
           <td style={{ padding: 8, border: `1px solid ${C.rule}` }}><select aria-label="Stage" disabled={wall} value={wall ? '' : stage?.value ?? row.stage} onChange={event => patchRow(row.id, { stage: event.target.value })} style={{ minWidth: 150, padding: 6 }}><option value="">Select…</option>{legacyStage && <option value={row.stage}>{row.stage}</option>}{HOUSE_VALUATION_STAGES.map(option => <option key={option.value} value={option.value}>{option.label} ({option.percent}%)</option>)}</select>{legacyStage && <small>Choose a stage with a valuation percentage.</small>}</td>
-          <td style={{ padding: 8, border: `1px solid ${C.rule}` }}><input type="number" min="0" aria-label="Building age" disabled={wall} value={wall ? '' : row.buildingAge} onChange={event => patchRow(row.id, { buildingAge: event.target.value })} style={{ width: 80, padding: 6, border: `1px solid ${C.goldLight}` }} /></td>
-          <td style={{ padding: 8, border: `1px solid ${C.rule}` }}><label><span>{unit}</span><input aria-label={`Measurement (${unit})`} type="number" min="0" step="any" value={structureMeasurement(row)} onChange={event => patchRow(row.id, { [wall ? 'runningFeet' : 'builtUpAreaSqFt']: event.target.value })} style={{ width: 100, padding: 6, border: `1px solid ${C.goldLight}` }} /></label></td>
-          <td style={{ padding: 8 }}><label><span>Per {unit}</span><input aria-label={`Rate (₹ per ${unit})`} inputMode="decimal" value={formatMoneyInput(houseStructureRate(row, authority, defaultRoof))} onChange={event => patchRow(row.id, { rateOverride: event.target.value.replace(/,/g, '') })} style={{ width: 100, padding: 6 }} /></label>{stageRate && <small style={{ display: 'block' }}>Stage rate ₹{formatMoneyInput(stageRate)} per {unit}</small>}</td>
+          <td style={{ padding: 8, border: `1px solid ${C.rule}` }}><input placeholder="Age in years" type="number" min="0" aria-label="Building age" disabled={wall} value={wall ? '' : row.buildingAge} onChange={event => patchRow(row.id, { buildingAge: event.target.value })} style={{ width: 80, padding: 6, border: `1px solid ${C.goldLight}` }} /></td>
+          <td style={{ padding: 8, border: `1px solid ${C.rule}` }}><label><span>{unit}</span><input placeholder={unit} aria-label={`Measurement (${unit})`} type="number" min="0" step="any" value={structureMeasurement(row)} onChange={event => patchRow(row.id, { [wall ? 'runningFeet' : 'builtUpAreaSqFt']: event.target.value })} style={{ width: 100, padding: 6, border: `1px solid ${C.goldLight}` }} /></label></td>
+          <td style={{ padding: 8 }}><label><span>Per {unit}</span><input placeholder={`₹ per ${unit}`} aria-label={`Rate (₹ per ${unit})`} inputMode="decimal" value={formatMoneyInput(houseStructureRate(row, authority, defaultRoof))} onChange={event => patchRow(row.id, { rateOverride: event.target.value.replace(/,/g, '') })} style={{ width: 100, padding: 6 }} /></label>{stageRate && <small style={{ display: 'block' }}>Stage rate ₹{formatMoneyInput(stageRate)} per {unit}</small>}</td>
           <td style={{ padding: 8 }}><input aria-label="Total Value (₹)" readOnly value={amount === null ? '' : formatDeedAmount(structureAmount(amount))} style={{ width: 100, padding: 6 }} /></td>
           <td style={{ padding: 8, border: `1px solid ${C.rule}`, whiteSpace: 'nowrap' }}><RecordMove scope="structure" id={row.id} ids={details.rows.map(item => item.id)} onChange={ids => onChange({ ...details, rows: inRecordOrder(details.rows, ids, item => item.id) })} /><button type="button" className="gold" aria-label="Add structure row" onClick={() => onChange({ ...details, rows: [...details.rows, newStructureDetail()] })}>+</button><IconButton label={`Delete structure row ${index + 1}`} onClick={() => onChange({ ...details, rows: details.rows.length > 1 ? details.rows.filter(item => item.id !== row.id) : [newStructureDetail()] })} style={{ marginLeft: 6 }} /></td>
         </tr>})}</tbody>
@@ -243,7 +245,7 @@ function UnverifiedReviewDialog({ review, onConfirm, onDismiss }: {
       <p style={{ margin: '0 0 6px', fontSize: 11, color: C.mutedSoft }}>{review.sourceName} · page {candidate.page || 'source'}</p>
       <blockquote style={{ margin: '0 0 14px', padding: '10px 12px', borderLeft: `3px solid ${C.goldLight}`, background: C.ground, fontSize: 12, lineHeight: 1.55 }}>{candidate.quote}</blockquote>
       <label style={{ display: 'block', fontSize: 12, color: C.body }}>Confirmed value
-        <input autoFocus value={value} onChange={event => setValue(event.target.value)}
+        <input placeholder="Enter confirmed value" autoFocus value={value} onChange={event => setValue(event.target.value)}
           style={{ display: 'block', boxSizing: 'border-box', width: '100%', marginTop: 5, padding: '9px 10px', border: `1px solid ${C.goldLight}`, background: 'transparent', color: C.ink, fontSize: 14 }} />
       </label>
       {!target && <p style={{ margin: '10px 0 0', fontSize: 12, color: 'var(--dc-danger)' }}>This reading has no assigned deed role, so it cannot be added automatically.</p>}
@@ -292,6 +294,14 @@ function ScopedSectionUpload({ label, busy, onUpload }: { label: string; busy?: 
 
 /** The named passes a document goes through while it's being read, ticked off as each completes. */
 /** One role-scoped field group, bound to a specific record through the draft's manual-edit dispatch. */
+function partyIdentityGroups(group: import('./fields').Group): import('./fields').Group[] {
+  const isAddress = (id: string) => /(?:HNo|Locality|Village|Mandal|District|State|PinCode)$/.test(id);
+  return [
+    { ...group, title: 'Personal details', telugu: undefined, note: '', fields: group.fields.filter(field => !isAddress(field.id)) },
+    { ...group, title: 'Residential address', telugu: undefined, note: '', fields: group.fields.filter(field => isAddress(field.id)) },
+  ].filter(item => item.fields.length);
+}
+
 function RecordFieldGroup({
   role, record, category, step, resolved, edit, label, onDelete, deleteLabel, fallbackValues, hidePartyType, omitConsideration, afterField, groupsOverride, renderField, requireIdentityRelation,
 }: {
@@ -311,11 +321,7 @@ function RecordFieldGroup({
 }) {
   const groups = (groupsOverride || groupsForStep(step, category)).map(group => ({ ...group, fields: group.fields.map(field => field.id === role + 'Relation' && requireIdentityRelation ? { ...field, label: 'Relation (required)', required: true, hint: 'Choose this principal’s identity relation (S/O, W/O, D/O or C/O), then enter the father’s / relative’s name. Required before downloading the deed.' } : field.id === role + 'Age' && resolved.values[fieldKey(role, record, role + 'Dob')] ? { ...field, derived: true } : field).filter(f => (!hidePartyType || (!f.id.endsWith('PartyType') && !/(?:Guardian|Court|Ward)/.test(f.id))) && (!omitConsideration || f.id !== 'consid')) })).flatMap(group => {
     if ((role !== 'executant' && role !== 'claimant') || !hidePartyType) return [group];
-    const isAddress = (id: string) => /(?:HNo|Locality|Village|Mandal|District|State|PinCode)$/.test(id);
-    return [
-      { ...group, title: 'Personal details', telugu: undefined, note: '', fields: group.fields.filter(field => !isAddress(field.id)) },
-      { ...group, title: 'Residential address', telugu: undefined, note: '', fields: group.fields.filter(field => isAddress(field.id)) },
-    ].filter(group => group.fields.length);
+    return partyIdentityGroups(group);
   }).map(group => {
     if (step !== 4 || role !== 'property') return group;
     const rateIndex = group.fields.findIndex(field => field.id === 'govtRate');
@@ -433,7 +439,7 @@ function TitlePointCard({ option, record, ordinal, form, onField, onUpload, sour
   return <section className="panel link-record" aria-label={`${label} ${ordinal || 1}`} tabIndex={-1} data-record-id={record} data-title-point={option.id} data-title-amendment={kind}>
     <div className="document-card-heading" draggable tabIndex={0} title="Drag to reorder, or use Alt + Up / Down" aria-label={label + ". Drag to reorder, or use Alt and arrow keys"}><span className="document-card-icon"><GripVertical size={20} aria-hidden="true" /></span><div><h3>{label}{ordinal ? ' ' + ordinal : ''}</h3></div><button type="button" className="quiet document-card-toggle" draggable={false} onDragStart={event => { event.preventDefault(); event.stopPropagation(); }} aria-label={(expanded ? 'Collapse ' : 'Expand ') + label + ' ' + (ordinal || 1)} aria-expanded={expanded} aria-controls={'document-body-' + record} onClick={() => setExpanded(value => !value)}>{expanded ? <ChevronUp size={20} aria-hidden="true" /> : <ChevronDown size={20} aria-hidden="true" />}</button></div>
     {uploadRecovery}
-    <div id={'document-body-' + record} hidden={!expanded}>
+    <div id={'document-body-' + record} hidden={!expanded}><FieldIssueRecord.Provider value={record}>
 
     <DocumentUpload label={`Upload ${option.id === 'linkDoc' ? 'a Link Deed' : option.label.toLowerCase()}`} busy={busy} multiple onUpload={onUpload} />
     <SourceFeedback sources={sources} visibleFields={visibleFields.map(field => field.id)} />
@@ -472,7 +478,7 @@ function TitlePointCard({ option, record, ordinal, form, onField, onUpload, sour
       const details = [number && `No. ${number}`, date && (deedDate(date) || date)].filter(Boolean).join(' · ');
       if (window.confirm(`Remove ${label} ${ordinal || 1}${details ? ` (${details})` : ''}? Its fields and uploaded files will be removed.`)) onDelete();
     }} />}
-    </div>
+    </FieldIssueRecord.Provider></div>
   </section>;
 }
 
@@ -551,10 +557,28 @@ function PartyRecordCard({
   const savedPartyType = (resolved.values[fieldKey(role, record, role + 'PartyType')] || (role === 'executant' && (state.saleDocument === 'gpa' || state.saleDocument === 'agpa') ? PARTY_CAPACITY_OPTIONS.find(p => p.startsWith('Principal'))! : 'Individual')) as PartyType;
   const sharedReleasorForm = draft.instrumentId === 'release' || draft.instrumentId === 'reconveyance';
   const partyType = sharedReleasorForm && savedPartyType === 'Bank' ? 'Company' : savedPartyType;
+  const partyValues = ownParty?.values || {};
+  const guardianCard = partyType.startsWith('Guardian');
+  const guardianCapacity = PARTY_CAPACITY_OPTIONS.find(option => option.startsWith('Guardian'))!;
+  const minorParty = !guardianCard && isMinorParty(partyValues, role);
+  const linkedGuardians = role === 'claimant' && minorParty ? guardianIds(partyValues) : [];
+  const guardianOptions = role === 'claimant' && minorParty
+    ? partyRecords(state, 'claimant').map((party, index) => ({ ...party, id: index ? party.id : state.primaryClaimantId || 'primary' }))
+      .filter(party => party.id !== record && (party.values.claimantPartyType || '').startsWith('Guardian'))
+    : [];
+  const guardianRelationshipField = ALL_FIELDS.find(field => field.id === role + 'GuardianRelationship')!;
+  const legacyMinor = role === 'claimant' && minorParty && !linkedGuardians.length && !!partyValues.claimantGuardianName;
+  const guardianDob = partyValues[role + 'GuardianDob'];
+  const guardianIdentityFields = ALL_FIELDS.filter(field => field.id.startsWith(role + 'Guardian') && !field.hidden && field !== guardianRelationshipField).map(field => {
+    if (field.id === role + 'GuardianAge' && guardianDob) return { ...field, derived: true };
+    if (field.id !== role + 'GuardianRelation') return field;
+    const savedRelation = partyValues[field.id];
+    return savedRelation && !field.options?.includes(savedRelation) ? { ...field, options: [...(field.options || []), savedRelation] } : field;
+  });
   const entity = isEntity({ [role + 'PartyType']: partyType }, role);
   const people = peopleFor(draft, partyKey(role, record), resolved);
   const society = partyType === 'Society / Association' || partyType === 'Society / Trust';
-  const entityFields = partyEntityFields(role, partyType).filter(f => !f.hidden).sort((a, b) => Number(b.id === role + 'EntityName') - Number(a.id === role + 'EntityName'));
+  const entityFields = partyEntityFields(role, partyType, true).filter(f => !f.hidden).sort((a, b) => Number(b.id === role + 'EntityName') - Number(a.id === role + 'EntityName'));
   const addressField = (id: string) => /Entity(?:Address|CommunicationAddress|CommunicationSame|HNo|Locality|Village|Mandal|District|State|PinCode|Landmark|BranchOffice)$/.test(id);
   const same = resolved.values[fieldKey(role, record, role + 'EntityCommunicationSame')] === 'Yes';
   const entityForm = Object.fromEntries(entityFields.map(f => [f.id, f.id === role + 'EntityCommunicationAddress' && same ? resolved.values[fieldKey(role, record, role + 'EntityAddress')] || '' : resolved.values[fieldKey(role, record, f.id)] || '']));
@@ -581,10 +605,13 @@ function PartyRecordCard({
     </Section>;
   };
   return <PlacementRecord scope={role} id={record}><section className="panel party-record-card" data-record-id={record}>
-    <div className="party-card-heading"><span className="record-heading-icon">{entity ? <Building2 size={21} aria-hidden="true" /> : <UserRound size={21} aria-hidden="true" />}</span><div><h2>{label || (role === 'executant' ? 'Executant' : 'Claimant')}</h2><p>{(entity ? entityForm[role + 'EntityName'] : resolved.values[fieldKey(role, record, role + 'Name')]) || ''}</p></div><span className="record-kind">{partyType}</span></div>
-    {partyType !== 'Bank' && <div className="party-type-selector"><FieldGroup group={{ step, title: 'Party type', fields: GROUPS.flatMap(g => g.fields).filter(f => f.id === role + 'PartyType') }} form={{ [role + 'PartyType']: partyType }} setField={(id, value) => onCapacityChange ? onCapacityChange(value) : edit(role, record, id, value)} /></div>}
+    <div className="party-card-heading"><span className="record-heading-icon">{entity ? <Building2 size={21} aria-hidden="true" /> : <UserRound size={21} aria-hidden="true" />}</span><div><h2>{label || (role === 'executant' ? 'Executant' : 'Claimant')}</h2><p>{(partyType === 'Local Bodies' ? entityForm[role + 'LocalBodyName'] : entity ? entityForm[role + 'EntityName'] : resolved.values[fieldKey(role, record, role + 'Name')]) || ''}</p></div><span className="record-kind">{partyType}</span></div>
+    {partyType !== 'Bank' && <div className="party-type-selector"><FieldGroup group={{ step, title: 'Party type', fields: GROUPS.flatMap(g => g.fields).filter(f => f.id === role + 'PartyType') }} form={{ [role + 'PartyType']: guardianCard ? guardianCapacity : partyType }} setField={(id, value) => onCapacityChange ? onCapacityChange(value) : edit(role, record, id, value)} /></div>}
     {relationshipFields}
-    {entity ? <>
+    {partyType === 'Local Bodies' ? <Section title="Local body details">
+      <FieldGroup group={{ step, title: 'Local body details', cols: 3, fields: entityFields }} form={entityForm} setField={(id, value) => edit(role, record, id, value)} />
+      {shareFields}
+    </Section> : entity ? <>
       <Section title={society ? 'Society / association details' : partyType === 'Company' ? 'Company details' : 'Firm / entity details'}>
         <ScopedSectionUpload label="entity particulars" busy={busy} onUpload={files => upload(files, { role, record }, ('entity:' + role + ':' + partyType) as ExtractionProfile)} />
         <SourceFeedback sources={sources.filter(s => !s.profile?.startsWith('authorization:'))} />
@@ -598,19 +625,38 @@ function PartyRecordCard({
       {personList()}
     </> : <>
       <div className="party-identity-upload"><ScopedSectionUpload label="party identity" busy={busy} onUpload={onUpload} /><SourceFeedback sources={sources} /></div>
-      {role === 'claimant' && (partyType === 'Minor' || isMinorParty(ownParty?.values || {}, role)) && <Section title="Assigned guardians">
-
-        {partyRecords(state, 'claimant').map((party, index) => ({ ...party, id: index ? party.id : state.primaryClaimantId || 'primary' })).filter(party => party.id !== record && (party.values.claimantPartyType || '').startsWith('Guardian')).map(party => <label className="entity-same-address" key={party.id}><input type="checkbox" checked={guardianIds(ownParty?.values || {}).includes(party.id)} onChange={event => { const ids = guardianIds(ownParty?.values || {}); edit(role, record, 'claimantGuardianIds', (event.target.checked ? [...ids, party.id] : ids.filter(id => id !== party.id)).join(',')); }} />{party.values.claimantName || 'Unnamed guardian'}</label>)}
-        {guardianIds(ownParty?.values || {}).length > 0 && <button type="button" className="quiet" onClick={() => edit(role, record, 'claimantGuardianIds', '')}>Clear assigned guardians</button>}
-        {!partyRecords(state, 'claimant').some(party => (party.values.claimantPartyType || '').startsWith('Guardian')) && <p>No Guardian claimants yet. Use Add blank claimant below.</p>}
+      {guardianCard && (role === 'executant' || partyValues.claimantWardName) && <FieldGroup group={{ step, title: 'Minor details', fields: ALL_FIELDS.filter(field => field.id.startsWith(role + 'Ward')) }} form={partyValues} setField={(id, value) => edit(role, record, id, value)} />}
+      <RecordFieldGroup role={role} record={record} category={category} step={step} resolved={resolved} edit={edit} hidePartyType fallbackValues={{ [role + 'Relation']: partyValues[role + 'Relation'] || '' }} requireIdentityRelation={role === 'executant' && (state.saleDocument === 'gpa' || state.saleDocument === 'agpa')} afterField={id => id.endsWith('PinCode') ? shareFields : null} />
+      {role === 'claimant' && minorParty && <Section title="Assigned guardians">
+        {guardianOptions.map(party => {
+          const assigned = linkedGuardians.includes(party.id);
+          return <div key={party.id}>
+            <label className="entity-same-address"><input type="checkbox" checked={assigned} onChange={event => {
+              const ids = event.target.checked ? [...linkedGuardians, party.id] : linkedGuardians.filter(id => id !== party.id);
+              edit(role, record, 'claimantGuardianIds', ids.join(','));
+            }} />{party.values.claimantName || 'Unnamed guardian'}</label>
+            {assigned && <FieldGroup group={{ step, title: 'Guardian relationship', fields: [guardianRelationshipField] }} form={party.values} setField={(id, value) => edit(role, party.id, id, value)} />}
+          </div>;
+        })}
+        {linkedGuardians.length > 0 && <button type="button" className="quiet" onClick={() => edit(role, record, 'claimantGuardianIds', '')}>Clear assigned guardians</button>}
+        <button type="button" className="quiet" onClick={() => {
+          const id = crypto.randomUUID();
+          dispatch({ type: 'add-party', role, record: id });
+          edit(role, id, 'claimantPartyType', guardianCapacity);
+          edit(role, record, 'claimantGuardianIds', [...linkedGuardians, id].join(','));
+        }}>Add guardian</button>
       </Section>}
-      {role === 'claimant' && partyType.startsWith('Guardian') && <FieldGroup group={{ step, title: 'Guardian relationship', fields: ALL_FIELDS.filter(field => field.id === 'claimantGuardianRelationship') }} form={ownParty?.values || {}} setField={(id, value) => edit(role, record, id, value)} />}
-      {role === 'executant' && (isMinorParty(Object.fromEntries(Object.entries(resolved.values).filter(([key]) => key.startsWith(role + '|' + record + '|')).map(([key, value]) => [key.split('|')[2], value])), role) || partyType.startsWith('Guardian')) && <Section title="Minor / guardian representation">
-        <p>{partyType.startsWith('Guardian') ? 'The party particulars identify the guardian. Enter the represented minor and the guardian’s relationship below.' : 'The minor remains the party. Enter the guardian’s identity and relationship. Minor executants require court permission for this deed.'}</p>
-        {!partyType.startsWith('Guardian') && <ScopedSectionUpload label="guardian Aadhaar / ID" busy={busy} onUpload={files => upload(files, { role, record }, ('guardian:' + role) as ExtractionProfile)} />}
-        <FieldGroup group={{ step, title: role === 'executant' ? 'Guardian and court permission' : 'Guardian details', fields: ALL_FIELDS.filter(field => field.id.startsWith(role) && ((partyType.startsWith('Guardian') ? field.id === role + 'GuardianRelationship' || field.id.includes('Ward') : field.id.includes('Guardian')) || (role === 'executant' && field.id.includes('Court')))) }} form={Object.fromEntries(ALL_FIELDS.filter(field => field.id.startsWith(role)).map(field => [field.id, resolved.values[fieldKey(role, record, field.id)] || '']))} setField={(id, value) => edit(role, record, id, value)} />
+      {role === 'claimant' && guardianCard && <FieldGroup group={{ step, title: 'Guardian relationship', fields: [guardianRelationshipField] }} form={partyValues} setField={(id, value) => edit(role, record, id, value)} />}
+      {(legacyMinor || (role === 'executant' && (minorParty || guardianCard))) && <Section title="Minor / guardian representation">
+        {!guardianCard && <>
+          <ScopedSectionUpload label="guardian Aadhaar / ID" busy={busy} onUpload={files => upload(files, { role, record }, ('guardian:' + role) as ExtractionProfile)} />
+          {partyIdentityGroups({ step, title: 'Guardian details', cols: 3, fields: guardianIdentityFields }).map(group => <FieldGroup key={group.title} group={group}
+            form={guardianDob ? { ...partyValues, [role + 'GuardianAge']: ageFrom(guardianDob) } : partyValues}
+            setField={(id, value) => edit(role, record, id, value)} />)}
+        </>}
+        <FieldGroup group={{ step, title: 'Guardian relationship', fields: [guardianRelationshipField] }} form={partyValues} setField={(id, value) => edit(role, record, id, value)} />
+        {role === 'executant' && <FieldGroup group={{ step, title: 'Court permission', fields: ALL_FIELDS.filter(field => field.id.startsWith(role + 'Court')) }} form={partyValues} setField={(id, value) => edit(role, record, id, value)} />}
       </Section>}
-      <RecordFieldGroup role={role} record={record} category={category} step={step} resolved={resolved} edit={edit} hidePartyType fallbackValues={{ [role + 'Relation']: ownParty?.values[role + 'Relation'] || '' }} requireIdentityRelation={role === 'executant' && (state.saleDocument === 'gpa' || state.saleDocument === 'agpa')} afterField={id => id.endsWith('PinCode') ? shareFields : null} />
     </>}
     {onDelete && <IconButton label={`Delete ${label || role}`} onClick={onDelete} />}
   </section></PlacementRecord>;
@@ -643,7 +689,7 @@ function PartyShareFields({ role, record, parties, schedules, shares, manual, di
     const key = fieldKey(role, record, 'shareExtentSqYards:' + schedule.id);
     return <React.Fragment key={schedule.id}><label className="field">
       <span>Share percentage (%) {schedules.length > 1 ? '— Schedule ' + (index + 1) : '(optional)'}</span>
-      <input type="text" inputMode="decimal" value={value}
+      <input placeholder="Enter percentage" type="text" inputMode="decimal" value={value}
         aria-label={'Schedule ' + (index + 1) + ' ' + side + ' ' + (parties.indexOf(record) + 1) + ' undivided share percent'}
         aria-invalid={invalid}
         onChange={event => dispatch(role === 'executant'
@@ -654,7 +700,7 @@ function PartyShareFields({ role, record, parties, schedules, shares, manual, di
     {cents !== null && <div className="field">
       <label>
         <span>Share extent (Sq. Yards){schedules.length > 1 ? ' — Schedule ' + (index + 1) : ''}</span>
-        <input type="number" min="0" step="any" value={manual[key] ?? computed}
+        <input placeholder="Extent in sq. yards" type="number" min="0" step="any" value={manual[key] ?? computed}
           onChange={event => dispatch({ type: 'manual', key, value: event.target.value })} />
       </label>
       {manual[key] !== undefined && <button type="button" className="quiet"
@@ -700,7 +746,7 @@ function ScheduleTypeControl({ scheduleNumber, category, stage, onChange, munici
     <button type="button" className="quiet" onClick={() => setChanging(true)}>Change type</button>
   </div>;
   return <div className="add-document-row property-type-control" aria-label={`${partition ? 'Part' : 'Schedule'} ${scheduleNumber} property type`}>
-    <label className="field"><span>What is this property?</span>
+    <label className="field"><span>Property Type</span>
       <select aria-describedby={editable ? helpId : undefined} value={choice} onChange={event => { const option = [...HOUSE_OPTIONS, ...FLAT_OPTIONS].find(item => item.key === event.target.value); onChange(option ? (option.key.startsWith('Flat:') ? 'Flat' : 'Residential') : event.target.value, option?.stage); setChanging(false); }}>
         <option value="">Choose property type</option>
         {options.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
@@ -842,6 +888,9 @@ export default function WizardApp() {
   const pendingAutoSave = useRef<{ deed: SavedDeed; owner: string | undefined; timer: number } | null>(null);
   const autoSaveRunning = useRef(false);
   const stepHistory = useRef<number[]>([]);
+  const [touchedFields, setTouchedFields] = useState<ReadonlySet<string>>(() => new Set());
+  const [continuedSteps, setContinuedSteps] = useState<ReadonlySet<string>>(() => new Set());
+  const touchField = (key: string) => setTouchedFields(previous => previous.has(key) ? previous : new Set(previous).add(key));
   const current = useRef(draft); current.current = draft;
   const controllers = useRef(new Map<string, AbortController>());
   const cache = useRef(new Map<string, Promise<SourceResult>>());
@@ -893,6 +942,7 @@ export default function WizardApp() {
   };
   const workflowSteps = stepsFor(state.deedType);
   const step = draft.step;
+  const feedbackStep = JSON.stringify([draft.id, step]);
   const followingStep = workflowSteps.find(item => item.id === adjacentWorkflowStep(state.deedType, step, 1));
   const displayedStep = workflowSteps.findIndex(item => item.id === step) + 1;
 
@@ -1093,7 +1143,7 @@ export default function WizardApp() {
       for (let parent = field?.parentElement; parent; parent = parent.parentElement) {
         if (parent instanceof HTMLDetailsElement) parent.open = true;
       }
-      const target = field?.getClientRects().length ? field : document.getElementById('step-review');
+      const target = field?.getClientRects().length ? field : document.getElementById('workspace-title');
       target?.scrollIntoView({ block: 'center' });
       target?.focus({ preventScroll: true });
     }));
@@ -1128,7 +1178,7 @@ export default function WizardApp() {
       return;
     }
     value = normalizePropertyPlaceName(field, value, true);
-    value = uppercasePartyIdentity(field, value);
+    value = uppercasePartyIdentity(field, value, true);
     // Extent (Sq. Meters) and NALA's square-yard equivalent are computed live
     // for display (see RecordFieldGroup/LinkRecordCard) straight from their
     // source figure, whichever way it arrived — no mirrored write needed here.
@@ -1837,9 +1887,8 @@ export default function WizardApp() {
       setGenerationManifest(manifest && outputHash && !options.omitPlans?.length ? { ...manifest, outputHash } : null);
       const outstandingCount = reasons.length + templateFieldResolution.instances.filter(instance => !instance.value).length;
       const omitted = options.omitPlans?.map(planLabel) || [];
-      const qualifiers = [options.detailsReason ? 'Incomplete Details' : '', kind === 'telugu' ? 'Telugu' : ''].filter(Boolean);
       const filename = deedFilename(state, draftName.current);
-      saveBlob(output, qualifiers.length ? filename.replace(/\.docx$/i, ` ${qualifiers.join(' ')}.docx`) : filename);
+      saveBlob(output, filename);
       const feedback = options.detailsReason ? 'Downloaded an incomplete Word draft containing the entered details.' : outstandingCount
         ? `Downloaded an incomplete draft with ${outstandingCount} outstanding items. Review and complete it before signing or registration.`
         : 'Downloaded using the current verified and manually entered details.';
@@ -1941,7 +1990,7 @@ export default function WizardApp() {
             {GIFT_RELATIONSHIPS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             <option value="other">Other / mixed relationships</option>
           </select></label>
-          {state.form.giftRelationship === 'other' && <label className="field"><span>Relationship wording</span><input aria-label="Relationship wording" value={state.form.giftRelationshipCustom || ''} onChange={event => edit('property', 'primary', 'giftRelationshipCustom', event.target.value)} /><small>Enter the full phrase, for example “son and daughter” for two Donees. Confirm it applies to the listed Donors.</small></label>}
+          {state.form.giftRelationship === 'other' && <label className="field"><span>Relationship wording</span><input placeholder="e.g. Son and Daughter" aria-label="Relationship wording" value={state.form.giftRelationshipCustom || ''} onChange={event => edit('property', 'primary', 'giftRelationshipCustom', titleCasePlaceName(event.target.value, true))} /><small>Enter the full phrase, for example “son and daughter” for two Donees. Confirm it applies to the listed Donors.</small></label>}
           <div className="gift-clause-preview"><strong>Clause preview</strong><p>{giftRelationshipValues(state)['Gift Relationship Recital'] || 'Choose a relationship to preview the gift recital.'}</p></div>
         </section>;
   return <TemplatePlacementSurface step={libraryView || templatesView ? -1 : step} activePropertyId={activePropertyId} draft={draft} contract={fieldContract} instances={templateFieldResolution.instances} dispatch={dispatch} onExtract={(files, record) => void runTemplateExtraction(files, record)} onReadSaved={() => void readSavedTemplateFields()} onCancel={cancelTemplateExtraction} sourceFiles={sourceFiles} busy={extractingTemplateFields} message={templateFieldMessage}><div className={`wizard-app modern-workspace`} data-theme={theme}>
@@ -2054,14 +2103,20 @@ export default function WizardApp() {
       <WorkflowNavigation steps={workflowSteps} current={step} statuses={vm.sectionStatuses} title={deedDefinition.label} onNavigate={goto} />
 
       <main id="workspace-main" tabIndex={-1} className="stage">
+        <FieldIssues.Provider value={{
+          issues: notices.filter(issue => issue.step === step),
+          stepKey: feedbackStep,
+          continued: continuedSteps.has(feedbackStep),
+          touched: touchedFields,
+          touch: touchField,
+        }}>
         <p role="status">{saveLabel}</p>
         {saveStatus === 'error' && <button type="button" onClick={() => void persist(snapshot()).catch(() => {})}>Retry save</button>}
         {storageError && <p className="notice" role="alert">{storageError}</p>}
         {draft.sources.filter(source => source.assignment?.role !== 'link' && source.error?.includes('Reading was interrupted')).map(source => <div className="notice" key={source.id} role="alert">Upload interrupted: {source.name}. <button type="button" onClick={() => retryUpload(source)}>Retry upload</button></div>)}
         <header className="compact-step-header">
           <button type="button" className="workflow-back" onClick={goBack}><ArrowLeft size={16} aria-hidden="true" /> Back</button>
-          <div className="stage-head"><div className="step-title-line"><h1 id="workspace-title" tabIndex={-1}>{step < 0 ? 'Draft overview' : (workflowSteps.find(item => item.id === step)?.label || STEPS[step].label)}</h1><span className="step-position">{step < 0 ? 'Overview' : `Step ${displayedStep} of ${workflowSteps.length}`}</span></div>
-          {step >= 0 && step < 8 && notices.some(issue => issue.step === step) && <div className="step-quick-actions"><a href="#step-review">Details to check</a></div>}</div>
+          <div className="stage-head"><div className="step-title-line"><h1 id="workspace-title" tabIndex={-1}>{step < 0 ? 'Draft overview' : (workflowSteps.find(item => item.id === step)?.label || STEPS[step].label)}</h1><span className="step-position">{step < 0 ? 'Overview' : `Step ${displayedStep} of ${workflowSteps.length}`}</span></div></div>
         </header>
         {[-1, 3, 6, 7, 8].includes(step) && <TemplateAdditionalFields draft={draft} contract={fieldContract} instances={templateFieldResolution.instances.filter(instance => !instance.field.placement)} dispatch={dispatch} onExtract={(files, record) => void runTemplateExtraction(files, record)} onReadSaved={() => void readSavedTemplateFields()} onCancel={cancelTemplateExtraction} sourceFiles={sourceFiles} busy={extractingTemplateFields} message={templateFieldMessage} filterScope={step === 3 ? 'property' : step === 6 ? 'executant' : step === 7 ? 'claimant' : undefined} />}
         {fieldContract.fields.some(field => field.placement) && (extractingTemplateFields || templateFieldMessage) && <div className="notice"><p role="status">{templateFieldMessage}</p>{extractingTemplateFields && <button type="button" onClick={cancelTemplateExtraction}>Cancel additional-field read</button>}</div>}
@@ -2113,7 +2168,8 @@ export default function WizardApp() {
             const id = index === 0 ? (side === 'executant' ? state.primaryExecutantId : state.primaryClaimantId) || 'primary' : party.id;
             const count = state.partyPeopleByParty?.[partyKey(side, id)]?.representatives.length || 0;
             const open = notices.filter(n => n.step === (side === 'executant' ? 6 : 7)).length;
-            return <div className="party-summary" key={side + id}><b>{partyDisplayName(party.values, side) || 'Unnamed ' + side}</b><span>{party.values[side + 'PartyType'] || 'Individual'}{isEntity(party.values, side) ? ' · ' + count + ' representative(s)' : ''} · {open ? open + ' outstanding details on this side' : vm.sectionStatuses[side === 'executant' ? 6 : 7]}</span><button type="button" className="quiet" onClick={() => goto(side === 'executant' ? 6 : 7)}>Edit {side}</button></div>;
+            const partyType = party.values[side + 'PartyType'] || 'Individual';
+            return <div className="party-summary" key={side + id}><b>{partyDisplayName(party.values, side) || 'Unnamed ' + side}</b><span>{partyType}{isEntity(party.values, side) && partyType !== 'Local Bodies' ? ' · ' + count + ' representative(s)' : ''} · {open ? open + ' outstanding details on this side' : vm.sectionStatuses[side === 'executant' ? 6 : 7]}</span><button type="button" className="quiet" onClick={() => goto(side === 'executant' ? 6 : 7)}>Edit {side}</button></div>;
           }))}</section></div>
           </div>
           </div>
@@ -2134,8 +2190,8 @@ export default function WizardApp() {
               </label>
               <PlacementSlot sectionId="setup-deed" anchorFieldId="instrumentId" position="after" />
               <PlacementSlot sectionId="setup-deed" anchorFieldId="variantId" position="before" />
-              <label className="setup-field"><span>Draft form</span>
-                <select id="setup-variant" name="draft-form" aria-label="Draft form" aria-describedby="setup-form-help" value={draft.variantId} onChange={event => dispatch({ type: 'instrument', instrumentId: draft.instrumentId, variantId: event.target.value })}>
+              <label className="setup-field"><span>Sub Deed Type</span>
+                <select id="setup-variant" name="draft-form" aria-label="Sub Deed Type" aria-describedby="setup-form-help" value={draft.variantId} onChange={event => dispatch({ type: 'instrument', instrumentId: draft.instrumentId, variantId: event.target.value })}>
                   {draft.instrumentId === 'sale' ? <>{!SALE_DOCUMENT_OPTIONS.some(option => saleVariant(option.id) === draft.variantId) && <option value={draft.variantId}>{deedDefinition.variants.find(option => option.id === draft.variantId)?.label || draft.variantId}</option>}{SALE_DOCUMENT_OPTIONS.map(option => <option key={option.id} value={saleVariant(option.id)}>{option.label}</option>)}</> : deedDefinition.variants.map(variant => <option key={variant.id} value={variant.id}>{variant.label}</option>)}
                 </select>
                 <small id="setup-form-help">{setupFormHelp[draft.variantId] || 'Choose the form that matches your transaction. Its wording comes from the selected Word template.'}</small>
@@ -2181,7 +2237,7 @@ export default function WizardApp() {
             <div>
               <label className="field">
                 <strong>Total Principal Amount (₹)</strong>
-                <input inputMode="decimal" aria-describedby="repayment-principal-source" value={repayment.overridden ? formatMoneyInput(state.form.principalOverride) : formatDeedAmount(repayment.principal)} onChange={event => edit('property','primary','principalOverride',event.target.value.replace(/,/g, ''))} />
+                <input placeholder="Principal amount in ₹" inputMode="decimal" aria-describedby="repayment-principal-source" value={repayment.overridden ? formatMoneyInput(state.form.principalOverride) : formatDeedAmount(repayment.principal)} onChange={event => edit('property','primary','principalOverride',event.target.value.replace(/,/g, ''))} />
               </label>
               <p id="repayment-principal-source">{repayment.overridden ? 'Manual principal' : 'Automatic principal'} · Link-document total ₹{formatDeedAmount(repayment.linkTotal) || '—'}</p>
               <button className="repayment-reset" type="button" onClick={() => edit('property','primary','principalOverride','')}>Use link-document total</button>
@@ -2351,7 +2407,7 @@ export default function WizardApp() {
               {propertyRecords.length > 1 && <h3 style={{ margin: '0 0 10px', fontFamily: C.serif, color: C.ink }}>Schedule {index + 1}{record.category ? ` — ${record.category}` : ''}</h3>}
               <RecordFieldGroup role="property" record={record.id} category={record.category} step={4} omitConsideration={draft.instrumentId === 'gift' || index > 0} resolved={resolved} edit={edit}
                 renderField={isHouseCategory(record.category) ? (field, value) => field.id === 'structValue' ? <div>
-                  <input aria-label={field.label} inputMode="decimal" value={formatMoneyInput(record.values.structValue ?? value)}
+                  <input placeholder={field.label} aria-label={field.label} inputMode="decimal" value={formatMoneyInput(record.values.structValue ?? value)}
                     onChange={event => edit('property', record.id, STRUCTURE_VALUATION_OVERRIDE, event.target.value.replace(/,/g, ''))} />
                   {draft.manual[fieldKey('property', record.id, STRUCTURE_VALUATION_OVERRIDE)]?.trim() && <button type="button" className="quiet"
                     onClick={() => edit('property', record.id, STRUCTURE_VALUATION_OVERRIDE, '')}>Use calculated valuation</button>}
@@ -2380,9 +2436,9 @@ export default function WizardApp() {
           <div className="payment-list-heading"><h3>Payment records</h3><span>Choose a method for each payment</span></div>
           {!state.payments.length && <div className="payment-empty"><CreditCard size={22} aria-hidden="true" /><div><strong>No payment records yet</strong></div></div>}
           {state.payments.map((p, i) => (
-            <div key={p.id} data-record-id={p.id}><RecordMove scope="payment" id={p.id} ids={state.payments.map(item => item.id)} onChange={ids => dispatch({ type: 'record-order', scope: 'payment', ids })} /><PaymentCard index={i} payment={p} canRemove={true}
+            <div key={p.id} data-record-id={p.id}><RecordMove scope="payment" id={p.id} ids={state.payments.map(item => item.id)} onChange={ids => dispatch({ type: 'record-order', scope: 'payment', ids })} /><FieldIssueRecord.Provider value={p.id}><PaymentCard index={i} payment={p} canRemove={true}
               vendors={paymentPartyOptions('executant', executantRecords)} vendees={paymentPartyOptions('claimant', claimantRecords)}
-              onPatch={patch => patchPayment(p.id, patch)} onRemove={() => removePayment(p.id)} /></div>
+              onPatch={patch => patchPayment(p.id, patch)} onRemove={() => removePayment(p.id)} /></FieldIssueRecord.Provider></div>
           ))}
           <AddPayment onAdd={addPayment} remaining={vm.balanceN > 0 ? `Balance remaining: ${vm.balanceINR}` : ''} />
           <div className="payment-total">
@@ -2423,10 +2479,10 @@ export default function WizardApp() {
                     <label className="field"><span>Relationship to principal(s)</span><select aria-label="Relationship to principal(s)" required value={resolved.values[fieldKey(role, record, 'poaRelationship')] || ''} onChange={event => edit(role, record, 'poaRelationship', event.target.value)}>
                       <option value="">Choose family relationship</option>{POA_RELATIONSHIPS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}<option value="other">Other family relationship</option>
                     </select></label>
-                    {resolved.values[fieldKey(role, record, 'poaRelationship')] === 'other' && <label className="field"><span>Family relationship wording</span><input aria-label="Family relationship wording" required value={resolved.values[fieldKey(role, record, 'poaRelationshipCustom')] || ''} onChange={event => edit(role, record, 'poaRelationshipCustom', event.target.value)} /><small>Enter this attorney’s relationship to the listed principal(s).</small></label>}
+                    {resolved.values[fieldKey(role, record, 'poaRelationship')] === 'other' && <label className="field"><span>Family relationship wording</span><input placeholder="e.g. Brother" aria-label="Family relationship wording" required value={resolved.values[fieldKey(role, record, 'poaRelationshipCustom')] || ''} onChange={event => edit(role, record, 'poaRelationshipCustom', titleCasePlaceName(event.target.value, true))} /><small>Enter this attorney’s relationship to the listed principal(s).</small></label>}
                     {!poaRelationship({ poaRelationship: resolved.values[fieldKey(role, record, 'poaRelationship')] || '', poaRelationshipCustom: resolved.values[fieldKey(role, record, 'poaRelationshipCustom')] || '' }) && <p role="status" className="notice">Choose this attorney’s family relationship before generating the GPA.</p>}
                   </div>}
-                shareFields={!isPartition && !isRelease && !isReconveyance && partySharesEnabled(state) && <>
+                shareFields={partySharesEnabled(state) && records.length > 1 && <>
                   <PartyShareFields role={role} record={record} parties={records} schedules={propertyRecords}
                     shares={(role === 'executant' ? draft.vendorSharesBySchedule : draft.vendeeSharesBySchedule) || {}} manual={draft.manual} dispatch={dispatch} />
                 </>}
@@ -2512,8 +2568,8 @@ export default function WizardApp() {
               Include Typed By stamp
             </label>
             {includeTypingStamp && <div className="typing-stamp-fields">
-              <label>Name<input type="text" value={typingDetails.typingStampName} onChange={event => editTypingDetail('typingStampName', event.target.value)} /></label>
-              <label>Place (optional)<input type="text" value={typingDetails.typingStampPlace} onChange={event => editTypingDetail('typingStampPlace', event.target.value)} /></label>
+              <label>Name<input placeholder="Enter name" type="text" value={typingDetails.typingStampName} onChange={event => editTypingDetail('typingStampName', titleCasePlaceName(event.target.value, true))} /></label>
+              <label>Place (optional)<input placeholder="Enter place" type="text" value={typingDetails.typingStampPlace} onChange={event => editTypingDetail('typingStampPlace', titleCasePlaceName(event.target.value, true))} /></label>
               <Input field={{ id: 'typingStampMobile', label: 'Mobile number', type: 'tel' }} value={typingDetails.typingStampMobile} onChange={value => editTypingDetail('typingStampMobile', value)} />
             </div>}
           </section>
@@ -2551,15 +2607,15 @@ export default function WizardApp() {
         {step === 0 && <section className="setup-summary" aria-label="Selection summary">
           <h2>Your selection</h2>
           <div><button type="button" onClick={() => locateSetup('setup-instrument')}>Deed type<span>{deedDefinition.label || 'Deed type not selected'}</span><small className="setup-edit-label">Edit deed type ↗</small></button>
-          <button type="button" onClick={() => locateSetup('setup-variant')}>Draft form<span>{setupFormLabel}</span><small className="setup-edit-label">Edit draft form ↗</small></button>
+          <button type="button" onClick={() => locateSetup('setup-variant')}>Sub Deed Type<span>{setupFormLabel}</span><small className="setup-edit-label">Edit sub deed type ↗</small></button>
           <button type="button" onClick={() => locateSetup(partitionCashActive ? 'setup-partition' : 'setup-property-title')}>{setupScheduleLabel}<span>{partitionCashActive ? 'Cash settlement · No property allotted' : setupPropertyLabel}</span><small className="setup-edit-label">Edit {partitionCashActive ? 'allotment' : 'property type'} ↗</small>{municipalGift && setupCategory && !MUNICIPAL_GIFT_CATEGORIES.includes(setupCategory) && <small>Choose a supported property type</small>}</button></div>
         </section>}
-        {step >= 0 && step < 8 && notices.some(issue => issue.step === step) && <section id="step-review" className="notice" tabIndex={-1} aria-label="Details to check in this step">
-          <strong>Details to check in this step</strong>
-          <ul>{notices.filter(issue => issue.step === step).map(issue => <li key={issue.id}><strong>{issue.label}:</strong> {issue.reason} {canNavigateIssue(issue) && <button type="button" className="quiet" onClick={() => gotoIssue(issue)}>Return to entry</button>}</li>)}</ul>
-        </section>}
+        </FieldIssues.Provider>
         {step >= 0 && step < 9 && followingStep && <div className="workflow-forward">
-          <button type="button" className="workflow-next" onClick={() => goto(followingStep.id)}>{`Continue to ${followingStep.label} →`}</button>
+          <button type="button" className="workflow-next" onClick={() => {
+            setContinuedSteps(previous => previous.has(feedbackStep) ? previous : new Set(previous).add(feedbackStep));
+            goto(followingStep.id);
+          }}>{`Continue to ${followingStep.label} →`}</button>
         </div>}
       </main>
     </div>}

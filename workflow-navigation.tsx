@@ -1,6 +1,5 @@
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, LayoutGrid, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import './workflow-navigation.css';
 
 type WorkflowNavigationProps = {
   steps: { id: number; label: string; phase: number }[];

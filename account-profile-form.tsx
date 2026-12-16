@@ -29,7 +29,7 @@ export function AccountProfileForm({ user, onDone, homeHref = '/' }: { user: Use
   }
 
   function field(key: keyof AccountProfile, label: string, autoComplete?: string) {
-    return <label>{label}<input value={profile[key]} maxLength={key === 'postalCode' ? 20 : 240}
+    return <label>{label}<input placeholder={label} value={profile[key]} maxLength={key === 'postalCode' ? 20 : 240}
       required={key === 'fullName'} autoComplete={autoComplete}
       onChange={event => setProfile(previous => ({ ...previous, [key]: event.target.value }))} /></label>;
   }
@@ -70,7 +70,7 @@ export function AccountProfileForm({ user, onDone, homeHref = '/' }: { user: Use
               return 'Check your new email and, if requested, your current email to confirm the change. Your current address stays in use until confirmation.';
             });
           }}>
-            <label>New email address<input type="email" required autoComplete="email" value={nextEmail}
+            <label>New email address<input placeholder="name@example.com" type="email" required autoComplete="email" value={nextEmail}
               onChange={event => setNextEmail(event.target.value)} /></label>
             <button disabled={busy}>Send email change confirmation</button>
           </form>
@@ -100,7 +100,7 @@ export function AccountProfileForm({ user, onDone, homeHref = '/' }: { user: Use
         <label>Mobile number<input type="tel" required autoComplete="tel" value={profile.mobileNumber} maxLength={24} placeholder="+91" onChange={event => setProfile(previous => ({ ...previous, mobileNumber: event.target.value }))} /></label>
 
         {field('businessName', 'Business or office name (optional)', 'organization')}
-        <label>Profession (optional)<input list="dc-professions" value={profile.profession} maxLength={120}
+        <label>Profession (optional)<input placeholder="Enter profession" list="dc-professions" value={profile.profession} maxLength={120}
           onChange={event => setProfile(previous => ({ ...previous, profession: event.target.value }))} /></label>
         <datalist id="dc-professions"><option>Document writer</option><option>Advocate</option><option>Individual</option><option>Other</option></datalist>
         <fieldset><legend>Communication address (optional)</legend>

@@ -604,7 +604,7 @@ export const StatusReportView: React.FC<StatusReportViewProps> = ({
             <div className="p-5 space-y-3.5">
               <label className="block space-y-1">
                 <span className="text-xs font-medium text-slate-700">Title</span>
-                <input
+                <input placeholder="Enter report title"
                   type="text"
                   value={editDraft.title}
                   onChange={(e) =>

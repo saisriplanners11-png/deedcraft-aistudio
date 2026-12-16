@@ -2,6 +2,7 @@ import { personalAddress } from './party-address';
 import { ageFrom, deedDate, partyRecords, scheduleRecords, linkDocumentRecordsForSchedule, vendeeShareCents, type AppState } from './logic';
 import { flatStage } from './flat-options';
 import { deedAadhaar, deedMobile, isMobileNumber, MOBILE_NUMBER_ERROR } from './deed-format';
+import { partyEntityFields } from './fields';
 
 export const SALE_DOCUMENT_OPTIONS = [
   { id: 'ordinary', label: 'Ordinary Sale' },
@@ -58,7 +59,9 @@ export function saleAuthorityErrors(state: AppState): string[] {
   if (!principals.length) errors.push('Add at least one principal in Executants.');
   const required: Record<string, string> = { Name: 'full name', Relation: 'relation', RelativeName: 'relative’s name', Dob: 'date of birth', Occupation: 'occupation', HNo: 'house number', Village: 'village', Mandal: 'mandal', District: 'district', State: 'state', PinCode: 'PIN code', Aadhaar: 'Aadhaar number' };
   for (const [index, principal] of principals.entries()) {
-    const missing = Object.entries(required).filter(([key]) => !principal.values['executant' + key]?.trim()).map(([, label]) => label);
+    const missing = principal.values.executantPartyType === 'Local Bodies'
+      ? partyEntityFields('executant', 'Local Bodies').filter(field => !principal.values[field.id]?.trim()).map(field => field.label)
+      : Object.entries(required).filter(([key]) => !principal.values['executant' + key]?.trim()).map(([, label]) => label);
     if (missing.length) errors.push(`Principal ${index + 1}: enter ${missing.join(', ')} in Executants.`);
     if (!authority.attorneys.some(attorney => attorney.principalIds.includes(principal.id))) errors.push(`Assign an attorney to principal ${index + 1}.`);
   }
@@ -76,9 +79,12 @@ export function saleAuthorityErrors(state: AppState): string[] {
 /** Current transaction shares require the explicit Sale share option. */
 export const partySharesEnabled = (state: Pick<AppState, 'deedType' | 'saleDocument'>): boolean => state.deedType !== 'Sale' || state.saleDocument === 'undivided';
 
+/** A single party has no active allocation; retain stored values for later use. */
+export const partyShareSideEnabled = (state: AppState, side: 'executant' | 'claimant'): boolean => partySharesEnabled(state) && partyRecords(state, side).length > 1;
+
 /** Historical acquisition facts cannot be inferred from the current transfer. */
 export function saleUndividedHistoryErrors(state: AppState): string[] {
-  if(state.deedType!=='Sale'||state.saleDocument!=='undivided')return [];
+  if(state.deedType!=='Sale'||state.saleDocument!=='undivided'||!partyShareSideEnabled(state,'executant'))return [];
   return scheduleRecords(state).flatMap((property,index)=>{
     if(!Object.values(state.vendorSharesBySchedule?.[property.id]||{}).some(value=>vendeeShareCents(value)!==null))return [];
     const complete=linkDocumentRecordsForSchedule(state,property.id).some(record=>['otherOriginalJointPurchasers','originalAcquisitionExtent','historicalVendorShare','historicalVendorShareExtent'].every(key=>!!record.values[key]?.trim()));

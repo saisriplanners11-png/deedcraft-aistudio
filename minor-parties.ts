@@ -42,7 +42,7 @@ function minorVendeeGuardianRecital(values: Record<string, string>): string {
 }
 
 export function isMinorParty(values: Record<string, string>, side: string): boolean {
-  if (['Firm / LLP', 'Company', 'Society / Association', 'Society / Trust', 'Others / HUF'].includes(values[side + 'PartyType'])) return false;
+  if (['Firm / LLP', 'Company', 'Society / Association', 'Society / Trust', 'Local Bodies', 'Others / HUF'].includes(values[side + 'PartyType'])) return false;
   const age = ageFrom(values[side + 'Dob'] || '');
   return values[side + 'PartyType'] === 'Minor' || (age !== '' && Number(age) < 18);
 }

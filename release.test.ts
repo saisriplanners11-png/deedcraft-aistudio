@@ -103,7 +103,7 @@ describe('Release source, parties and preservation',()=>{
   it('keeps saved ownership percentages distinct from newly entered released shares',async()=>{
     const state=make();state.vendorSharesBySchedule={primary:{primary:'50'}};
     const {text}=await generate(state);
-    expect(text).toContain('Holding Undivided Share of 50%');
+    expect(text).not.toContain('Holding Undivided Share of 50%'); // Single-party allocations are inactive; released rights remain independent.
     expect(text).toContain('Alice HAS RELEASED HER UNDIVIDED 1/3');
     expect(state.vendorSharesBySchedule.primary.primary).toBe('50');
   });

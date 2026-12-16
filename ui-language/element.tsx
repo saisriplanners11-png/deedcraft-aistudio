@@ -1,6 +1,8 @@
 import React, { createContext, createElement, forwardRef, useContext } from 'react';
 import { useUiLanguage } from './store';
 import { uiText } from './text';
+import { SuggestionInput } from './suggestion-input';
+import './select-options.css';
 
 const TranslateContent = createContext(true);
 const wrappers = new Map<string, React.ElementType>();
@@ -23,7 +25,9 @@ export function localizedTag(tag: string): React.ElementType {
       // explicit before translating its caption, including older bilingual values.
       if (tag === 'option' && next.value === undefined && typeof props.children === 'string') next.value = props.children;
     }
-    const element = createElement(tag, next);
+    const element = tag === 'input' && typeof next.list === 'string' && next.list
+      ? createElement(SuggestionInput, { ...next, ref })
+      : createElement(tag, next);
     return skip && enabled ? createElement(TranslateContent.Provider, { value: false }, element) : element;
   });
   Localized.displayName = `Ui(${tag})`;

@@ -43,7 +43,7 @@ export function SavedDeedPicker({ formLabel, onClose, onFill }: {
       <label className="relative mt-3 block space-y-1">
         <span className="text-sm font-medium">Search saved deeds</span>
         <Search size={16} aria-hidden="true" className="pointer-events-none absolute bottom-3.5 left-3 text-slate-500" />
-        <input autoFocus type="search" value={query} onChange={event => setQuery(event.target.value)}
+        <input placeholder="Search by name, phone or property number" autoFocus type="search" value={query} onChange={event => setQuery(event.target.value)}
           aria-describedby={heading + '-hint'} className="block min-h-11 w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 focus-visible:outline-2" />
       </label>
       <p id={heading + '-hint'} className="mt-1 text-xs text-slate-600">

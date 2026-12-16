@@ -11,10 +11,10 @@ const base='http://127.0.0.1:'+server.address().port+'/api/templates';
 const headers={'X-Deedcraft-Renderer':'category-1-structured-release-1'};
 try{
  const response=await fetch(base,{headers,signal:AbortSignal.timeout(600000)});assert.equal(response.status,200);
- const library=await response.json();assert.equal(library.active.sale,'sale-deed-v15');assert.equal(library.preservationVersion,'2026-12-14.3');
+ const library=await response.json();assert.equal(library.active.sale,'sale-deed-v16');assert.equal(library.preservationVersion,'2026-12-16.1');
  const saved=JSON.parse(await readFile(directory+'/library.json','utf8'));
  for(const id of ['sale-deed-v12','sale-deed-v13','sale-deed-v14','sale-deed-v15'])assert(saved.versions.some(v=>v.id===id));
- const version=saved.versions.find(v=>v.id==='sale-deed-v15');assert.equal(version.samples.length,25);assert.equal(version.samplesPreservationVersion,'2026-12-14.3');
+ const version=saved.versions.find(v=>v.id==='sale-deed-v15');assert.equal(version.samples.length,25);assert.equal(version.samplesPreservationVersion,'2026-12-16.1');
  const download=await fetch(base+'/versions/sale-deed-v15/download',{headers});assert.equal(download.status,200);
  assert.equal(createHash('sha256').update(new Uint8Array(await download.arrayBuffer())).digest('hex'),'7f625dab7a8043a61b5636f422406be2ae5cf481e4bdfcf481677cd729c9ed71');
  await writeFile(directory+'/verification.json',JSON.stringify({default:library.active.sale,retained:['sale-deed-v12','sale-deed-v13'],samples:version.samples.length,sourceIntegrity:true},null,2));

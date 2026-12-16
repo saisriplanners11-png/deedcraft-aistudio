@@ -1,5 +1,5 @@
 import { titleAmendmentKind } from './title-amendments';
-import { partySharesEnabled, saleUndividedHistoryErrors } from './sale-options';
+import { partySharesEnabled, partyShareSideEnabled, saleUndividedHistoryErrors } from './sale-options';
 import { SALE_FINAL_OPTIONS, saleFinalRecordErrors } from './sale-final-fields';
 import { partitionValuation, partitionCashErrors } from './partition';
 import { releaseErrors } from './release';
@@ -475,12 +475,12 @@ export function generationBlockers(state: AppState): MissingDetail[] {
         const occupationIndex = required.indexOf(side + 'Occupation'); if (occupationIndex >= 0) required.splice(occupationIndex, 1);
         for (const [errorIndex, reason] of (side === 'claimant' ? linkedClaimantRepresentation(values, partyRecords(state, 'claimant').map((p, i) => ({ ...p, id: i ? p.id : state.primaryClaimantId || 'primary' }))).errors : minorPartyErrors(values, side)).entries()) missing.push({ id: side + '-' + id + '-minor-' + errorIndex, label: 'Minor ' + (index + 1) + ' / guardian', reason, source: 'Guardian ID and court permission where required.', step });
       }
-      if (Number(f.consid) >= 5000000) required.push(side + (entity ? 'EntityPan' : 'Pan'));
+      if (capacity !== 'Local Bodies' && Number(f.consid) >= 5000000) required.push(side + (entity ? 'EntityPan' : 'Pan'));
       required.forEach(field => {
         if (index === 0) add(field, 'Complete the active party particulars.', 'Party document or manual entry.', step);
         else addRecordField(record, field, (side === 'executant' ? 'Executant' : 'Claimant') + ' ' + (index + 1) + ': ' + fieldLabel(field), 'Complete the active party particulars.', 'Party document or manual entry.', step);
       });
-      if (entity) {
+      if (entity && capacity !== 'Local Bodies') {
         const people = state.partyPeopleByParty?.[side + '|' + id];
         if (!people?.representatives.length) missing.push({ id: side + '-' + id + '-representatives', label: 'Authorised representative required', reason: 'Add a person authorised to represent this organisation.', source: 'Authorization or resolution.', step });
         for (const [i, person] of (people?.representatives || []).entries()) {
@@ -497,7 +497,7 @@ export function generationBlockers(state: AppState): MissingDetail[] {
   }
   saleUndividedHistoryErrors(state).forEach((reason,index)=>missing.push({id:'sale-history-'+index,label:'Historical Joint Acquisition',reason,source:'Link Deed & Enclosures',step:1}));
   for (const side of ['executant', 'claimant'] as const) {
-  if (!partySharesEnabled(state)) continue;
+  if (!partyShareSideEnabled(state, side)) continue;
   const parties = partyRecords(state, side);
   const vendor = side === 'executant';
   const label = vendor ? 'Vendor' : 'Vendee';
@@ -602,8 +602,9 @@ export { deedDate } from './deed-format';
 export { ageFrom, todayISO } from './party-age';
 
 /** Legal-party identity values are displayed and generated in deed-style capitals. */
-export function uppercasePartyIdentity(field: string, value: string): string {
-  return /^(?:(?:executant|claimant)(?:Name|RelativeName|Relation|EntityName|GuardianName|GuardianRelativeName|WardName)|person(?:Name|RelativeName|Relation))$/.test(field)
+export function uppercasePartyIdentity(field: string, value: string, preserveEntityCase = false): string {
+  if (!preserveEntityCase && /^(?:executant|claimant)EntityName$/.test(field)) return value.toLocaleUpperCase('en-IN');
+  return /^(?:(?:executant|claimant)(?:Name|RelativeName|Relation|GuardianName|GuardianRelativeName|WardName)|person(?:Name|RelativeName|Relation))$/.test(field)
     ? value.toLocaleUpperCase('en-IN')
     : value;
 }

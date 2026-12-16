@@ -47,6 +47,11 @@ function partyIdentity(values: Record<string, string>, prefix: string) {
 function planParty(party: DraftPlanParty, records: DraftPlanParty[]): PartyDetails {
   const { side, values, role } = party;
   const prefix = side === 'attorney' ? '' : side;
+  if (role === 'Local Bodies') return {
+    ...partyIdentity({}, prefix),
+    name: values[prefix + 'LocalBodyName'] || '',
+    address: values[prefix + 'LocalBodyPlace'] || '',
+  };
   const identity = side === 'claimant' ? minorClaimantValues(values) : values;
   const result: PartyDetails = partyIdentity(identity, prefix);
   const entityType = { 'Bank': 'firm', 'Firm / LLP': 'firm', 'Society / Association': 'society', 'Society / Trust': 'society', 'Company': 'company', 'Others / HUF': 'others_huf' } as const;

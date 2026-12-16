@@ -42,27 +42,16 @@ describe('Printed deed date policy', () => {
 });
 
 describe('deed download filename', () => {
-  it('uses the saved dashboard name with spaces', () => {
-    expect(deedFilename(initialState, 'House Sale - Ravi Kumar')).toBe('House Sale Ravi Kumar.docx');
+  it('uses sub deed, property and claimant with single spaces, ignoring the saved title', () => {
+    const state = { ...initialState, deedType: 'Sale', category: 'Open Place', form: { ...initialState.form, claimantName: ' Ravi   Kumar ' } };
+    expect(deedFilename(state, 'Custom title')).toBe('Ordinary Sale Open Place Ravi Kumar.docx');
+    expect(deedFilename({ ...state, saleDocument: 'undivided' })).toBe('Sale with Undivided Share Open Place Ravi Kumar.docx');
   });
-  it('uses the deed type and primary claimant name', () => {
-    expect(deedFilename({ ...initialState, deedType: 'Sale', form: { ...initialState.form, claimantName: 'Ravi Kumar', executantName: 'Seller Name', plotNo: '42' } }))
-      .toBe('Sale-Ravi-Kumar.docx');
-  });
-
-  it('uses another claimant when the primary name is blank and handles unnamed drafts', () => {
-    const state = { ...initialState, deedType: 'Gift', additionalClaimants: [{ id: 'second', values: { claimantName: 'Sita Devi' }, docNames: [] }] };
-    expect(deedFilename(state)).toBe('Gift-Sita-Devi.docx');
-    expect(deedFilename({ ...initialState, deedType: 'Sale' })).toBe('Sale-Unnamed-deed.docx');
-    expect(deedFilename({ ...initialState, deedType: 'Gift', saleDocument: 'ordinary' })).toBe('Gift-Unnamed-deed.docx');
-  });
-
-  it('removes characters that cannot be used in a filename', () => {
-    expect(deedFilename({ ...initialState, deedType: 'Sale', form: { ...initialState.form, claimantName: 'A/B: C' } }))
-      .toBe('Sale-A-B-C.docx');
+  it('uses non-sale subtype and house stage and removes punctuation', () => {
+    const state = { ...initialState, deedType: 'Gift', draft: 'Family Gift', category: 'Residential', form: { ...initialState.form, houseStage: 'Semi-Finished', claimantName: 'A/B: C' } };
+    expect(deedFilename(state)).toBe('Family Gift Semi Finished House A B C.docx');
   });
 });
-
 describe('property H.No./PTIN pair output', () => {
   it('prints every paired H.No. and PTIN in row order and keeps schedules isolated', () => {
     const first = '[{"id":"one","houseNo":"6-1-142","ptin":"PTIN-142"},{"id":"two","houseNo":"6-1-143","ptin":"PTIN-143"}]';

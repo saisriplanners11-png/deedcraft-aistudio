@@ -14,7 +14,7 @@ import { readZip, writeZip, replaceRunText, formatDeedSignatureCaptions } from '
 
 export const STRUCTURED_RELEASE_ID='category-1-structured-release-1';
 export const STRUCTURED_RELEASE_VERSIONS={
-  sale:'sale-deed-v15',release:'release-deed-v3',gift:'gift-deed-v8',
+  sale:'sale-deed-v16',release:'release-deed-v3',gift:'gift-deed-v8',
   municipal:'gift-municipal-v5',agreement:'agreement-sale-gpa-v6',gpa:'general-poa-v5',
   bank:'reconveyance-deed-v3',person:'reconveyance-person-v2',
 } as const;
@@ -76,7 +76,7 @@ export async function renderStructuredRelease(state:AppState,versionId:string,by
       p=/<w:pPr\b/.test(p)?p.replace(/(<w:pPr\b[^>]*>)/,'$1<w:keepNext/>'):p.replace(/(<w:p\b[^>]*>)/,'$1<w:pPr><w:keepNext/></w:pPr>');
     }
     const signatures=wording.trim().match(/^(SIGNATURES? OF THE (?:VENDORS?|DONORS?|RELEASORS?)[.]?)\s*(SIGNATURES? OF THE (?:VENDEES?|DONEES?|RELEASEES?)[.]?)$/);
-    if(signatures && versionId!=='sale-deed-v15'){
+    if(signatures && !['sale-deed-v15','sale-deed-v16'].includes(versionId)){
       // Right-aligned tabs in the supplied paired caption can clip plural
       // roles in Word-compatible renderers. Retain its runs/font in two cells.
       const width=Number(p.match(/<w:tab\b[^>]*w:pos="(\d+)"/)?.[1]||9760);

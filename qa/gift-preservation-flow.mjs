@@ -64,11 +64,15 @@ for (const municipal of [false, true]) for (const side of ['executant', 'claiman
   const state = rt.sampleState('ordinary-plot'); state.deedType = 'Gift'; state.draft = municipal ? 'Municipal Gift' : 'Gift Settlement Family';
   Object.assign(state.form, { giftRelationship: 'daughter', village: 'mixed case village', localAuthorityType: 'Municipal Council', extentSqYards: '30', [side + 'PartyType']: type, [side + 'Name']: type === 'Guardian' ? 'guardian person' : 'minor child', [side + 'Dob']: type === 'Guardian' ? '1980-01-02' : '2015-01-02', [side + 'Aadhaar']: '123456789012', [side + 'WardName']: 'minor child', [side + 'WardDob']: '2015-01-02', [side + 'GuardianName']: 'guardian person', [side + 'GuardianDob']: '1980-01-02', [side + 'GuardianAadhaar']: '123456789012', [side + 'GuardianRelationship']: 'Mother', [side + 'CourtOrderNo']: 'COURT-42', [side + 'CourtName']: 'District Court', [side + 'CourtOrderDate']: '2026-01-02', [side + 'CourtOrderPermitsExecution']: 'Yes' });
   const variantId = municipal ? 'municipal-gift' : 'family-gift';
+  if (type === 'Minor') Object.assign(state.form, {
+    [side + 'GuardianGender']: 'Female', [side + 'GuardianRelation']: 'D/O', [side + 'GuardianRelativeName']: 'GUARDIAN PARENT',
+  });
   const compiled = rt.compileDeed({ instrumentId: 'gift', variantId, snapshotHash: 'preservation', values: rt.mergeValues(state), rewrites: rt.rewritesFor(state), schedules: rt.scheduleMergesFor(state), unresolvedWarnings: [] });
   const { result } = await rt.renderArtifact(compiled, 'docx');
   const text = await rt.docxToText(new Uint8Array(await result.blob.arrayBuffer()));
   assert.deepEqual(result.unmapped, []);
   assert.match(text, /GUARDIAN PERSON/); assert.match(text, /MINOR CHILD/i); assert.match(text, /Mother/);
+  if (type === 'Minor') assert.match(text, /Mother:? GUARDIAN PERSON,? D\/O GUARDIAN PARENT/);
   if (side === 'executant') assert.match(text, /COURT-42 dated 02-01-2026/);
   if (municipal) {
     assert.match(text, /Mixed Case Village/); assert.match(text, /30 square yards equivalent to 25.08 square meters/);

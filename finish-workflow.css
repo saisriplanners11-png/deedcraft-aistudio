@@ -50,8 +50,8 @@
 .wizard-app .payment-party-options legend{padding:0;margin-bottom:6px;min-height:18px;font:700 11px/1.5 'IBM Plex Sans',sans-serif;letter-spacing:.025em;text-transform:uppercase;color:var(--dc-muted)}
 .wizard-app .payment-record:has(.payment-party-menu){overflow:visible}
 .wizard-app .payment-party-dropdown{position:relative}
-.wizard-app .payment-party-menu{position:absolute;z-index:5;inset-inline:0;top:100%;max-height:220px;overflow:auto;background:var(--dc-paper);border:1px solid var(--dc-control-border);border-radius:8px;box-shadow:var(--dc-shadow)}
-.wizard-app .payment-party-menu button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;text-align:start;border:0;background:var(--dc-paper);color:var(--dc-body);overflow-wrap:anywhere}
+.wizard-app .payment-party-menu{position:absolute;z-index:5;inset-inline:0;top:100%;max-height:var(--dc-option-window);box-sizing:content-box;overflow:auto;overscroll-behavior:contain;background:var(--dc-paper);border:1px solid var(--dc-control-border);border-radius:8px;box-shadow:var(--dc-shadow)}
+.wizard-app .payment-party-menu button{display:flex;align-items:center;gap:8px;width:100%;height:var(--dc-option-height);overflow:hidden;text-align:start;border:0;background:var(--dc-paper);color:var(--dc-body);overflow-wrap:anywhere}
 .wizard-app .payment-party-menu button:hover,.wizard-app .payment-party-menu button:focus-visible{background:var(--dc-accent-soft)}
 .wizard-app .payment-party-menu button span{flex:0 0 1em}
 .wizard-app .payment-party-menu button[aria-pressed="true"]{font-weight:700}

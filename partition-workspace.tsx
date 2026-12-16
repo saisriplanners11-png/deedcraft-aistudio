@@ -1,3 +1,4 @@
+import { titleCasePlaceName } from './place-names';
 import { useState, type Dispatch } from 'react';
 import type { Action, Draft } from './source-draft';
 import { fieldKey } from './source-draft';
@@ -78,7 +79,7 @@ export function PartitionWorkspace({
                 </strong>
                 <label className="field">
                   <span>Full name</span>
-                  <input
+                  <input placeholder="Enter full name"
                     aria-label={`Party ${index + 1} full name`}
                     value={name(schedule.partitionerId) || ''}
                     onChange={(event) =>
@@ -140,9 +141,9 @@ export function PartitionWorkspace({
           {(['executionSro', 'executionDistrict', 'executionState'] as const).map((key, index) => (
             <label className="field" key={key}>
               <span>{['Execution SRO', 'Execution district', 'Execution state'][index]}</span>
-              <input
+              <input placeholder={['Enter execution SRO', 'Enter execution district', 'Enter execution state'][index]}
                 value={draft.partitionData?.[key] || ''}
-                onChange={(event) => update({ ...draft.partitionData!, [key]: event.target.value })}
+                onChange={(event) => update({ ...draft.partitionData!, [key]: titleCasePlaceName(event.target.value, true) })}
               />
             </label>
           ))}
@@ -166,12 +167,12 @@ export function PartitionWorkspace({
         <div className="partition-cash">
           <h2>Schedule {partitionScheduleLetter(schedules.indexOf(active))} — Cash settlement</h2>
           <p>{name(active.partitionerId) || 'This party'} receives money instead of property under this deed. Saved property details are retained for switching back.</p>
-          <label className="field"><span>Cash settlement amount (₹)</span><input aria-label="Cash settlement amount (₹)" inputMode="decimal" value={active.cashSettlement?.amount || ''} onChange={event => updateCash({ amount: event.target.value })} /></label>
+          <label className="field"><span>Cash settlement amount (₹)</span><input placeholder="Amount in ₹" aria-label="Cash settlement amount (₹)" inputMode="decimal" value={active.cashSettlement?.amount || ''} onChange={event => updateCash({ amount: event.target.value })} /></label>
           <fieldset><legend>Paying partitioner(s)</legend>{schedules.filter(schedule => schedule.partitionerId !== active.partitionerId).map(schedule => <label key={schedule.id}><input type="checkbox" checked={active.cashSettlement?.payerIds.includes(schedule.partitionerId) || false} onChange={event => updateCash({ payerIds: event.target.checked ? [...(active.cashSettlement?.payerIds || []), schedule.partitionerId] : (active.cashSettlement?.payerIds || []).filter(id => id !== schedule.partitionerId) })} />{name(schedule.partitionerId) || `Party ${schedules.indexOf(schedule) + 1}`}</label>)}</fieldset>
           <label className="field"><span>Settlement status</span><select aria-label="Settlement status" value={active.cashSettlement?.status || ''} onChange={event => updateCash({ status: event.target.value as PartitionCashSettlement['status'] })}><option value="">Choose status</option><option value="paid">Received</option><option value="payable">Payable</option></select></label>
           <label className="field"><span>Payment method</span><select aria-label="Cash settlement payment method" value={active.cashSettlement?.method || ''} onChange={event => updateCash({ method: event.target.value })}><option value="">Choose method</option>{['Cash', 'RTGS', 'NEFT', 'UPI', 'Cheque', 'DD', 'Through Bank'].map(method => <option key={method}>{method}</option>)}</select></label>
           <label className="field"><span>{active.cashSettlement?.status === 'payable' ? 'Due date (optional)' : 'Payment date'}</span><input aria-label="Cash settlement date" type="date" value={active.cashSettlement?.date || ''} onChange={event => updateCash({ date: event.target.value })} /></label>
-          <label className="field"><span>Payment reference / cheque number</span><input aria-label="Cash settlement reference" value={active.cashSettlement?.reference || ''} onChange={event => updateCash({ reference: event.target.value })} /></label>
+          <label className="field"><span>Payment reference / cheque number</span><input placeholder="Enter reference or cheque number" aria-label="Cash settlement reference" value={active.cashSettlement?.reference || ''} onChange={event => updateCash({ reference: event.target.value })} /></label>
           {partitionCashErrors(draft.partitionData!).filter(error => error.startsWith(`Schedule ${partitionScheduleLetter(schedules.indexOf(active))} `)).map(error => <p role="status" key={error}>{error}</p>)}
         </div>
       )}
@@ -202,7 +203,7 @@ export function PartitionWorkspace({
       {step === 2 && (
         <label className="field">
           <span>Local body name for this part</span>
-          <input
+          <input placeholder="Enter local body name"
             value={
               properties.find((record) => record.id === draft.activePropertyId)?.values
                 .partitionLocalBodyName || ''
@@ -211,7 +212,7 @@ export function PartitionWorkspace({
               dispatch({
                 type: 'manual',
                 key: fieldKey('property', draft.activePropertyId, 'partitionLocalBodyName'),
-                value: event.target.value,
+                value: titleCasePlaceName(event.target.value, true),
               })
             }
           />
@@ -360,10 +361,10 @@ export function PartitionWorkspace({
       {step === 6 && draft.variantId === 'family-partition' && (
         <label className="field">
           <span>Relationship between the partitioners</span>
-          <textarea
+          <textarea placeholder="Enter the family relationship"
             value={draft.partitionData?.familyRelationship || ''}
             onChange={(event) =>
-              update({ ...draft.partitionData!, familyRelationship: event.target.value })
+              update({ ...draft.partitionData!, familyRelationship: titleCasePlaceName(event.target.value, true) })
             }
           />
         </label>

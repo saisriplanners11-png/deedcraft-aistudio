@@ -252,16 +252,12 @@
   .wizard-app.modern-workspace *, .wizard-app.modern-workspace *::before, .wizard-app.modern-workspace *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
 }
 
-.wizard-app.modern-workspace .step-quick-actions { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-top:12px; }
-.wizard-app.modern-workspace .step-quick-actions a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
 .wizard-app.modern-workspace .source-review-status { overflow-wrap:anywhere; font-size:14px; }
-.wizard-app.modern-workspace #step-review { scroll-margin-top:5rem; }
 @media (max-width: 600px) {
-  .wizard-app.modern-workspace :is(.step-quick-actions button, .document-upload button) { min-height:44px; }
+  .wizard-app.modern-workspace .document-upload button { min-height:44px; }
 }
 
 .wizard-app.modern-workspace .required-field-note { color:var(--dc-ink, inherit); font-size:11px; font-weight:600; }
-.wizard-app.modern-workspace .step-quick-actions a:focus-visible { outline-offset:4px; }
 
 /* Paper & Saffron reference layouts for the library and deed forms. */
 .wizard-app.modern-workspace .saved-deeds-dashboard:not(.template-library) {
@@ -415,4 +411,14 @@
     min-height:40px!important; font-size:16px!important;
   }
   .wizard-app.modern-workspace .shell:not([data-step="10"]) .stage textarea { min-height:68px!important; }
+}
+
+.wizard-app.modern-workspace .shell .stage [data-field-issue] :is(input, select, textarea)[aria-invalid="true"] {
+  border: 1px solid var(--dc-danger) !important;
+}
+.wizard-app.modern-workspace .shell .stage .field-issue-hint {
+  display: block;
+  color: var(--dc-danger);
+  font-size: 11px;
+  line-height: 1.4;
 }

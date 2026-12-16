@@ -179,11 +179,11 @@ export function AccountGate({ children, preserveWorkspace = false }: { children:
       });
       else void run(() => auth.auth.signInWithPassword({ email, password }));
     }}>
-      {mode === 'Create account' && <label>Full name<input name="fullName" autoComplete="name" required maxLength={240} /></label>}
-      {mode !== 'Update password' && <label>Email<br /><input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} /></label>}
-      {!['Reset password', 'Verify email'].includes(mode) && <label>Password<br /><input name="password" type="password" required minLength={mode === 'Sign in' ? undefined : 8} autoComplete={mode === 'Sign in' ? 'current-password' : 'new-password'} /></label>}
+      {mode === 'Create account' && <label>Full name<input placeholder="Enter your full name" name="fullName" autoComplete="name" required maxLength={240} /></label>}
+      {mode !== 'Update password' && <label>Email<br /><input placeholder="name@example.com" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} /></label>}
+      {!['Reset password', 'Verify email'].includes(mode) && <label>Password<br /><input placeholder="Enter password" name="password" type="password" required minLength={mode === 'Sign in' ? undefined : 8} autoComplete={mode === 'Sign in' ? 'current-password' : 'new-password'} /></label>}
       {mode === 'Create account' && <>
-        <label>Confirm password<input name="confirmPassword" type="password" required minLength={8} autoComplete="new-password" /></label>
+        <label>Confirm password<input placeholder="Re-enter password" name="confirmPassword" type="password" required minLength={8} autoComplete="new-password" /></label>
         <label className="dc-auth-checkbox"><input type="checkbox" required checked={accepted} onChange={event => setAccepted(event.target.checked)} />
           <span>I accept the <a href="/?policy=terms" target="_blank" rel="noopener">Terms of Service</a> and acknowledge the <a href="/?policy=privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
         </label>

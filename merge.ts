@@ -8,7 +8,7 @@ import { formatDeedAmount, stampPaperValue, stampSheetCount } from './deed-money
 import { acreGuntasToSqYards } from './land-area';
 import { PROPERTY_DIRECTIONS } from './fields';
 import { reconveyanceValues } from './reconveyance';
-import { authorityPartyValues, partySharesEnabled, saleDocumentLabel } from './sale-options';
+import { authorityPartyValues, partySharesEnabled, partyShareSideEnabled, saleDocumentLabel } from './sale-options';
 import { isMunicipalGift } from './municipal-gift';
 import { linkEnclosureValues } from './link-enclosure';
 import { poaValues } from './poa-options';
@@ -35,7 +35,7 @@ function shareExtent(state: AppState, schedule: ReturnType<typeof scheduleRecord
 }
 
 function ownershipShare(state: AppState, side: 'executant' | 'claimant', partyId: string): string {
-  if (state.deedType === 'Deed Of Reconvayance' || !partySharesEnabled(state)) return '';
+  if (state.deedType === 'Deed Of Reconvayance' || !partyShareSideEnabled(state, side)) return '';
   const schedules = scheduleRecords(state);
   const shares = side === 'executant' ? state.vendorSharesBySchedule : state.vendeeSharesBySchedule;
   return schedules.map((schedule, index) => {
@@ -206,8 +206,8 @@ export function mergeValues(state: AppState, partyForm?: AppState['form']): Reco
   out['Authority SRO'] = state.saleDocument === 'gpa' ? normalizePropertyPlaceName('sro', authority?.sro || '') : authority?.sro || '';
   out['Authority SRO Code'] = authority?.sroCode || '';
   out['Authority Attorney Count'] = String(authority?.attorneys.length || 0);
-  out['Ownership Vendor Enabled'] = String(partySharesEnabled(state) && Object.values(state.vendorSharesBySchedule || {}).some(shares => Object.values(shares).some(value => value.trim())));
-  out['Ownership Vendee Enabled'] = String(partySharesEnabled(state) && Object.values(state.vendeeSharesBySchedule || {}).some(shares => Object.values(shares).some(value => value.trim())));
+  out['Ownership Vendor Enabled'] = String(partyShareSideEnabled(state, 'executant') && Object.values(state.vendorSharesBySchedule || {}).some(shares => Object.values(shares).some(value => value.trim())));
+  out['Ownership Vendee Enabled'] = String(partyShareSideEnabled(state, 'claimant') && Object.values(state.vendeeSharesBySchedule || {}).some(shares => Object.values(shares).some(value => value.trim())));
   out['Ownership Vendor Count'] = String(partyRecords(state, 'executant').length);
   out['Ownership Vendee Count'] = String(recipients.length);
   out['Executant Gender'] = isEntity(f, 'executant') ? 'Other' : f.executantGender || '';
@@ -341,13 +341,20 @@ export function rewritesFor(state: AppState): Rewrite[] {
         const presentationNames = [record.values, ...(side === 'claimant' ? claimants.records.map(r => r.values) : [])]
           .flatMap(v => Object.entries(v).filter(([key, value]) => value?.trim() && /^(?:executant|claimant)(?:Name|RelativeName|WardName|WardRelativeName|GuardianName|GuardianRelativeName|EntityName)$/.test(key)).map(([, value]) => value));
         presentationNames.push(...[...people.representatives, ...people.members].flatMap(p => [p.name, p.relationName]).filter(Boolean));
-        return { ...Object.fromEntries(presentationNames.map((value, index) => ['Presentation Name ' + index, value])), 'MINOR CLAIMANT': String(minorClaimant), 'PARTY CAPACITY PREFIX': prefix, ...mergeValues(state, form), 'MINOR GUARDIAN RECITAL': guardianRecital, 'Registration Name': partyDisplayName(record.values, side), 'Registration Address': isEntity(record.values, side) ? record.values[side + 'EntityAddress'] || '' : personalAddress(identity, side), [side === 'executant' ? 'Executant Share' : 'Claimant Share']: ownershipShare(state, side, partyId), ...(isEntity(record.values, side) ? { 'ENTITY RECITAL': entityRecital(record.values, side, people) } : {}), 'UNDIVIDED SHARE RECITAL': ownershipShare(state, side, partyId) ? 'Holding Undivided Share of ' + ownershipShare(state, side, partyId) : '' };
+        const registrationAddress = record.values[side + 'PartyType'] === 'Local Bodies'
+          ? record.values[side + 'LocalBodyPlace'] || ''
+          : isEntity(record.values, side) ? record.values[side + 'EntityAddress'] || '' : personalAddress(identity, side);
+        return { ...Object.fromEntries(presentationNames.map((value, index) => ['Presentation Name ' + index, value])), 'MINOR CLAIMANT': String(minorClaimant), 'PARTY CAPACITY PREFIX': prefix, ...mergeValues(state, form), 'MINOR GUARDIAN RECITAL': guardianRecital, 'Registration Name': partyDisplayName(record.values, side), 'Registration Address': registrationAddress, [side === 'executant' ? 'Executant Share' : 'Claimant Share']: ownershipShare(state, side, partyId), ...(isEntity(record.values, side) ? { 'ENTITY RECITAL': entityRecital(record.values, side, people) } : {}), 'UNDIVIDED SHARE RECITAL': ownershipShare(state, side, partyId) ? 'Holding Undivided Share of ' + ownershipShare(state, side, partyId) : '' };
       }),
     });
   }
   if ((state.saleDocument === 'gpa' || state.saleDocument === 'agpa')) {
     const principals = partyRecords(state, 'executant');
     const principalRecords = principals.map((record, index) => {
+      if (record.values.executantPartyType === 'Local Bodies') return {
+        'LOCAL BODY PRINCIPAL RECITAL': entityRecital(record.values, 'executant', { representatives: [], members: [] }),
+        'Registration Name': partyDisplayName(record.values, 'executant'),
+      };
       const values = Object.fromEntries(Object.entries(record.values).filter(([key]) => key.startsWith('executant')).map(([key, value]) => [key.slice(9), value]));
       return { 'MINOR GUARDIAN RECITAL': minorGuardianRecital(record.values, 'executant'), 'PARTY CAPACITY PREFIX': partyCapacityPrefix(record.values.executantPartyType), ...authorityPartyValues(values, 'Principal'), 'Executant Share': ownershipShare(state, 'executant', index === 0 ? state.primaryExecutantId || 'primary' : record.id) };
     });
@@ -355,12 +362,12 @@ export function rewritesFor(state: AppState): Rewrite[] {
     rewrites.push({ find: /<ATTORNEY NAME>/i, replace: '', finalSuffix: /\s+the Principal owner\/s[\s\S]*$/i, records: (state.saleAuthority?.attorneys || []).map(attorney => ({
       ...authorityPartyValues(attorney.values, 'Attorney'),
       'Attorney Share': scheduleRecords(state).map((schedule, index, schedules) => {
-        const cents = partySharesEnabled(state) ? vendeeShareCents(attorney.values.SharePercentage || '') : null;
+        const cents = partyShareSideEnabled(state, 'claimant') ? vendeeShareCents(attorney.values.SharePercentage || '') : null;
         if (cents === null) return '';
         const extent = shareExtent(state, schedule, cents, 'claimant', attorney.id);
         return `${schedules.length > 1 ? `Schedule ${index + 1}: ` : ''}${cents / 100}%${extent ? ` (${extent} Sq. Yards)` : ''}`;
       }).filter(Boolean).join('; '),
-      'Represented Principals': attorney.principalIds.map(id => formatDeedPartyName(principals.find((record, index) => (index ? record.id : state.primaryExecutantId || 'primary') === id)?.values.executantName || '')).filter(Boolean).join(', '),
+      'Represented Principals': attorney.principalIds.map(id => formatDeedPartyName(partyDisplayName(principals.find((record, index) => (index ? record.id : state.primaryExecutantId || 'primary') === id)?.values || {}, 'executant'))).filter(Boolean).join(', '),
     })) });
   }
   return rewrites;
@@ -566,7 +573,7 @@ export function scheduleMergesFor(state: AppState): ScheduleMerge[] {
         extentSqYards: cents === null ? '' : shareExtent(state, record, cents, 'executant', partyId),
       };
     }).filter(share => share.percentage !== '') : undefined;
-    return { variant: variantFor(record.category, record.category === 'Flat' ? record.values.flatStage : record.values.houseStage), values, titleValues, saleFinalRecords, titleLinkRecords: registeredTitleLinks, amendmentRecords, enclosureRecords, supportingRecords, structureDetails, vendorShares: state.deedType === 'Deed Of Reconvayance' || !partySharesEnabled(state) ? undefined : vendorShares, vendeeShares: state.deedType === 'Deed Of Reconvayance' || !partySharesEnabled(state) ? undefined : vendeeShares };
+    return { variant: variantFor(record.category, record.category === 'Flat' ? record.values.flatStage : record.values.houseStage), values, titleValues, saleFinalRecords, titleLinkRecords: registeredTitleLinks, amendmentRecords, enclosureRecords, supportingRecords, structureDetails, vendorShares: state.deedType === 'Deed Of Reconvayance' || !partyShareSideEnabled(state, 'executant') ? undefined : vendorShares, vendeeShares: state.deedType === 'Deed Of Reconvayance' || !partyShareSideEnabled(state, 'claimant') ? undefined : vendeeShares };
   });
 }
 
@@ -575,16 +582,15 @@ export const variantFor = (category: string, stage = '') => category === 'Flat' 
 
 /** Filename for the generated deed, identified by instrument and claimant. */
 export function deedFilename(state: AppState, savedName?: string): string {
-  if (savedName?.trim()) {
-    const name = savedName.trim().replace(/\.docx$/i, '').replace(/[<>:"/\\|?*\x00-\x1f-]+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (name) return name + '.docx';
-  }
   const claimant = claimantRepresentationForOutput(state).recipients
-    .map(record => partyDisplayName(record.values, 'claimant')).find(Boolean) || 'Unnamed deed';
-  const safe = (value: string) => value.trim().replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^[._-]+|[._-]+$/g, '');
-  if (['Residential', 'Commercial'].includes(state.category)) return (safe(claimant).replace(/-+/g, ' ') || 'Unnamed deed') + '.docx';
-  const saleMode = state.deedType === 'Sale' ? state.saleDocument : undefined;
-  return `${safe(isMunicipalGift(state) ? 'Municipal Gift' : saleMode ? saleDocumentLabel(saleMode) : state.deedType || 'Deed')}${saleMode ? '-' + safe([state.category, state.category === 'Flat' ? state.form.flatStage : state.form.houseStage].filter(Boolean).join(' ')) : ''}-${safe(claimant).slice(0, 100) || 'Unnamed-deed'}.docx`;
+    .map(record => partyDisplayName(record.values, 'claimant')).find(Boolean) || 'Unnamed Claimant';
+  const subDeed = state.deedType === 'Sale' ? saleDocumentLabel(state.saleDocument) : state.draft || state.deedType;
+  const stage = flatStage(state.category === 'Flat' ? state.form.flatStage : state.form.houseStage);
+  const property = ['Flat', 'Residential'].includes(state.category)
+    ? [stage, state.category === 'Residential' ? 'House' : 'Flat'].filter(Boolean).join(' ')
+    : state.category;
+  const clean = (value: string) => value.replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  return [subDeed, property, claimant].map(clean).filter(Boolean).join(' ') + '.docx';
 }
 
 export { money, words };
