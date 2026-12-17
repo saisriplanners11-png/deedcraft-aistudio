@@ -99,7 +99,7 @@ for (const person of expected) { const position = form.indexOf(person); assert(p
 assert.match(form, /P-HOUSE-7/); assert.match(form, /A-HOUSE-4/);
 checkSignatureBlocks(await rt.readZip(output));
 await writeFile('tmp/agreement-sale-gpa-qa/many-parties.docx', output);
-assert.match(rt.deedFilename(state), /^Agreement-of-Sale-Cum-GPA-/);
+assert.equal(rt.deedFilename(state), 'Agreement of Sale Cum GPA Vacant Plot ATTORNEY 1.docx');
 // All payment methods retain their own references and dates; unused source samples disappear.
 for (const mode of ['rtgs', 'cheque', 'dd', 'upi', 'cash', 'housing-loan', 'through-bank']) {
   const sample = rt.sampleState('ordinary-plot'); sample.deedType = 'Agreement of Sale Cum GPA';
