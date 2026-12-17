@@ -14,7 +14,7 @@ import { readZip, writeZip, replaceRunText, formatDeedSignatureCaptions } from '
 
 export const STRUCTURED_RELEASE_ID='category-1-structured-release-1';
 export const STRUCTURED_RELEASE_VERSIONS={
-  sale:'sale-deed-v16',release:'release-deed-v3',gift:'gift-deed-v8',
+  sale:'sale-deed-v17',release:'release-deed-v3',gift:'gift-deed-v8',
   municipal:'gift-municipal-v5',agreement:'agreement-sale-gpa-v6',gpa:'general-poa-v5',
   bank:'reconveyance-deed-v3',person:'reconveyance-person-v2',
 } as const;
@@ -40,7 +40,7 @@ export function structuredReleaseKey(state:AppState):StructuredReleaseKey{
     default:throw Error('No structured release template is registered for this deed.');
   }
 }
-export const structuredReleaseKeyForVersion=(id:string)=>Object.entries({...STRUCTURED_RELEASE_VERSIONS,...(['sale-deed-v13','sale-deed-v14'].includes(id)?{sale:id}:{})}).find(([,version])=>version===id)?.[0] as StructuredReleaseKey|undefined;
+export const structuredReleaseKeyForVersion=(id:string)=>Object.entries({...STRUCTURED_RELEASE_VERSIONS,...(['sale-deed-v13','sale-deed-v14','sale-deed-v15','sale-deed-v16'].includes(id)?{sale:id}:{})}).find(([,version])=>version===id)?.[0] as StructuredReleaseKey|undefined;
 
 export async function prepareStructuredRelease(key:StructuredReleaseKey,bytes?:Uint8Array){
   return handlers[key].prepare(bytes||await loadTemplate(STRUCTURED_RELEASE_VERSIONS[key]));
@@ -49,7 +49,7 @@ export async function prepareStructuredRelease(key:StructuredReleaseKey,bytes?:U
 /** One production dispatch path. Explicit custom sources never enter this path. */
 export async function renderStructuredRelease(state:AppState,versionId:string,bytes?:Uint8Array){
   const key=structuredReleaseKey(state);
-  if(STRUCTURED_RELEASE_VERSIONS[key]!==versionId && !(key==='sale' && ['sale-deed-v13','sale-deed-v14'].includes(versionId)))throw Error('The structured template does not match the selected deed/party opening.');
+  if(STRUCTURED_RELEASE_VERSIONS[key]!==versionId && !(key==='sale' && ['sale-deed-v13','sale-deed-v14','sale-deed-v15','sale-deed-v16'].includes(versionId)))throw Error('The structured template does not match the selected deed/party opening.');
   for(const side of ['executant','claimant'] as const){
     const ids=new Set<string>([(side==='executant'?state.primaryExecutantId:state.primaryClaimantId)||'primary']);
     for(const record of side==='executant'?state.additionalExecutants:state.additionalClaimants){
@@ -76,7 +76,7 @@ export async function renderStructuredRelease(state:AppState,versionId:string,by
       p=/<w:pPr\b/.test(p)?p.replace(/(<w:pPr\b[^>]*>)/,'$1<w:keepNext/>'):p.replace(/(<w:p\b[^>]*>)/,'$1<w:pPr><w:keepNext/></w:pPr>');
     }
     const signatures=wording.trim().match(/^(SIGNATURES? OF THE (?:VENDORS?|DONORS?|RELEASORS?)[.]?)\s*(SIGNATURES? OF THE (?:VENDEES?|DONEES?|RELEASEES?)[.]?)$/);
-    if(signatures && !['sale-deed-v15','sale-deed-v16'].includes(versionId)){
+    if(signatures && !['sale-deed-v15','sale-deed-v16','sale-deed-v17'].includes(versionId)){
       // Right-aligned tabs in the supplied paired caption can clip plural
       // roles in Word-compatible renderers. Retain its runs/font in two cells.
       const width=Number(p.match(/<w:tab\b[^>]*w:pos="(\d+)"/)?.[1]||9760);

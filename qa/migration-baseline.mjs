@@ -6,6 +6,11 @@ const canonicalHash=bytes=>createHash('sha256').update(bytes.toString('utf8').re
 /** Historical pilot baselines remain frozen. Stage 9 pins each authorized successor. */
 export async function assertMigrationBaseline(file,actual,expected){
   if(actual===expected)return;
+  if (!file.endsWith('.docx')) {
+    const v17 = JSON.parse(await readFile('notes/sale-v17-baseline.json', 'utf8'));
+    const successor = v17.files[file];
+    if (successor?.previousHashes.includes(expected) && successor.canonicalSha256 === canonicalHash(await readFile(file))) return;
+  }
   if (file === 'docx.ts') {
     const { files } = JSON.parse(await readFile('notes/preview-performance-baseline.json', 'utf8'));
     const entry = files[file];

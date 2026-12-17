@@ -97,6 +97,7 @@ export type Action =
   | { type: 'reset' }
   | { type: 'load'; draft: Draft }
   | { type: 'step'; step: number }
+  | { type: 'keep-conflicting-value'; key: string; value: string; evidence: string }
   | { type: 'add'; source: Source }
   | { type: 'replace'; id: string; name: string }
   | { type: 'remove'; id: string }
@@ -228,6 +229,9 @@ export function draftReducer(draft: Draft, action: Action): Draft {
     next = { ...draft, instrumentId: action.instrumentId, variantId: action.variantId || definition.variants[0].id, definitionVersion: definition.version };
   }
   if (action.type === 'manual') next = { ...draft, manual: { ...draft.manual, [action.key]: action.value }, manualEdits: draft.manualEdits + 1 };
+  if (action.type === 'keep-conflicting-value') {
+    next = { ...draft, manual: { ...draft.manual, [action.key]: action.value }, choices: { ...draft.choices, [action.key]: action.evidence }, manualEdits: draft.manualEdits + 1 };
+  }
   if (action.type === 'choose') {
     const manual = { ...draft.manual }; delete manual[action.key];
     next = { ...draft, manual, choices: { ...draft.choices, [action.key]: action.candidateId } };
@@ -300,6 +304,10 @@ const exact = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase()
 const CURRENT_STATE_ONLY = /Age$|Mobile$|Occupation$|^consid$|^executionDate$|^stampValue$/;
 
 /** A projection, never an incremental merge: deleting evidence deletes its values. */
+export function conflictEvidenceKey(value: string, candidates: { id: string; value: string }[]): string {
+  return 'confirmed-manual:' + JSON.stringify([value, candidates.map(candidate => JSON.stringify([candidate.id, candidate.value])).sort()]);
+}
+
 export function resolveDraft(draft: Draft) {
   const groups: Record<string, Evidence[]> = {};
   const unassigned: Evidence[] = [];
@@ -409,6 +417,9 @@ export function resolveDraft(draft: Draft) {
       if (bucket) bucket.push(c); else byValue.set(k, [c]);
     }
     if (byValue.size === 1) { values[key] = uppercasePartyIdentity(field, readings[0].value); evidence[key] = readings; continue; }
+    if (new Set(usable.map(candidate => candidate.sourceId)).size > 1) {
+      values[key] = ''; conflicts[key] = usable; continue;
+    }
     if (written.length) { values[key] = ''; conflicts[key] = usable; continue; }
     // A single document read across several pages/regions rarely reproduces a
     // value byte-for-byte (a full name vs. an abbreviated signature, "Business"
@@ -424,7 +435,10 @@ export function resolveDraft(draft: Draft) {
   }
   for (const [key, value] of Object.entries(draft.manual)) {
     values[key] = uppercasePartyIdentity(key.split('|')[2], value, true);
-    if (key.split('|')[2] !== 'housePtinPairs' && groups[key]?.some(c => exact(c.value) !== exact(value))) conflicts[key] = groups[key];
+    const candidates = groups[key];
+    delete conflicts[key];
+    if (key.split('|')[2] !== 'housePtinPairs' && candidates?.some(c => exact(c.value) !== exact(value))
+      && draft.choices[key] !== conflictEvidenceKey(value, candidates)) conflicts[key] = candidates;
   }
   for (const key of Object.keys(values)) if (key.endsWith('|localAuthorityType')) values[key] = localAuthorityName(values[key]);
   for (const [key, value] of Object.entries(values)) if (key.startsWith('property|') && key.endsWith('|extentSqYards')) {

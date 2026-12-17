@@ -8,7 +8,7 @@ for(const mode of ['ordinary','gpa','agpa','undivided'])for(const category of ['
  if(['gpa','agpa'].includes(mode))state.saleAuthority.attorneys[0].principalIds.push(...state.additionalExecutants.map(p=>p.id));
  const before=JSON.stringify(state),schedules=rt.scheduleMergesFor(state);
  const snapshot={state,instrumentId:'sale',variantId:rt.saleVariant(mode),snapshotHash:'shares-'+mode+'-'+category,values:rt.mergeValues(state),schedules,rewrites:rt.rewritesFor(state),unresolvedWarnings:[]};
- const result=await rt.renderArtifact(rt.compileDeed(snapshot),'docx');assert.equal(result.manifest.templateVersionId,'sale-deed-v16');
+ const result=await rt.renderArtifact(rt.compileDeed(snapshot),'docx');assert.equal(result.manifest.templateVersionId,'sale-deed-v17');
  const text=await rt.docxToText(new Uint8Array(await result.result.blob.arrayBuffer()));
  if(mode==='undivided')assert.match(text,/37\.25%/);else assert.doesNotMatch(text,/37\.25%|following undivided shares:/);
  assert.equal(JSON.stringify(state),before);assert.doesNotMatch(text,/<[^<>]+>|CURRENT TEMPLATE REVIEW/);count++;

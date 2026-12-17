@@ -507,7 +507,7 @@ function protectDeedTemplateSource(xml: string, profile: PreservationProfile): s
       }
     }
     const original = plainText(paragraph);
-    if(profile==='sale' && xml.includes('<!--sale-source-exact-->') && original.replace(/\s+/g,' ').trim()==='2.THE Vendors convey the Schedule Property in the following undivided shares: <Optional Vendor Allocations>. The vendees acquire the Schedule Property in the following undivided shares: <Optional Vendee Allocations>.')return paragraph;
+    if(profile==='sale' && xml.includes('<!--sale-source-exact-->') && original.replace(/^(2\.)\s*/, '$1').replace(/\s+/g,' ').trim()==='2.THE Vendors convey the Schedule Property in the following undivided shares: <Optional Vendor Allocations>. The vendees acquire the Schedule Property in the following undivided shares: <Optional Vendee Allocations>.')return paragraph;
     if (/^\s*SCHEDULE OF PROPERTY\b/i.test(original)) inSchedule = true;
     const identity = !inSchedule && (original.match(/^\s*(?:\d+[.)]\s*)?<\s*(EXECUTANT|CLAIMANT|PRINCIPAL|ATTORNEY) NAME\s*>/i)
       || /<\s*(?:EXECUTANT|CLAIMANT|PRINCIPAL|ATTORNEY) RELATION NAME\s*>/i.test(original) && original.match(/<\s*(EXECUTANT|CLAIMANT|PRINCIPAL|ATTORNEY) NAME\s*>/i));
@@ -1192,8 +1192,8 @@ function removeOptionalTitleRecitals(body: string, values: Map<string, string>, 
     { test: /was allotted to the share of the Vendor/i, keep: () => has('Supplemental Agreement No.') },
     { test: /^Previous Registered Deed:/i, keep: () => has('Previous Link Doc Type', 'Previous Link Doct.No.') },
     { test: /^Earlier Registered Deed:/i, keep: () => has('Earlier Link Doc Type', 'Earlier Link Doct.No.') },
-    { test: /jointly purchased below shown Registered Deed/i, keep: () => has('Other Original Joint Purchasers', 'Original Acquisition Extent') },
-    { test: /^\s*AFTER THE vendor having/i, keep: () => has('Historical Vendor Share', 'Historical Vendor Share Extent in Sq.yards') },
+    { test: /jointly purchased (?:below shown Registered Deed|the land admeasuring)/i, keep: () => has('Other Original Joint Purchasers', 'Original Acquisition Extent') },
+    { test: /^\s*(?:AFTER THE vendor having|WHEREAS, out of the total extent)/i, keep: () => has('Historical Vendor Share', 'Historical Vendor Share Extent in Sq.yards') },
     { test: /^Rera Registration Details:/i, keep: () => has('REGISTRATION NO.') },
     { test: /^Registered Deed:/i, keep: () => has('Link Doc Type', 'Link Doct.No.') },
     { test: /Vacant Land Tax\/Assessment/i, keep: () => has('V.L.T. No.') },
@@ -1236,8 +1236,8 @@ function saleFinalTitleRewrites(schedule: ScheduleMerge): Rewrite[] {
   const definitions: [RegExp, string, string[]][] = [
     [/^Previous Registered Deed:/i, 'previousRegisteredDeed', ['Previous Link Doct.No.']],
     [/^Earlier Registered Deed:/i, 'earlierRegisteredDeed', ['Earlier Link Doct.No.']],
-    [/jointly purchased below shown Registered Deed/i, 'jointAcquisition', ['Other Original Joint Purchasers', 'Original Acquisition Extent']],
-    [/^\s*AFTER THE vendor having/i, 'jointAcquisition', ['Historical Vendor Share', 'Historical Vendor Share Extent in Sq.yards']],
+    [/jointly purchased (?:below shown Registered Deed|the land admeasuring)/i, 'jointAcquisition', ['Other Original Joint Purchasers', 'Original Acquisition Extent']],
+    [/^\s*(?:AFTER THE vendor having|WHEREAS, out of the total extent)/i, 'jointAcquisition', ['Historical Vendor Share', 'Historical Vendor Share Extent in Sq.yards']],
     [/^Rera Registration Details:/i, 'rera', ['REGISTRATION NO.']],
   ];
   return definitions.map(([find, key, required]) => ({ find, replace: '', records: (records[key] || []).filter(record => required.every(name => !!record[name])) }));
@@ -1254,7 +1254,7 @@ function assertEnclosureRepetition(xml: string, schedules: ScheduleMerge[]): voi
 
 function enclosureRewrites(schedule: ScheduleMerge): Rewrite[] {
   return (Object.keys(ENCLOSURE_RECITALS) as EnclosureRecitalKind[]).flatMap(kind => {
-    const records = schedule.enclosureRecords?.[kind];
+    const records = schedule.enclosureRecords?.[kind]?.map(record => ({ ...schedule.values, ...record }));
     return records?.length && (records.length > 1 || records[0]['Enclosure Order']) ? [{ find: ENCLOSURE_RECITALS[kind], replace: '', records }] : [];
   });
 }
@@ -2669,6 +2669,8 @@ export async function fillSaleDeed(
 
   let xml = protectDeedTemplateSource(new TextDecoder().decode(doc.data), 'sale');
   const available = new Set(angleTags(xml).map(norm));
+  if (available.has(norm('Undivided Vendor Share'))) available.add(norm('Historical Vendor Share'));
+  if (available.has(norm('Undivided Vendor Share Extent in Sq.yards'))) available.add(norm('Historical Vendor Share Extent in Sq.yards'));
   for (const schedule of schedules) for (const option of SALE_FINAL_OPTIONS) for (const record of schedule.saleFinalRecords?.[option.id] || []) {
     for (const field of option.fields) for (const ph of typeof field.ph === 'string' ? [field.ph] : field.ph || []) {
       if (record[ph] && !available.has(norm(ph))) throw new Error('The selected Sale template would omit '+option.label+': <'+ph+'>. Use Sale v14 or restore this binding in the custom source.');
