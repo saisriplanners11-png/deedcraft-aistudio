@@ -1,4 +1,3 @@
-import { SALE_V17_HASH, adaptSaleV17, finishSaleV17 } from './sale-v17';
 import { SALE_FINAL_HASH, SALE_V15_HASH, SALE_V16_HASH, SALE_FINAL_OPTIONS, saleFinalRecordErrors } from './sale-final-fields';
 import { readZip, writeZip, replaceRunText, validateSaleDeedTemplate, fillSaleDeed, removeSourceTypingStamp, appendRegistrationPlans, type DeedTemplateSource } from './docx';
 import { compileStructuredTemplate, renderStructuredTemplate, separateStructuredReview, type StructuredContract } from './structured-template';
@@ -22,7 +21,7 @@ const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
  * implementation while the remaining deed families migrate. */
 export async function prepareSaleTemplatePilot(bytes: Uint8Array): Promise<{ source: DeedTemplateSource; audit: { sourceHash: string; adaptedHash: string; retainedBindings: string[]; removedRegions: string[] } }> {
   const sourceHash = await sha256(bytes);
-  const v15 = [SALE_V15_HASH,SALE_V16_HASH,SALE_V17_HASH].includes(sourceHash);
+  const v15 = [SALE_V15_HASH,SALE_V16_HASH].includes(sourceHash);
   const finalSource = sourceHash === SALE_FINAL_HASH || v15;
   if (!finalSource && sourceHash !== SALE_PILOT_SOURCE_HASH) throw Error('Sale pilot source hash mismatch. Re-review and explicitly version a changed source.');
   const entries = await readZip(bytes);
@@ -35,7 +34,6 @@ export async function prepareSaleTemplatePilot(bytes: Uint8Array): Promise<{ sou
     sourceXml = sourceXml.replace(paragraph, p => text(p).trim() === 'CURRENT TEMPLATE REVIEW CONTROLS - DO NOT PRINT' ? '<!--current-draft-audit-controls-->' + p : p);
   }
   let xml = separateStructuredReview(sourceXml).generation;
-  if (sourceHash === SALE_V17_HASH) xml = adaptSaleV17(xml);
   if (finalSource) {
     xml = xml.replace('<w:body>', '<!--deed-name-case:opening=entered;later=title;other=preserve--><w:body><!--sale-final-v14-->');
     xml = xml.replace(paragraph, p => {
@@ -129,7 +127,7 @@ export async function prepareSaleTemplatePilot(bytes: Uint8Array): Promise<{ sou
   document.data = new TextEncoder().encode(xml);
   const adapted = await writeZip(entries);
   // These are existing derived/record values, not newly collected user fields.
-  const fieldContract: TemplateFieldContract = { version: 1, fields: ['UTR No.', 'Near / Adjacent', ...(sourceHash === SALE_V17_HASH ? ['Party Name','Property Type','Property Extent with Units','Survey No. / Plot No. / House No.','Village / Town / City','Undivided Vendor Share','Undivided Vendor Share Extent in Sq.yards','House No.'] : []), ...(v15?['Optional Vendor Allocations','Optional Vendee Allocations']:[])].map((placeholder, i) => ({ id: 'sale-pilot-derived-' + i, placeholder, label: placeholder, help: 'Sale pilot record binding', type: 'text', scope: 'property', required: false, options: [], sampleValue: '', extractionEnabled: false, extractionDescription: '', evidenceContext: 'current' })) };
+  const fieldContract: TemplateFieldContract = { version: 1, fields: ['UTR No.', 'Near / Adjacent', ...(v15?['Optional Vendor Allocations','Optional Vendee Allocations']:[])].map((placeholder, i) => ({ id: 'sale-pilot-derived-' + i, placeholder, label: placeholder, help: 'Sale pilot record binding', type: 'text', scope: 'property', required: false, options: [], sampleValue: '', extractionEnabled: false, extractionDescription: '', evidenceContext: 'current' })) };
   const validation = await validateSaleDeedTemplate(adapted, 'sale-structured-pilot.docx', undefined, fieldContract);
   if (!validation.valid) throw Error('Sale pilot contract rejected: ' + validation.errors.join(' '));
   const adaptedHash = await sha256(adapted);
@@ -158,13 +156,13 @@ export async function renderSaleTemplatePilot(bytes: Uint8Array, state: AppState
   if (attachments.typingStamp && (!attachments.typingStamp.name.trim() || !isMobileNumber(attachments.typingStamp.mobile))) errors.push('Enter the name and a 10-digit mobile number for the Typed By stamp.');
   if (errors.length) throw Error(errors.join(' '));
   const { source, audit } = await prepareSaleTemplatePilot(bytes);
-  if ([SALE_FINAL_HASH,SALE_V15_HASH,SALE_V16_HASH,SALE_V17_HASH].includes(audit.sourceHash)) {
+  if ([SALE_FINAL_HASH,SALE_V15_HASH,SALE_V16_HASH].includes(audit.sourceHash)) {
     const errors = scheduleRecords(state).flatMap((property, index) => linkDocumentRecordsForSchedule(state, property.id).flatMap(record => SALE_FINAL_OPTIONS.filter(option => record.values.linkOption === option.id || ((!record.values.linkOption || record.values.linkOption === 'linkDoc') && option.fields.some(field => !!record.values[field.id]))).flatMap(option => saleFinalRecordErrors({...record.values,linkOption:option.id}).map(error => 'Schedule '+(index+1)+': '+error))));
     if (errors.length) throw Error(errors.join(' '));
   }
   const values = mergeValues(state), schedules = scheduleMergesFor(state);
-  values['Sale Final v14'] = String([SALE_FINAL_HASH,SALE_V15_HASH,SALE_V16_HASH,SALE_V17_HASH].includes(audit.sourceHash));
-  if([SALE_V15_HASH,SALE_V16_HASH,SALE_V17_HASH].includes(audit.sourceHash)){
+  values['Sale Final v14'] = String([SALE_FINAL_HASH,SALE_V15_HASH,SALE_V16_HASH].includes(audit.sourceHash));
+  if([SALE_V15_HASH,SALE_V16_HASH].includes(audit.sourceHash)){
     values['Sale Source Exact']='true';
     for(const key of ['Sale Additional Parties','Sale Additional Party Roles'])values[key]=schedules[0]?.values[key]||'';
     values['Authority Holder Label']=(values['Authority Holder Label']||'').replace(/ OF$/,'');
@@ -188,7 +186,7 @@ export async function renderSaleTemplatePilot(bytes: Uint8Array, state: AppState
   if (!schedules.length) throw Error('Sale pilot requires a property.');
   if (values['Minor Representation Complete'] === 'false') throw Error(values['Minor Representation Errors'] || 'Complete minor representation details.');
   const rewrites = rewritesFor(state);
-  if([SALE_V15_HASH,SALE_V16_HASH,SALE_V17_HASH].includes(audit.sourceHash))for(const rewrite of rewrites)for(const record of rewrite.records||[])record['Sale Source Exact']='true';
+  if([SALE_V15_HASH,SALE_V16_HASH].includes(audit.sourceHash))for(const rewrite of rewrites)for(const record of rewrite.records||[])record['Sale Source Exact']='true';
   for (const record of [values, ...rewrites.flatMap(rewrite => rewrite.records || [])]) {
     for (const key of Object.keys(record)) {
       const component = /^(?:Executant|Claimant|Principal|Attorney) (Village|Mandal)$/i.exec(key);
@@ -201,7 +199,6 @@ export async function renderSaleTemplatePilot(bytes: Uint8Array, state: AppState
   const doc = output.find(e => e.name === 'word/document.xml')!;
   doc.data = new TextEncoder().encode(removeSourceTypingStamp(new TextDecoder().decode(doc.data)));
   result.blob = new Blob([await writeZip(output) as any], { type: result.blob.type });
-  if (audit.sourceHash === SALE_V17_HASH) result.blob = await finishSaleV17(result.blob, state);
   result.blob = await appendRegistrationPlans(result.blob, attachments.plans || [], attachments.typingStamp);
   return { result, audit, candidateVersion: SALE_PILOT_VERSION, defaultsActivated: false as const };
 }

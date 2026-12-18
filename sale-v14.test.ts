@@ -57,7 +57,7 @@ describe('Sale v14 saved records and extraction contracts',()=>{
   expect(saleFinalRecordErrors({linkOption:'rera'})).toEqual([]);
  });
  it('advances built-in saved defaults, invalidates metadata and preserves explicit custom selection',()=>{
-  const draft=newDraft();expect(defaultTemplateForDraft(draft,{})?.versionId).toBe('sale-deed-v17');
+  const draft=newDraft();expect(defaultTemplateForDraft(draft,{})?.versionId).toBe('sale-deed-v16');
   const original={draft,templateMode:'built-in',sourceFiles:{},generationManifest:{preservationVersion:'2026-12-12.5'}} as unknown as SavedDeed;
   const next=updateSavedDeedTemplate(original,{});expect(next.draft).toBe(draft);expect(next.sourceFiles).toBe(original.sourceFiles);expect(next.generationManifest).toBeNull();
   const custom={...original,templateMode:'custom',generationManifest:null} as SavedDeed;

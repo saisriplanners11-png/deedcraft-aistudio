@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { conflictEvidenceKey, appStateFor, draftReducer, newDraft, plansFor, resolveDraft, type Candidate, type Draft, type Source, WorkQueue } from './source-draft';
+import { appStateFor, draftReducer, newDraft, plansFor, resolveDraft, type Candidate, type Draft, type Source, WorkQueue } from './source-draft';
 import { cleanCandidate, cleanDrawing } from './upload-extraction';
 import { ageFrom, buildViewModel, partyRecords, scheduleRecords, todayISO } from './logic';
 import { newStructureDetail } from './fields';
@@ -588,31 +588,4 @@ it('prefills the tax upload schedule ULB and honours manual changes', () => {
   expect(resolveDraft(draft).values['property|primary|localAuthorityType']).toBeUndefined();
   draft = draftReducer(draft, { type: 'manual', key: 'property|other|localAuthorityType', value: 'Custom Board' });
   expect(resolveDraft(draft).values['property|other|localAuthorityType']).toBe('Custom Board');
-});
-
-
-describe('immediate conflict review', () => {
-  it('saves a manual confirmation and reopens review when source evidence changes', () => {
-    const key = 'executant|primary|executantName';
-    let draft = draftWith({ ...source('identity', [candidate('executantName', 'SOURCE NAME')]), assignment: { role: 'executant', record: 'primary' } });
-    draft = draftReducer(draft, { type: 'manual', key, value: 'CONFIRMED NAME' });
-    const candidates = resolveDraft(draft).conflicts[key];
-    expect(candidates).toHaveLength(1);
-    draft = draftReducer(draft, { type: 'keep-conflicting-value', key, value: 'CONFIRMED NAME', evidence: conflictEvidenceKey('CONFIRMED NAME', candidates) });
-    expect(resolveDraft(draft).conflicts[key]).toBeUndefined();
-    expect(resolveDraft(JSON.parse(JSON.stringify(draft))).values[key]).toBe('CONFIRMED NAME');
-    draft = { ...draft, sources: [{ ...source('identity', [candidate('executantName', 'CHANGED SOURCE NAME')]), assignment: { role: 'executant', record: 'primary' } }] };
-    expect(resolveDraft(draft).conflicts[key]).toHaveLength(1);
-  });
-  it('asks when different documents compete even if one value has more readings', () => {
-    const key = 'executant|primary|executantName';
-    const draft = draftWith({ ...source('first', [candidate('executantName', 'FIRST NAME', { id: 'a' }), candidate('executantName', 'FIRST NAME', { id: 'b' })]), assignment: { role: 'executant', record: 'primary' } },
-      { ...source('second', [candidate('executantName', 'SECOND NAME', { id: 'c' })]), assignment: { role: 'executant', record: 'primary' } });
-    expect(resolveDraft(draft).conflicts[key]).toHaveLength(3);
-    expect(resolveDraft(draft).values[key]).toBe('');
-    const candidates = resolveDraft(draft).conflicts[key];
-    const confirmed = draftReducer(draft, { type: 'keep-conflicting-value', key, value: 'CUSTOM NAME', evidence: conflictEvidenceKey('CUSTOM NAME', candidates) });
-    expect(resolveDraft(confirmed).conflicts[key]).toBeUndefined();
-    expect(resolveDraft(confirmed).values[key]).toBe('CUSTOM NAME');
-  });
 });

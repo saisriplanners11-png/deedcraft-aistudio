@@ -9,7 +9,7 @@ import {SALE_V15_HASH} from './sale-final-fields';
 describe('Sale v15 source and historical facts',()=>{
  it('pins the exact latest upload and defaults all Sale options to v15',async()=>{
   expect(createHash('sha256').update(await readFile('structured-templates/sale-deed-v15.docx')).digest('hex')).toBe(SALE_V15_HASH);
-  for(const variantId of ['outright-absolute-sale-deed','sale-deed-by-gpa-holder','sale-through-existing-agpa','sale-with-undivided-share'])expect(defaultTemplateForDraft({...newDraft(),variantId},{})?.versionId).toBe('sale-deed-v17');
+  for(const variantId of ['outright-absolute-sale-deed','sale-deed-by-gpa-holder','sale-through-existing-agpa','sale-with-undivided-share'])expect(defaultTemplateForDraft({...newDraft(),variantId},{})?.versionId).toBe('sale-deed-v16');
  });
  it('requires independent historical acquisition facts only when current vendor shares activate the recitals',()=>{
   const s={...initialState,deedType:'Sale',saleDocument:'undivided' as const,additionalExecutants:[{id:'second',values:{executantName:'Second'},docNames:[]}],vendorSharesBySchedule:{primary:{primary:'50'}},vendeeSharesBySchedule:{primary:{primary:'25'}}};

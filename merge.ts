@@ -435,13 +435,6 @@ export function scheduleMergesFor(state: AppState): ScheduleMerge[] {
     if (identificationPairs) scheduleState.form.housePtinPairs = identificationPairs;
     const values = mergeValues(scheduleState);
     values['Property Category'] = record.category;
-    if (state.deedType === 'Sale') Object.assign(values, {
-      'Property Type': ({Residential:'Residential House',Commercial:'Commercial Property',Demolished:'Demolished House'} as Record<string,string>)[record.category] || record.category,
-      'Property Extent with Units': record.category === 'Flat' && values['Built-up Area'] ? values['Built-up Area'] + ' Sq.fts' + (values.UDS ? ', with ' + values.UDS + ' Sq.yards undivided land share' : '') : values['Extent in Sq.yards'] ? values['Extent in Sq.yards'] + ' Sq.yards' : '',
-      'Survey No. / Plot No. / House No.': [['Survey No.', values['Survey No.']], ['Plot No.', values['Plot No.']], ['H.No.', values['Bearing H.No.']]].filter(([,v]) => v).map(([label,v]) => label + ' ' + v).join(', '),
-      'Village / Town / City': values.Village || '',
-      'House No.': values['Bearing H.No.'] || '',
-    });
     for (const side of PROPERTY_DIRECTIONS) values[side + ' Dimension'] = record.values['dimension' + side] || '';
     if (state.deedType === 'Release') Object.assign(values, releaseScheduleValues(state, record.id));
     const titleValues = { ...values };
@@ -470,13 +463,7 @@ export function scheduleMergesFor(state: AppState): ScheduleMerge[] {
       if ((isMunicipalGift(state) && ['linkDocNo', 'linkDocType', 'linkDocDate', 'linkSro'].some(key => !!titleRecord.values[key])) || (['linkDocNo', 'linkDocType'].every(key => !!titleRecord.values[key])
         && (titleRecord.values.linkSro || scheduleState.form.sro))) {
         const titleSro = normalizePropertyPlaceName('sro', titleRecord.values.linkSro || scheduleState.form.sro || '');
-        registeredTitleLinks.push({ ...values, ...mapped, ...(state.deedType === 'Sale' ? {
-            'Party Name': titleRecord.values.recitalPartySelection || titleRecord.values.recitalPartyName || '',
-            'Property Type': titleRecord.values.recitalPropertyType || values['Property Type'],
-            'Property Extent with Units': titleRecord.values.recitalPropertyExtent || values['Property Extent with Units'],
-            'Survey No. / Plot No. / House No.': titleRecord.values.recitalPropertyIdentifier || values['Survey No. / Plot No. / House No.'],
-            'Village / Town / City': titleRecord.values.recitalPropertyPlace || values['Village / Town / City'],
-          } : {}), 'Enclosure Order': linkOrder(index),
+        registeredTitleLinks.push({ ...mapped, 'Enclosure Order': linkOrder(index),
           'Sub Registrar': titleSro,
           'Sub-Registrar': titleSro,
           'Sub Registrar Code': titleRecord.values.linkSroCode || '',
@@ -505,12 +492,6 @@ export function scheduleMergesFor(state: AppState): ScheduleMerge[] {
         const own = mergeValues({ ...scheduleState, form: { ...scheduleState.form, ...r.values } });
         const result: Record<string,string> = {};
         for (const field of option.fields) for (const ph of typeof field.ph === 'string' ? [field.ph] : field.ph || []) result[ph] = own[ph] || '';
-        if (option.id === 'jointAcquisition') {
-          const original = Number((result['Original Acquisition Extent'] || '').replace(/,/g, ''));
-          const extent = Number((result['Historical Vendor Share Extent in Sq.yards'] || '').replace(/,/g, ''));
-          result['Undivided Vendor Share'] = original > 0 && extent > 0 ? String(Number((extent / original * 100).toFixed(8))) : '';
-          result['Undivided Vendor Share Extent in Sq.yards'] = result['Historical Vendor Share Extent in Sq.yards'] || '';
-        }
         return result;
       }).filter(r => Object.values(r).some(Boolean));
       for (const field of option.fields) for (const ph of typeof field.ph === 'string' ? [field.ph] : field.ph || []) titleValues[ph] = saleFinalRecords[option.id].find(record => record[ph])?.[ph] || '';
@@ -568,20 +549,6 @@ export function scheduleMergesFor(state: AppState): ScheduleMerge[] {
     titleValues['LRS Proceeding No.'] = preferredField('lrsProceedingNo', ['landLayoutLrs', 'lrsProceeding', 'layoutLrs']);
     titleValues['Proceeding Date'] = deedDate(preferredField('lrsProceedingDate', ['landLayoutLrs', 'lrsProceeding', 'layoutLrs']));
     const enclosureRecords = enclosureRecordsFor(titleLinkRecords, linkOrder);
-    if (state.deedType === 'Sale') {
-      for (const kind of ['nala', 'houseTax'] as const) for (const enclosed of enclosureRecords[kind] || []) {
-        const sourceIndex = Number(enclosed['Enclosure Order']?.split(':')[1]);
-        const source = titleLinkRecords[sourceIndex]?.values || {};
-        enclosed['Party Name'] = source.recitalPartySelection || source.recitalPartyName || '';
-        enclosed['Property Type'] = source.recitalPropertyType || values['Property Type'];
-        const convertedSourceExtent = kind === 'nala' && source.nalaExtent ? acreGuntasToSqYards(source.nalaExtent) : null;
-        enclosed['Property Extent with Units'] = source.recitalPropertyExtent
-          || (convertedSourceExtent !== null ? convertedSourceExtent + ' Sq.yards' : values['Property Extent with Units']);
-        enclosed['Village / Town / City'] = source.recitalPropertyPlace || values['Village / Town / City'];
-        enclosed['House No.'] = source.bearingHNo || values['House No.'];
-        enclosed['Survey No.'] = source.surveyNo || values['Survey No.'];
-      }
-    }
     for (const records of Object.values(enclosureRecords)) if (records?.length) Object.assign(titleValues, records[0]);
     const supportingRecords = supportingRecordsForSchedule(state, record.id)
       .map(supportingRecordRecital)

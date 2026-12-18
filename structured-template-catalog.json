@@ -108,15 +108,5 @@
     "sha256": "d5d48a131a5a04436231cecb8174f8665baf638b66d6a59e681302b20fe9baef",
     "sourceDocument": "Sale-Deed-v15-Updated.docx",
     "category1Sha256": "6f481e73d6a3bfc0cad1ded363b2a4d4a352de09c9f22af0d83bb2365f27d3f8"
-  },
-  {
-    "key": "sale",
-    "id": "sale-deed-v17",
-    "instrumentId": "sale",
-    "previousId": "sale-deed-v16",
-    "asset": "structured-templates/sale-deed-v17.docx",
-    "sha256": "bbd4b891059650cbe6dfa7a9653d3d2b2f9c5e28e22fcd4e2123dd212868ec16",
-    "sourceDocument": "SALE DEED FINAL - Updated Signature Blocks.docx",
-    "category1Sha256": "6f481e73d6a3bfc0cad1ded363b2a4d4a352de09c9f22af0d83bb2365f27d3f8"
   }
 ]

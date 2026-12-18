@@ -11,7 +11,7 @@ import { accountStore, session } from './account';
 import { RecordMove, RecordDropTarget } from './record-move';
 import { ReleaseFields } from './release-fields';
 import { releaseErrors } from './release';
-import { conflictEvidenceKey, inRecordOrder } from './source-draft';
+import { inRecordOrder } from './source-draft';
 import { orderedEnclosureIds } from './enclosure-records';
 import { guardianIds, isMinorParty } from './minor-parties';
 import { ageFrom } from './party-age';
@@ -420,7 +420,7 @@ function TitlePointCard({ option, record, ordinal, form, onField, onUpload, sour
   sources: Source[]; busy: boolean; onDelete?: () => void; uploadRecovery?: React.ReactNode;
   instrument: Draft['instrumentId']; variant: string; templateSource: DeedTemplateSource;
 }) {
-  const visibleFields = option.fields.filter(field => !field.hidden && (instrument === 'sale' || !field.id.startsWith('recital')));
+  const visibleFields = option.fields.filter(field => !field.hidden);
   const amendmentValues = { ...form, linkOption: option.id };
   const kind = titleAmendmentKind(amendmentValues);
   const [templates, setTemplates] = useState<Awaited<ReturnType<typeof loadTitleAmendmentTemplates>>>({});
@@ -450,10 +450,6 @@ function TitlePointCard({ option, record, ordinal, form, onField, onUpload, sour
       ['LRS Proceeding', 'lrsProceedingNo', 'lrsProceedingDate'],
     ].map(([title, ...ids]) => <FieldGroup key={title} group={{ placementSection: 'link-' + option.id, step: 1, title, note: '', fields: visibleFields.filter(field => ids.includes(field.id)) }} form={form} setField={onField} />)
       : <FieldGroup group={{ placementSection: 'link-' + option.id, step: 1, title: '', note: '', fields: visibleFields }} form={form} setField={onField} />}
-    {instrument === 'sale' && form.recitalPartySelection && <p role="status">
-      This paragraph will use <strong>{form.recitalPartySelection}</strong>.{' '}
-      <button type="button" className="quiet" onClick={() => onField('recitalPartyReview', '')}>Review name choice</button>
-    </p>}
     {instrument === 'sale' && option.id === 'linkDoc' && <details className="sale-title-history"><summary>Historical title and RERA particulars from this Link Deed</summary>
 
       {SALE_FINAL_OPTIONS.map(history => <FieldGroup key={history.id} group={{placementSection:'link-'+history.id,step:1,title:history.label,note:history.note,fields:history.fields.filter(field => !field.hidden)}} form={form} setField={onField} />)}
@@ -932,27 +928,6 @@ export default function WizardApp() {
   const dataDraft = dataDraftRef.current;
   const state = useMemo(() => appStateFor(dataDraft), [dataDraft]);
   const resolved = useMemo(() => resolveDraft(dataDraft), [dataDraft]);
-  const [conflictKey, conflictCandidates] = Object.entries(resolved.conflicts)[0] || [];
-  const [conflictValue, setConflictValue] = useState('');
-  useEffect(() => { setConflictValue(conflictKey ? draft.manual[conflictKey] || '' : ''); }, [conflictKey, draft.manual]);
-  const vendorNames = partyRecords(state, 'executant').map(p => partyDisplayName(p.values, 'executant')).filter(Boolean).join(' and ');
-  const recitalReview = draft.instrumentId === 'sale' ? Object.entries(draft.linkPropertyRecords).map(([record, propertyId]) => {
-    const option = resolved.values[fieldKey('link', record, 'linkOption')];
-    const name = resolved.values[fieldKey('link', record, 'recitalPartyName')] || '';
-    const fingerprint = JSON.stringify([name, vendorNames, propertyId, option,
-      resolved.values[fieldKey('link', record, option === 'nala' ? 'nalaOrderNo' : option === 'houseTax' ? 'houseTaxReceiptNo' : 'linkDocNo')] || '']);
-    const reviewed = resolved.values[fieldKey('link', record, 'recitalPartyReview')] === fingerprint;
-    return { record, propertyId, option, name, fingerprint, reviewed, selection: resolved.values[fieldKey('link', record, 'recitalPartySelection')] || '' };
-  }).find(item => ['linkDoc','nala','houseTax'].includes(item.option) && !item.reviewed
-    && (item.name.trim().toLowerCase() !== vendorNames.trim().toLowerCase() || !!item.selection) && !!vendorNames
-    && !!resolved.values[fieldKey('link', item.record, item.option === 'nala' ? 'nalaOrderNo' : item.option === 'houseTax' ? 'houseTaxReceiptNo' : 'linkDocNo')]) : undefined;
-  const [recitalCustomName, setRecitalCustomName] = useState('');
-  const confirmRecitalName = (value: string) => {
-    if (!recitalReview || !value.trim()) return;
-    dispatch({ type: 'manual', key: fieldKey('link', recitalReview.record, 'recitalPartySelection'), value: value.trim() });
-    dispatch({ type: 'manual', key: fieldKey('link', recitalReview.record, 'recitalPartyReview'), value: recitalReview.fingerprint });
-    setRecitalCustomName('');
-  };
   const isPartition = draft.instrumentId === 'partition';
   const partitionCashActive = isPartition && (draft.partitionData?.schedules.find(schedule => schedule.id === draft.partitionData?.selectedScheduleId) || draft.partitionData?.schedules.find(schedule => schedule.partIds.includes(draft.activePropertyId)))?.allotmentType === 'cash';
   const isRelease = draft.instrumentId === 'release';
@@ -2033,40 +2008,6 @@ export default function WizardApp() {
           setSetupDeleteId(null);
         }} />;
     })()}
-    {!libraryView && !templatesView && !pendingReviews.length && !conflictKey && recitalReview &&
-      <dialog className="download-warning-dialog" key={recitalReview.fingerprint}
-        ref={element => { if (element && !element.open) element.showModal(); }}
-        onCancel={event => event.preventDefault()} aria-labelledby="recital-owner-title">
-        <h2 id="recital-owner-title">Whose name should this paragraph use?</h2>
-        <p>{recitalReview.option === 'nala' ? 'NALA order' : recitalReview.option === 'houseTax' ? 'Property tax receipt' : 'Registered link deed'} · Property {recitalReview.propertyId === 'primary' ? 1 : Math.max(2, draft.propertyIds.indexOf(recitalReview.propertyId) + 1)}</p>
-        <p>Choose the owner or acquiring party for this document’s paragraph.</p>
-        {recitalReview.name && <button type="button" onClick={() => confirmRecitalName(recitalReview.name)}>Use {recitalReview.name} from this document</button>}
-        <button type="button" onClick={() => confirmRecitalName(vendorNames)}>Use {vendorNames}, the current vendor</button>
-        <form onSubmit={event => { event.preventDefault(); confirmRecitalName(recitalCustomName); }}>
-          <label>Enter a different name <input required value={recitalCustomName} onChange={event => setRecitalCustomName(event.target.value)} /></label>
-          <button className="primary" type="submit">Confirm name</button>
-        </form>
-      </dialog>}
-    {!libraryView && !templatesView && !pendingReviews.length && conflictKey && conflictCandidates &&
-      <dialog className="download-warning-dialog" key={conflictKey}
-        ref={element => { if (element && !element.open) element.showModal(); }}
-        onCancel={event => event.preventDefault()} aria-labelledby="field-conflict-title">
-        <h2 id="field-conflict-title">Choose which value to use</h2>
-        <p>{[...ALL_FIELDS, ...PERSON_FIELDS].find(field => field.id === conflictCandidates[0]?.field)?.label || conflictCandidates[0]?.field}</p>
-        <ul>{conflictCandidates.map(candidate => <li key={candidate.id}>
-          <button type="button" onClick={() => dispatch({ type: 'choose', key: conflictKey, candidateId: candidate.id })}>
-            Use {candidate.value} from {candidate.sourceName}
-          </button>
-        </li>)}</ul>
-        <form onSubmit={event => {
-          event.preventDefault();
-          const value = conflictValue.trim();
-          if (value) dispatch({ type: 'keep-conflicting-value', key: conflictKey, value, evidence: conflictEvidenceKey(value, conflictCandidates) });
-        }}>
-          <label>Enter or keep your own value <input value={conflictValue} onChange={event => setConflictValue(event.target.value)} required /></label>
-          <button className="primary" type="submit">Confirm value</button>
-        </form>
-      </dialog>}
     {downloadRecovery && downloadRecovery.draftId === draft.id && downloadRecovery.revision === draft.revision && downloadRecovery.templateKey === templateKey &&
       <dialog className="download-warning-dialog" ref={element => { if (element && !element.open) element.showModal(); }}
         onCancel={() => setDownloadRecovery(null)} aria-labelledby="download-recovery-title">
@@ -2340,7 +2281,7 @@ export default function WizardApp() {
           {records.map(record => {
             const option = options.find(item => sectionRecords(item.id).includes(record));
             if (!option) return null;
-                const form = Object.fromEntries([...option.fields.map(field => field.id), ...(draft.instrumentId === 'sale' && option.id === 'linkDoc' ? SALE_FINAL_OPTIONS.flatMap(history => history.fields.map(field => field.id)) : []), 'recitalPartyName', 'recitalPartySelection', 'recitalPartyReview', 'municipalLinkAuthority', 'municipalLinkEnclosure'].map(field => [field, resolved.values[fieldKey('link', record, field)] || '']));
+                const form = Object.fromEntries([...option.fields.map(field => field.id), ...(draft.instrumentId === 'sale' && option.id === 'linkDoc' ? SALE_FINAL_OPTIONS.flatMap(history => history.fields.map(field => field.id)) : []), 'municipalLinkAuthority', 'municipalLinkEnclosure'].map(field => [field, resolved.values[fieldKey('link', record, field)] || '']));
                 if (option.id === 'houseTax' && !form.bltNo) form.bltNo = resolved.values[fieldKey('link', record, 'assessmentPtinNo')] || '';
                 const ensureRecord = () => {
                   if (!resolved.values[fieldKey('link', record, 'linkOption')]) {

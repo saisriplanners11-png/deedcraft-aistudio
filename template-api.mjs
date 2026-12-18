@@ -180,9 +180,15 @@ export function createTemplateApi(options = {}) {
       current.versions.push({id:asset.id,instrumentId:asset.instrumentId,variantId:asset.key==='municipal'?'municipal-gift':undefined,filename:asset.sourceDocument,hash:asset.sha256,sourceHash:asset.sha256,createdAt:at,publishedAt:at,publishedBy:'structured-release-1',contractVersion:contractFor(family),validation:prepared.source.validation,preservationVersion:runtime.DEED_PRESERVATION_VERSION,samplesPreservationVersion:runtime.DEED_PRESERVATION_VERSION,samples,releaseId:structuredActivation.releaseId});
       current.history.push({versionId:asset.id,at,action:'seed'});changed=true;
     }
+    // Explicitly authorized rollback: migrate only the retired built-in v17 default.
+    // Keep its published asset/history and all uploaded/custom templates intact.
+    if (current.active.sale === 'sale-deed-v17') {
+      current.history.unshift({versionId:'sale-deed-v16',previousVersionId:'sale-deed-v17',at:new Date().toISOString(),action:'rollback'});
+      current.active.sale = 'sale-deed-v16'; changed = true;
+    }
     for(const [family,definition] of Object.entries(runtime.TEMPLATE_FAMILIES)){
       const next=structuredCatalog.find(asset=>asset.id===definition.defaultId||asset.previousId===definition.defaultId);
-      if(next && (!current.active[family]||!wasRestored(current,family)&&(current.active[family]===next.previousId || (next.key==='sale' && ['sale-deed-v12','sale-deed-v13','sale-deed-v14','sale-deed-v15'].includes(current.active[family]))))){
+      if(next && (!current.active[family]||!wasRestored(current,family)&&(current.active[family]===next.previousId || (next.key==='sale' && ['sale-deed-v12','sale-deed-v13','sale-deed-v14'].includes(current.active[family]))))){
         current.history.push({versionId:next.id,previousVersionId:current.active[family],at:new Date().toISOString(),action:'structured-release'});
         current.active[family]=next.id;changed=true;
       }

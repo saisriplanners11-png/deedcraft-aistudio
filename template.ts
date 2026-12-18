@@ -1,4 +1,3 @@
-import saleV17Url from './structured-templates/sale-deed-v17.docx?url';
 import saleV16Url from "./structured-templates/sale-deed-v16.docx?url";
 import saleV15Url from './structured-templates/sale-deed-v15.docx?url';
 import partitionTemplateV2Url from './partition-deed-template-v2.docx?url';
@@ -68,7 +67,6 @@ export function loadSaleDeedTemplate(): Promise<Uint8Array> {
 
 /** Instrument-neutral loader. Unknown or unapproved assets fail closed. */
 export async function loadTemplate(templateVersionId: string): Promise<Uint8Array> {
-  if (templateVersionId === 'sale-deed-v17') { const response = await fetch(saleV17Url); if (!response.ok) throw Error('Could not load Sale v17 reference.'); return new Uint8Array(await response.arrayBuffer()); }
   if (templateVersionId === 'sale-deed-v16') { const response = await fetch(saleV16Url); if (!response.ok) throw Error("Could not load Sale v16 reference."); return new Uint8Array(await response.arrayBuffer()); }
   if (templateVersionId === 'sale-deed-v15') { const response = await fetch(saleV15Url); if (!response.ok) throw Error('Could not load Sale v15 reference.'); return new Uint8Array(await response.arrayBuffer()); }
   if (templateVersionId === 'partition-deed-v2') { const response = await fetch(partitionTemplateV2Url); if (!response.ok) throw Error('Could not load Partition reference.'); return new Uint8Array(await response.arrayBuffer()); }
