@@ -1,3 +1,4 @@
+import { saleGroupErrors } from './sale-grouped';
 import { titleAmendmentKind } from './title-amendments';
 import { partySharesEnabled, partyShareSideEnabled, saleUndividedHistoryErrors } from './sale-options';
 import { SALE_FINAL_OPTIONS, saleFinalRecordErrors } from './sale-final-fields';
@@ -124,6 +125,8 @@ export type AppState = {
   shareExtentOverrides?: Record<string, string>;
   releaseData?: ReleaseData;
   partitionData?: PartitionData;
+  saleFlow?: 'v16' | 'grouped';
+  saleGroups?: import('./sale-grouped').SaleGroup[];
   /** Uploaded evidence recited only in the property schedule it supports. */
   supportingRecords: SupportingRecord[];
   /** Repeatable Annexure I-A structure rows, keyed by property schedule id. */

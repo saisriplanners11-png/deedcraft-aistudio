@@ -1,3 +1,4 @@
+import { saleGroupTotals, paiseText } from './sale-grouped';
 import type { ReleaseData } from './release';
 import type { PartitionData } from './partition';
 import { synchronizePartition } from './partition-draft';
@@ -74,6 +75,8 @@ export type Draft = {
   vendorSharesBySchedule?: VendeeSharesBySchedule;
   releaseData?: ReleaseData;
   partitionData?: PartitionData;
+  saleFlow?: 'v16' | 'grouped';
+  saleGroups?: import('./sale-grouped').SaleGroup[];
   partyPeople?: Record<string, PartyPeopleIds>;
   /** Instrument identity is part of the draft snapshot and cannot be inferred from its fields. */
   instrumentId: InstrumentId;
@@ -85,6 +88,8 @@ export type Draft = {
 const draftId = () => globalThis.crypto?.randomUUID?.() || `draft-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const newDraft = (): Draft => ({ workflowVersion: CURRENT_WORKFLOW_VERSION, id: draftId(), revision: 0, sources: [], manual: {}, choices: {}, step: 0, manualEdits: 0, propertyIds: [], activePropertyId: 'primary', linkPropertyRecords: {}, structureDetailsBySchedule: {}, vendeeSharesBySchedule: {}, vendorSharesBySchedule: {}, instrumentId: 'sale', variantId: definitionFor('sale').variants[0].id, definitionVersion: definitionFor('sale').version });
 export type Action =
+  | { type: 'sale-flow'; value: 'v16' | 'grouped' }
+  | { type: 'sale-groups'; value: import('./sale-grouped').SaleGroup[] }
   | { type: 'partition-data'; value: PartitionData }
   | { type: 'partition-select-schedule'; id: string }
   | { type: 'partition-move-part'; direction: -1 | 1 }
@@ -131,6 +136,8 @@ export function draftReducer(draft: Draft, action: Action): Draft {
   }
   if (action.type === 'step') return { ...draft, step: normalizeWorkflowStep(draft.instrumentId, action.step) };
   let next = draft;
+  if (action.type === 'sale-flow') next = { ...draft, saleFlow: action.value };
+  if (action.type === 'sale-groups') next = { ...draft, saleGroups: action.value };
   if (action.type === 'partition-copy-title' && draft.instrumentId === 'partition') {
     if (!draft.partitionData?.schedules.some(schedule => schedule.partIds.includes(action.targetPartId))) return draft;
     const prefix = `link|${action.sourceRecordId}|`;
@@ -463,6 +470,14 @@ export function inRecordOrder<T>(items: T[], order: string[] | undefined, id: (i
   return [...items].sort((a, b) => (ranks.get(id(a)) ?? Infinity) - (ranks.get(id(b)) ?? Infinity));
 }
 export function appStateFor(draft: Draft): AppState {
+  const state = baseAppStateFor(draft);
+  if (draft.instrumentId === 'sale' && draft.saleFlow === 'grouped') {
+    const total = saleGroupTotals(draft.saleGroups || []).total;
+    return { ...state, form: { ...state.form, consid: total === null ? '' : paiseText(total) } };
+  }
+  return state;
+}
+function baseAppStateFor(draft: Draft): AppState {
   draft = migratePartyPeople(draft);
   const { values, conflicts } = resolveDraft(draft);
   const records = new Map<string, Record<string, string>>();
@@ -603,6 +618,7 @@ export function appStateFor(draft: Draft): AppState {
     shareExtentOverrides: Object.fromEntries(Object.entries(draft.manual).filter(([key]) => key.includes('|shareExtentSqYards:'))),
     releaseData: draft.releaseData,
     partitionData: draft.partitionData,
+    saleFlow: draft.saleFlow, saleGroups: draft.saleGroups,
   };
 }
 

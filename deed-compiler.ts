@@ -68,6 +68,11 @@ export async function renderArtifact(
   templateSource: DeedTemplateSource = compiled.templateSource || BUILT_IN_TEMPLATE_SOURCE,
 ): Promise<{ result: MergeResult; manifest: GenerationManifest }> {
   if (format !== 'docx') throw new Error('Only DOCX rendering is approved at this time.');
+  if (compiled.snapshot.instrumentId === 'sale' && compiled.snapshot.state?.saleFlow === 'grouped') {
+    const { renderGroupedSale } = await import('./sale-grouped-template');
+    const output = await renderGroupedSale(compiled.snapshot.state);
+    return { result: output.result, manifest: { preservationVersion: DEED_PRESERVATION_VERSION, instrumentId: 'sale', definitionVersion: definitionFor('sale').version, templateVersionId: 'sale-grouped-experimental-v1', templateHash: (await import('./sale-grouped-source')).GROUPED_SALE_HASH, inputSnapshotHash: compiled.snapshot.snapshotHash, unresolvedWarnings: compiled.snapshot.unresolvedWarnings } };
+  }
   if (compiled.snapshot.instrumentId === 'partition') {
     if (!compiled.snapshot.state) throw Error('Partition generation requires the complete saved draft.');
     const { renderPartitionDeed, PARTITION_SOURCE_HASH } = await import('./partition-template');

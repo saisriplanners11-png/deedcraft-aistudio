@@ -1689,6 +1689,9 @@ export type MergeResult = {
 };
 
 export type ScheduleMerge = {
+  groupedSaleBlock?: string;
+  groupedSaleReference?: string;
+  groupedSaleHeading?: string;
   variant: string;
   values: Record<string, string>;
   /** Flow-of-title values and registered link deeds owned by this schedule. */
@@ -2742,7 +2745,7 @@ export async function fillSaleDeed(
       );
       block = block.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, paragraph => {
         if (selected.length > 1 && /FLOW OF TITLE & LINK DEED DETAILS:/i.test(plainText(paragraph))) {
-          paragraph = replaceRunText(paragraph, /FLOW OF TITLE & LINK DEED DETAILS:/i, () => `FLOW OF TITLE & LINK DEED DETAILS - SCHEDULE ${scheduleIndex + 1}`);
+          paragraph = replaceRunText(paragraph, /FLOW OF TITLE & LINK DEED DETAILS:/i, () => `FLOW OF TITLE & LINK DEED DETAILS - ${schedule.groupedSaleReference || `SCHEDULE ${scheduleIndex + 1}`}`);
         }
         return fillParagraph(paragraph, titleValues, missing, titleRewrites);
       });
@@ -2766,7 +2769,7 @@ export async function fillSaleDeed(
           paragraph = replaceRunText(paragraph, /Confirming Party\/ies, Consenting Party\/ies and\/or Legal Heir\/s/, () => clauseValues.get(norm('Sale Additional Party Roles')) || '');
           paragraph = replaceRunText(paragraph, /identified herein have/, () => 'identified herein ' + clauseValues.get(norm('Sale Additional Party Verb')));
         }
-        if (selected.length > 1) paragraph = replaceRunText(paragraph, /3\. OPERATIVE CLAUSES & COVENANTS:/, () => `3. OPERATIVE CLAUSES & COVENANTS - SCHEDULE ${index + 1}:`);
+        if (selected.length > 1) paragraph = replaceRunText(paragraph, /3\. OPERATIVE CLAUSES & COVENANTS:/, () => `3. OPERATIVE CLAUSES & COVENANTS - ${schedule.groupedSaleReference || `SCHEDULE ${index + 1}`}:`);
         return fillParagraph(paragraph, clauseValues, missing, []);
       });
     }).join('');
@@ -2784,7 +2787,7 @@ export async function fillSaleDeed(
         scheduleValues.set(norm('Extent in Sq.Meters'), Number.isFinite(uds) && uds > 0 ? (uds * 0.836127).toFixed(2) : '');
       }
       const landmarkRelation = scheduleValues.get(norm('Near / Adjacent'))?.toLowerCase();
-      let block = children.slice(start, stop).map(c => body.slice(c.start, c.end)).join('');
+      let block = schedule.groupedSaleBlock || children.slice(start, stop).map(c => body.slice(c.start, c.end)).join('');
       block = ['IF HOUSE', 'IF HOUSE SEMI FINISHED'].includes(schedule.variant)
         ? prepareHouseBlock(block, schedule.values, schedule.structureDetails)
         : prepareNonHouseIdentifiers(block, schedule.variant, schedule.values);
@@ -2814,6 +2817,7 @@ export async function fillSaleDeed(
           return p.includes('<w:pPr>') ? p.replace('<w:pPr>', '<w:pPr><w:keepNext/>') : p.replace(/(<w:p(?:\s[^>]*)?>)/, '$1<w:pPr><w:keepNext/></w:pPr>');
         });
       }
+      if (schedule.groupedSaleHeading !== undefined) block = block.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, p => plainText(p).trim().startsWith('SCHEDULE OF PROPERTY') ? schedule.groupedSaleHeading! : p);
       return block;
     }).join('');
     body = children.slice(0, flowStart).map(c => body.slice(c.start, c.end)).join('')

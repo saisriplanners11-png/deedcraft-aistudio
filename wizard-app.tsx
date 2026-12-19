@@ -1,3 +1,4 @@
+import { SaleGroupedWorkspace } from './sale-grouped-workspace';
 import { FieldIssueRecord, FieldIssues } from './field-issues';
 import './step2-documents.css';
 import { partitionPartLabel, partitionScheduleLetter } from './partition';
@@ -970,7 +971,7 @@ export default function WizardApp() {
   const notices = vm.generationBlockers;
   const templateFieldErrors = templateFieldResolution.instances.filter(instance => instance.error).map(instance => `${instance.record.label}: ${instance.error}`);
   const templateReady = templateMode === 'built-in' || !!customTemplate?.validation.valid;
-  const templateKey = `${draft.instrumentId}:${draft.variantId}:${DEED_PRESERVATION_VERSION}:${activeTemplateSource.kind === 'custom' ? `custom:${activeTemplateSource.hash}:${canonicalContract(fieldContract)}` : activeTemplateSource.kind === 'library' ? `library:${activeTemplateSource.versionId}:${activeTemplateSource.packageHash || activeTemplateSource.hash}` : 'built-in'}`;
+  const templateKey = `${draft.instrumentId}:${draft.variantId}:${draft.saleFlow || 'v16'}:${DEED_PRESERVATION_VERSION}:${activeTemplateSource.kind === 'custom' ? `custom:${activeTemplateSource.hash}:${canonicalContract(fieldContract)}` : activeTemplateSource.kind === 'library' ? `library:${activeTemplateSource.versionId}:${activeTemplateSource.packageHash || activeTemplateSource.hash}` : 'built-in'}`;
   const activeTemplateKeyRef = useRef(templateKey); activeTemplateKeyRef.current = templateKey;
   useEffect(() => { templateExtractionGeneration.current++; setExtractingTemplateFields(false); setTemplateFieldMessage(''); }, [templateKey, draft.id]);
   const hasStarted = draft.revision > 0 || !!libraryTemplate || !!customTemplate || templateMode === 'custom'
@@ -1816,7 +1817,7 @@ export default function WizardApp() {
       } else {
         const deedValues = mergeValues(state);
         const scheduleMerges = scheduleMergesFor(state);
-        const inputSnapshotHash = await sha256(new TextEncoder().encode(JSON.stringify({ deedValues, typingStamp, maskAadhaar, partitionData: snapshot.partitionData, saleAuthority: snapshot.saleAuthority, scheduleMerges, selectedPlanSvgs, templateFieldData: templateFieldResolution.data })));
+        const inputSnapshotHash = await sha256(new TextEncoder().encode(JSON.stringify({ deedValues, typingStamp, maskAadhaar, partitionData: snapshot.partitionData, saleFlow: snapshot.saleFlow, saleGroups: snapshot.saleGroups, saleAuthority: snapshot.saleAuthority, scheduleMerges, selectedPlanSvgs, templateFieldData: templateFieldResolution.data })));
         try {
           const rendered = await renderArtifact(compileDeed({
             state, instrumentId: snapshot.instrumentId, variantId: snapshot.variantId, snapshotHash: inputSnapshotHash, values: deedValues,
@@ -2045,7 +2046,7 @@ export default function WizardApp() {
     />
     <UnverifiedReviewDialog review={pendingReviews[0] || null} onConfirm={confirmUnverified} onDismiss={dismissUnverified} />
     <a className="skip-link" href="#workspace-main">Skip to content</a>
-    <header className="app-top"><a href="#" className="brand" onClick={event => { event.preventDefault(); void showLibrary(); }}><span className="brand-mark" aria-hidden="true">D</span><span className="brand-name">DeedCraft <small>MULTI-INSTRUMENT</small></span></a><div className="header-actions"><button type="button" className="theme-toggle" onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}</button>{!libraryView && <IconButton icon={FolderOpen} label="Saved deeds" onClick={() => void showLibrary()} />}{!accountMenu && <LanguageToggle />}{(accountAdmin || templateAdmin) && !templatesView && <button type="button" onClick={() => setTemplatesView(true)}>Manage templates</button>}<button className="new-deed" disabled={creatingDeed} aria-busy={creatingDeed} onClick={() => void createDeed()}><Plus size={16} aria-hidden="true" />{creatingDeed ? 'Preparing…' : 'New deed'}</button>{accountMenu}</div></header>
+    <header className="app-top"><a href="#" className="brand" onClick={event => { event.preventDefault(); void showLibrary(); }}><span className="brand-mark" aria-hidden="true">D</span><span className="brand-name">DeedCraft <small>MULTI-INSTRUMENT</small></span></a><div className="header-actions">{!libraryView && draft.instrumentId === 'sale' && <fieldset aria-label="Sale template" style={{display:'flex',gap:12,border:0,margin:0,padding:0}}>{([ ['v16','Sale v16'],['grouped','New Sale (test)'] ] as const).map(([value,label])=><label key={value}><input type="radio" name="sale-flow" checked={(draft.saleFlow || 'v16')===value} onChange={()=>{dispatch({type:'sale-flow',value});setGenerationManifest(null);}}/>{label}</label>)}</fieldset>}<button type="button" className="theme-toggle" onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}</button>{!libraryView && <IconButton icon={FolderOpen} label="Saved deeds" onClick={() => void showLibrary()} />}{!accountMenu && <LanguageToggle />}{(accountAdmin || templateAdmin) && !templatesView && <button type="button" onClick={() => setTemplatesView(true)}>Manage templates</button>}<button className="new-deed" disabled={creatingDeed} aria-busy={creatingDeed} onClick={() => void createDeed()}><Plus size={16} aria-hidden="true" />{creatingDeed ? 'Preparing…' : 'New deed'}</button>{accountMenu}</div></header>
     {templateLibraryError && <p className="notice" role="alert">Shared template library: {templateLibraryError} <button onClick={() => void refreshPublishedTemplate()}>Retry</button></p>}
     {templatesView ? <TemplateLibrary onClose={() => setTemplatesView(false)} onPublished={() => void refreshPublishedTemplate()} /> : libraryView ? <main id="workspace-main" tabIndex={-1} className="saved-deeds-dashboard">
       <section className="draft-options" aria-labelledby="draft-options-title">
@@ -2175,6 +2176,7 @@ export default function WizardApp() {
           </div>
         </div>}
 
+        {draft.instrumentId === 'sale' && draft.saleFlow === 'grouped' && <SaleGroupedWorkspace draft={draft} state={state} dispatch={action=>{dispatch(action);if(action.type==='sale-groups')setGenerationManifest(null);}} />}
         {isPartition && step > 0 && <PartitionWorkspace draft={draft} state={state} dispatch={dispatch} step={step} onNavigate={goto} />}
         {step === 0 && <div className={isPartition ? 'setup-step partition-setup' : 'setup-step'}>
           <div className="paper-setup-columns">
@@ -2388,7 +2390,7 @@ export default function WizardApp() {
                 onChange={value => dispatch({ type: 'structure-details', propertyId: id, value })}
                 onNotice={setMessage}
               />}
-              {merge && !isPartition && <PreviewDetails className="property-wording" summary={<><FileText size={16} aria-hidden="true" /><span>Preview schedule wording</span></>}><Section title="Schedule of property" telugu="ఆస్తి వివరణ"><SchedulePreview merge={templateBoundPreview.schedules[activePropertyIndex] || merge} templateSource={activeTemplateSource} /></Section></PreviewDetails>}
+              {merge && !isPartition && draft.saleFlow !== 'grouped' && <PreviewDetails className="property-wording" summary={<><FileText size={16} aria-hidden="true" /><span>Preview schedule wording</span></>}><Section title="Schedule of property" telugu="ఆస్తి వివరణ"><SchedulePreview merge={templateBoundPreview.schedules[activePropertyIndex] || merge} templateSource={activeTemplateSource} /></Section></PreviewDetails>}
             </section>;
           })}
           {propertyRecords.length === 0 && <Empty>No property identified yet. Fill in property details above first.</Empty>}
@@ -2405,7 +2407,7 @@ export default function WizardApp() {
             <SourceFeedback sources={draft.sources.filter(s => s.assignment?.role === 'link')} visibleFields={GROUPS.filter(g => g.step === 4).flatMap(g => g.fields.map(f => f.id))} />
             {propertyRecords.map((record, index) => <div key={record.id} style={index ? { marginTop: 20, paddingTop: 18, borderTop: `1px solid ${C.rule}` } : undefined}>
               {propertyRecords.length > 1 && <h3 style={{ margin: '0 0 10px', fontFamily: C.serif, color: C.ink }}>Schedule {index + 1}{record.category ? ` — ${record.category}` : ''}</h3>}
-              <RecordFieldGroup role="property" record={record.id} category={record.category} step={4} omitConsideration={draft.instrumentId === 'gift' || index > 0} resolved={resolved} edit={edit}
+              <RecordFieldGroup role="property" record={record.id} category={record.category} step={4} omitConsideration={draft.instrumentId === 'gift' || draft.saleFlow === 'grouped' || index > 0} resolved={resolved} edit={edit}
                 renderField={isHouseCategory(record.category) ? (field, value) => field.id === 'structValue' ? <div>
                   <input placeholder={field.label} aria-label={field.label} inputMode="decimal" value={formatMoneyInput(record.values.structValue ?? value)}
                     onChange={event => edit('property', record.id, STRUCTURE_VALUATION_OVERRIDE, event.target.value.replace(/,/g, ''))} />
@@ -2510,7 +2512,7 @@ export default function WizardApp() {
           <ul className="checks">{vm.checks.map((c: any) => <li key={c.label} className={c.ok ? 'ok' : ''}><span className="mark">{c.mark}</span><span><b>{c.label}</b><small>{c.note}</small></span></li>)}</ul>
           </details>
           <PreviewDetails className="schedule-review" summary={<>Read {scheduleMerges.length > 1 ? 'property schedules' : 'the property schedule'} <span>Preview the wording before download</span></>}>
-          {isPartition ? <PartitionPreview state={state} source={activeTemplateSource} /> : templateBoundPreview.schedules.map((merge, i) => <Section key={i} title={scheduleMerges.length > 1 ? `Property ${i + 1}` : 'Schedule of property'}><SchedulePreview merge={merge} templateSource={activeTemplateSource} /></Section>)}
+          {isPartition || (draft.instrumentId === 'sale' && draft.saleFlow === 'grouped') ? <PartitionPreview state={state} source={activeTemplateSource} /> : templateBoundPreview.schedules.map((merge, i) => <Section key={i} title={scheduleMerges.length > 1 ? `Property ${i + 1}` : 'Schedule of property'}><SchedulePreview merge={merge} templateSource={activeTemplateSource} /></Section>)}
           </PreviewDetails>
         </section>}
 

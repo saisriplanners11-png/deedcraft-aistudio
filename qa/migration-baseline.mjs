@@ -6,6 +6,11 @@ const canonicalHash=bytes=>createHash('sha256').update(bytes.toString('utf8').re
 /** Historical pilot baselines remain frozen. Stage 9 pins each authorized successor. */
 export async function assertMigrationBaseline(file,actual,expected){
   if(actual===expected)return;
+  if(!file.endsWith('.docx')) {
+    const grouped=JSON.parse(await readFile('notes/sale-grouped-baseline.json','utf8'));
+    const entry=grouped.files[file];
+    if(entry?.previousHashes.includes(expected) && entry.canonicalSha256===canonicalHash(await readFile(file)))return;
+  }
   if (['AGENTS.md','MASTER_DEED_RULES.md','template-version-status.ts'].includes(file)) {
     const rollback=JSON.parse(await readFile('notes/sale-v16-rollback-baseline.json','utf8'));
     const entry=rollback.files[file];

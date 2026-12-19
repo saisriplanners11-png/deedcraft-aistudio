@@ -1,3 +1,4 @@
+import { GROUPED_SALE_HASH, groupedSaleBridge } from './sale-grouped-source';
 import { SALE_FINAL_HASH, SALE_V15_HASH, SALE_V16_HASH, SALE_FINAL_OPTIONS, saleFinalRecordErrors } from './sale-final-fields';
 import { readZip, writeZip, replaceRunText, validateSaleDeedTemplate, fillSaleDeed, removeSourceTypingStamp, appendRegistrationPlans, type DeedTemplateSource } from './docx';
 import { compileStructuredTemplate, renderStructuredTemplate, separateStructuredReview, type StructuredContract } from './structured-template';
@@ -19,12 +20,14 @@ const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
  * record-scoped Sale merger, not resolved against a global first-party map.
  * This bridge keeps authority, guardian, floor and enclosure policies in one
  * implementation while the remaining deed families migrate. */
-export async function prepareSaleTemplatePilot(bytes: Uint8Array): Promise<{ source: DeedTemplateSource; audit: { sourceHash: string; adaptedHash: string; retainedBindings: string[]; removedRegions: string[] } }> {
+export async function prepareSaleTemplatePilot(bytes: Uint8Array, groupedState?: AppState): Promise<{ source: DeedTemplateSource; audit: { sourceHash: string; adaptedHash: string; retainedBindings: string[]; removedRegions: string[] } }> {
   const sourceHash = await sha256(bytes);
-  const v15 = [SALE_V15_HASH,SALE_V16_HASH].includes(sourceHash);
+  const grouped=sourceHash===GROUPED_SALE_HASH;
+  if(grouped && !groupedState)throw Error('Experimental Sale requires its grouped draft.');
+  const v15 = grouped || [SALE_V15_HASH,SALE_V16_HASH].includes(sourceHash);
   const finalSource = sourceHash === SALE_FINAL_HASH || v15;
   if (!finalSource && sourceHash !== SALE_PILOT_SOURCE_HASH) throw Error('Sale pilot source hash mismatch. Re-review and explicitly version a changed source.');
-  const entries = await readZip(bytes);
+  const entries = await readZip(grouped ? await groupedSaleBridge(bytes, groupedState!) : bytes);
   const document = entries.find(e => e.name === 'word/document.xml');
   if (!document) throw Error('Sale source is missing word/document.xml.');
   let sourceXml = new TextDecoder().decode(document.data);
@@ -135,7 +138,7 @@ export async function prepareSaleTemplatePilot(bytes: Uint8Array): Promise<{ sou
 }
 
 /** Candidate-only entry point: no defaults, saved data, publication or UI writes. */
-export async function renderSaleTemplatePilot(bytes: Uint8Array, state: AppState, attachments: { plans?: { schedule: number; png: Uint8Array }[]; typingStamp?: { name: string; mobile: string; place?: string } } = {}) {
+export async function renderSaleTemplatePilot(bytes: Uint8Array, state: AppState, attachments: { plans?: { schedule: number; png: Uint8Array }[]; typingStamp?: { name: string; mobile: string; place?: string } } = {}, configure?: (schedules: import('./docx').ScheduleMerge[], source: DeedTemplateSource) => Promise<void>) {
   if (state.deedType && state.deedType !== 'Sale') throw Error('The Sale pilot accepts Sale drafts only.');
   const unique = (label: string, records: { id: string }[]) => {
     const ids = new Set<string>();
@@ -155,14 +158,14 @@ export async function renderSaleTemplatePilot(bytes: Uint8Array, state: AppState
   const errors = [...saleAuthorityErrors(state), ...salePropertyErrors(state)];
   if (attachments.typingStamp && (!attachments.typingStamp.name.trim() || !isMobileNumber(attachments.typingStamp.mobile))) errors.push('Enter the name and a 10-digit mobile number for the Typed By stamp.');
   if (errors.length) throw Error(errors.join(' '));
-  const { source, audit } = await prepareSaleTemplatePilot(bytes);
-  if ([SALE_FINAL_HASH,SALE_V15_HASH,SALE_V16_HASH].includes(audit.sourceHash)) {
+  const { source, audit } = await prepareSaleTemplatePilot(bytes,state);
+  if ([SALE_FINAL_HASH,SALE_V15_HASH,SALE_V16_HASH,GROUPED_SALE_HASH].includes(audit.sourceHash)) {
     const errors = scheduleRecords(state).flatMap((property, index) => linkDocumentRecordsForSchedule(state, property.id).flatMap(record => SALE_FINAL_OPTIONS.filter(option => record.values.linkOption === option.id || ((!record.values.linkOption || record.values.linkOption === 'linkDoc') && option.fields.some(field => !!record.values[field.id]))).flatMap(option => saleFinalRecordErrors({...record.values,linkOption:option.id}).map(error => 'Schedule '+(index+1)+': '+error))));
     if (errors.length) throw Error(errors.join(' '));
   }
   const values = mergeValues(state), schedules = scheduleMergesFor(state);
-  values['Sale Final v14'] = String([SALE_FINAL_HASH,SALE_V15_HASH,SALE_V16_HASH].includes(audit.sourceHash));
-  if([SALE_V15_HASH,SALE_V16_HASH].includes(audit.sourceHash)){
+  values['Sale Final v14'] = String([SALE_FINAL_HASH,SALE_V15_HASH,SALE_V16_HASH,GROUPED_SALE_HASH].includes(audit.sourceHash));
+  if([SALE_V15_HASH,SALE_V16_HASH,GROUPED_SALE_HASH].includes(audit.sourceHash)){
     values['Sale Source Exact']='true';
     for(const key of ['Sale Additional Parties','Sale Additional Party Roles'])values[key]=schedules[0]?.values[key]||'';
     values['Authority Holder Label']=(values['Authority Holder Label']||'').replace(/ OF$/,'');
@@ -186,13 +189,14 @@ export async function renderSaleTemplatePilot(bytes: Uint8Array, state: AppState
   if (!schedules.length) throw Error('Sale pilot requires a property.');
   if (values['Minor Representation Complete'] === 'false') throw Error(values['Minor Representation Errors'] || 'Complete minor representation details.');
   const rewrites = rewritesFor(state);
-  if([SALE_V15_HASH,SALE_V16_HASH].includes(audit.sourceHash))for(const rewrite of rewrites)for(const record of rewrite.records||[])record['Sale Source Exact']='true';
+  if([SALE_V15_HASH,SALE_V16_HASH,GROUPED_SALE_HASH].includes(audit.sourceHash))for(const rewrite of rewrites)for(const record of rewrite.records||[])record['Sale Source Exact']='true';
   for (const record of [values, ...rewrites.flatMap(rewrite => rewrite.records || [])]) {
     for (const key of Object.keys(record)) {
       const component = /^(?:Executant|Claimant|Principal|Attorney) (Village|Mandal)$/i.exec(key);
       if (component) record[key] = placeName(record[key], component[1]);
     }
   }
+  if (configure) await configure(schedules, source);
   const result = await fillSaleDeed(values, schedules[0].variant, rewrites, schedules, source);
   if (result.unmapped.length) throw Error('Unresolved Sale pilot fields: ' + result.unmapped.join(', '));
   const output = await readZip(new Uint8Array(await result.blob.arrayBuffer()));

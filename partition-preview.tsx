@@ -18,7 +18,7 @@ export function PartitionPreview({
     void Promise.all([import('./partition-template'), import('./docx')])
       .then(async ([partition, docx]) => {
         const bytes = source.kind === 'built-in' ? undefined : await docx.templateBytes(source);
-        const result = await partition.renderPartitionDeed(state, bytes, true);
+        const result = state.saleFlow === 'grouped' && state.deedType === 'Sale' ? (await (await import('./sale-grouped-template')).renderGroupedSale(state)).result : await partition.renderPartitionDeed(state, bytes, true);
         return docx.docxToText(new Uint8Array(await result.blob.arrayBuffer()));
       })
       .then(
@@ -34,8 +34,8 @@ export function PartitionPreview({
     };
   }, [state, source]);
   return (
-    <section className="panel" aria-label="Partition deed preview">
-      <h2>Partition deed preview</h2>
+    <section className="panel" aria-label={state.saleFlow === 'grouped' && state.deedType === 'Sale' ? 'Experimental Sale deed preview' : 'Partition deed preview'}>
+      <h2>{state.saleFlow === 'grouped' && state.deedType === 'Sale' ? 'Experimental Sale deed preview' : 'Partition deed preview'}</h2>
       {error ? (
         <p role="status">{error}</p>
       ) : text ? (
