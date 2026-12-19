@@ -1,9 +1,28 @@
 import { claimantRepresentationForOutput, minorClaimantValues } from './minor-parties';
 import type { AppState } from './logic';
-import { partyRecords, scheduleRecords } from './logic';
+import { partyRecords, scheduleRecords, linkDocumentRecordsForSchedule, type ValueRecord } from './logic';
+import { titleAmendmentKind } from './title-amendments';
 import { moneyPaise, formatDeedAmount } from './deed-money';
 import { partitionScheduleLetter } from './partition';
 export interface SaleGroup { id: string; sellerIds: string[]; parts: { propertyId: string; buyerIds: string[]; value: string }[] }
+export const isSaleTitleRecord = (record: ValueRecord) => !titleAmendmentKind(record.values) && (!record.values.linkOption || record.values.linkOption === 'linkDoc') && !!record.values.linkDocNo;
+export function saleTitleChoices(state: AppState) {
+ const records = new Map<string, ValueRecord>();
+ for (const property of scheduleRecords(state)) for (const record of linkDocumentRecordsForSchedule(state, property.id)) if (isSaleTitleRecord(record)) records.set(record.id, record);
+ return [...records.values()];
+}
+/** Shared references change the rendered copy only; each property's saved cards remain intact. */
+export function withSaleSharedTitles(state: AppState): AppState {
+ const choices = saleTitleChoices(state), scoped = { ...state.linkRecordsBySchedule };
+ for (const property of scheduleRecords(state)) {
+  const id = state.saleSharedTitleIds?.[property.id];
+  if (!id) continue;
+  const record = choices.find(r => r.id === id);
+  if (!record) throw Error(`Property ${scheduleRecords(state).findIndex(p => p.id === property.id) + 1}: shared title document is missing or changed. Select it again.`);
+  scoped[property.id] = [...linkDocumentRecordsForSchedule(state, property.id).filter(r => !isSaleTitleRecord(r)), record];
+ }
+ return { ...state, linkRecordsBySchedule: scoped };
+}
 export const salePeople = (state: AppState, side: 'executant' | 'claimant') => side === 'claimant' ? claimantRepresentationForOutput(state).recipients.map(p=>({...p,docNames:[],values:minorClaimantValues(p.values)})) : partyRecords(state, side).map((p,i) => ({...p, id: i ? p.id : (side === 'executant' ? state.primaryExecutantId : state.primaryClaimantId) || 'primary'}));
 export const paiseText = (n: bigint) => `${n / 100n}.${String(n % 100n).padStart(2,'0')}`;
 export function saleGroupTotals(groups: SaleGroup[]) {

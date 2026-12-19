@@ -3,9 +3,9 @@ import { loadTemplate } from './template';
 import { sha256 } from './template-library-client';
 import { readZip, writeZip, replaceRunText, type ScheduleMerge } from './docx';
 import { renderSaleTemplatePilot } from './sale-template-pilot';
-import { scheduleRecords, type AppState } from './logic';
+import { scheduleRecords, linkDocumentRecordsForSchedule, type AppState } from './logic';
 import { ALL_FIELDS } from './fields';
-import { saleGroupErrors, saleGroupTotals, paiseText, salePeople } from './sale-grouped';
+import { saleGroupErrors, saleGroupTotals, paiseText, salePeople, withSaleSharedTitles, isSaleTitleRecord } from './sale-grouped';
 import { partitionScheduleLetter } from './partition';
 import { formatDeedAmount } from './deed-money';
 const paragraphs=/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g;
@@ -13,11 +13,112 @@ const text=(x:string)=>[...x.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].ma
 const norm=(s:string)=>s.toLowerCase().replace(/scheduel/g,'schedule').replace(/schedule\s*a?\s*part\s*1?/gi,'').replace(/schedule\s*a/gi,'').replace(/[^a-z0-9]/g,'');
 const xmlText=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const p=(s:string)=>`<w:p><w:pPr><w:keepNext/></w:pPr><w:r><w:t xml:space="preserve">${xmlText(s)}</w:t></w:r></w:p>`;
+/** Regroup complete title blocks by explicit shared record IDs, retaining scoped details. */
+export function groupSharedSaleTitleBlocks(xml: string, identities: { key: string; reference: string }[]): string {
+ const headings = [...xml.matchAll(paragraphs)].filter(m => /^1\.\s*FLOW OF TITLE/.test(text(m[0]).trim()));
+ if (headings.length !== identities.length || headings.length < 2) return xml;
+ const end = [...xml.matchAll(paragraphs)].find(m => (m.index ?? 0) > headings[0].index! && /^2\.\s*CONSIDERATION/.test(text(m[0]).trim()))?.index;
+ if (end === undefined) throw Error('Experimental Sale shared-title boundary is missing.');
+ const grouped = new Map<string, { heading: string; blocks: { reference: string; body: string }[] }>();
+ headings.forEach((heading, i) => {
+  const identity = identities[i], group = grouped.get(identity.key) || { heading: heading[0], blocks: [] };
+  group.blocks.push({ reference: identity.reference, body: xml.slice(heading.index! + heading[0].length, headings[i + 1]?.index ?? end) });
+  grouped.set(identity.key, group);
+ });
+ if (![...grouped.values()].some(group => group.blocks.length > 1)) return xml;
+ const replacement = [...grouped.values()].map(group => {
+  if (group.blocks.length === 1) return group.heading + group.blocks[0].body;
+  const heading = replaceRunText(group.heading, /[\s\S]+/, () => '1. FLOW OF TITLE & LINK DEED DETAILS' + (grouped.size > 1 ? ' - ' + group.blocks.map(b => b.reference).join('; ') : ''));
+  const seen = new Set<string>();
+  return heading + group.blocks.map(block => {
+   const subheading = replaceRunText(group.heading, /[\s\S]+/, () => block.reference);
+   return subheading + block.body.replace(paragraphs, paragraph => {
+    const wording = text(paragraph).trim();
+    // Only the shared introductory source paragraphs repeat verbatim; never discard scoped recitals.
+    if (/^WHEREAS, (?:the Vendor|the title and possession particulars)/.test(wording)) {
+     if (seen.has(wording)) return '';
+     seen.add(wording);
+    }
+    return paragraph;
+   });
+  }).join('');
+ }).join('');
+ return xml.slice(0, headings[0].index) + replacement + xml.slice(end);
+}
 const aliases:Record<string,string>={areainsqyards:'Extent in Sq.yards',areainsqmeters:'Extent in Sq.Meters',surveynumbers:'Survey No.',nearbyhousenumber:'Near H.No.',registrationdistrict:'District Registrar',registrationsubdistrict:'Sub-Registrar',localbodyvillagename:'Village',localbodytype:'Local Authority Type',floorarea:'Plinth Area',totalplintharea:'Plinth Area',floornumber:'Floors',rooftype:'Nature of House',marketvaluepersqyard:'Market Value Per Sq.Yard',marketofvaluers:'Market of Value Rs./-',municipalhousenos:'Municipal House Nos.',subjecthouseno:'Bearing H.No.',compoundwalllength:'Pilot Compound Wall Length'};
 const branchNames:Record<string,string>={'IF OPEN PLACE':'OPEN PLACE','IF OPEN PLOT':'OPEN PLOT','IF DIMOLISHED HOUSE':'DEMOLISHED HOUSE','IF PART OPEN PLACE':'PART OPEN PLACE','IF HOUSE':'FINISHED HOUSE','IF HOUSE SEMI FINISHED':'SEMI FINISHED HOUSE','IF FLAT SEMI FINISHED':'SEMI FINISHED FLAT','IF FLAT FINISHED':'FINISHED FLAT'};
+/** Move the common transaction recital outside the repeated title histories. */
+export function commonGroupedSaleRecital(xml:string, scheduleCount:number):string {
+ let recital='';
+ const stripped=xml.replace(paragraphs, paragraph=>{
+  if(!/on account of family necessities and financial requirements/i.test(text(paragraph)))return paragraph;
+  if(!recital)recital=replaceRunText(paragraph,/Schedule Propert(?:y|ies)/g,()=>scheduleCount===1?'Schedule Property':'Schedule Properties');
+  return '';
+ });
+ if(!recital)throw Error('Experimental Sale common consideration recital is missing.');
+ let inserted=false;
+ const result=stripped.replace(paragraphs,paragraph=>{
+  if(!inserted && /^2\.\s*CONSIDERATION/.test(text(paragraph).trim())){inserted=true;return recital+paragraph;}
+  return paragraph;
+ });
+ if(!inserted)throw Error('Experimental Sale consideration boundary is missing.');
+ return result;
+}
+/** Collapse identical common operative points only; keep distinct property clauses
+ * and independently scoped ownership allocations. Never touch title/schedule text. */
+export function deduplicateGroupedSaleClauses(xml: string): string {
+ let operative = false, introPrinted = false, number = 0;
+ const seen = new Set<string>();
+ return xml.replace(paragraphs, paragraph => {
+  const wording = text(paragraph).trim();
+  if (/^3\.\s*OPERATIVE CLAUSES & COVENANTS/i.test(wording)) { operative = true; return paragraph; }
+  if (/^(?:SCHEDULE\b|DECLARATION\b)/i.test(wording)) operative = false;
+  if (!operative) return paragraph;
+  if (/^NOW THIS SALE DEED WITNESSETH AS FOLLOWS:?$/i.test(wording)) {
+   if (introPrinted) return '';
+   introPrinted = true; return paragraph;
+  }
+  if (!/^\d+\.\s*\S/.test(wording)) return paragraph;
+  const clause = wording.replace(/^\d+\.\s*/, '');
+  const key = clause.replace(/\s+/g, ' ').toLocaleLowerCase('en-IN');
+  // Allocations can repeat for different properties even with identical parties.
+  const allocation = /following undivided shares\s*:/i.test(clause);
+  if (!allocation && seen.has(key)) return '';
+  if (!allocation) seen.add(key);
+  number++;
+  return replaceRunText(paragraph, /^(\s*)\d+\.\s*/, match => match[1] + number + '. ');
+ });
+}
+/** Experimental output only: suppress headings without touching clause content. */
+export function formatGroupedSaleHeadings(xml: string, singleSchedule: boolean): string {
+ let operativePrinted = false;
+ let titleIndex=0;
+ const titleCount=[...xml.matchAll(paragraphs)].filter(m=>/^1\.\s*FLOW OF TITLE/.test(text(m[0]).trim())).length;
+ return xml.replace(paragraphs, paragraph => {
+  const wording = text(paragraph).trim();
+  if(titleCount>1 && /^1\.\s*FLOW OF TITLE/.test(wording))return replaceRunText(paragraph,/1\.(?=\s*FLOW OF TITLE)/,()=>`1${partitionScheduleLetter(titleIndex++)}.`);
+  if (/^3\.\s*OPERATIVE CLAUSES & COVENANTS(?:\s*-\s*SCHEDULE[^:]*)?:?$/i.test(wording)) {
+   if (operativePrinted) return '';
+   operativePrinted = true;
+   return replaceRunText(paragraph, /[\s\S]+/, () => '3. OPERATIVE CLAUSES & COVENANTS');
+  }
+  if (!singleSchedule || wording !== 'SCHEDULE OF PROPERTY') return paragraph;
+  // Retain source fonts, sizes, spacing and other run properties.
+  paragraph = paragraph.replace(/<w:pPr(?:\s[^>]*)?>[\s\S]*?<\/w:pPr>/, props => props
+   .replace(/<w:jc\b[^>]*\/>/g, '').replace(/<w:ind\b[^>]*\/>/g, '')
+   .replace(/<w:rPr\b|<w:sectPr\b|<\/w:pPr>/, closing => '<w:ind w:left="0" w:right="0" w:firstLine="0"/><w:jc w:val="center"/>' + closing));
+  if (!/<w:pPr\b/.test(paragraph)) paragraph = paragraph.replace(/<w:p\b[^>]*>/, opening => opening + '<w:pPr><w:jc w:val="center"/></w:pPr>');
+  return paragraph.replace(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g, run => {
+   if (/<w:rPr\b/.test(run)) return run.replace(/<w:rPr(?:\s[^>]*)?>[\s\S]*?<\/w:rPr>/, props => props
+    .replace(/<w:b(?:Cs)?\b[^>]*\/>/g, '').replace('</w:rPr>', '<w:b/><w:bCs/></w:rPr>'));
+   return run.replace(/<w:r\b[^>]*>/, opening => opening + '<w:rPr><w:b/><w:bCs/></w:rPr>');
+  });
+ });
+}
 export async function renderGroupedSale(state:AppState){
  const errors=saleGroupErrors(state);if(errors.length)throw Error(errors.join(' '));
- const groups=state.saleGroups!, totals=saleGroupTotals(groups), properties=scheduleRecords(state);
+ state=withSaleSharedTitles(state);
+ const groups=state.saleGroups!, singleSchedule=groups.length===1, totals=saleGroupTotals(groups), properties=scheduleRecords(state);
  const source=await loadTemplate('sale-grouped-experimental-v1');
  if(await sha256(source)!=='14774ec2281bfe0624bfa77fc80b743b5c5bfecd865902a3bbe76a47474cf9b0')throw Error('Experimental Sale source integrity check failed.');
  
@@ -26,6 +127,7 @@ export async function renderGroupedSale(state:AppState){
  const nodes=body.match(/<w:(p|tbl|sectPr)\b[^>]*>[\s\S]*?<\/w:\1>/g)!;const words=nodes.map(text);
  const sellers=salePeople(state,'executant'),buyers=salePeople(state,'claimant');
  const adjusted={...state, form:{...state.form,consid:paiseText(totals.total!)}};
+ const titleIdentities: { key: string; reference: string }[] = [];
  const output=await renderSaleTemplatePilot(source,adjusted,{},async (merges,preparedSource)=>{
   const original=[...merges];const ordered:ScheduleMerge[]=[];
   for(const [gi,g] of groups.entries())for(const [pi,part] of g.parts.entries()){
@@ -48,7 +150,7 @@ export async function renderGroupedSale(state:AppState){
    heading=replaceRunText(heading,/<Schedule A Total Value>/g,()=>formatDeedAmount(paiseText(totals.totals[gi]!)));
    let partHeading=nodes[start+1];partHeading=replaceRunText(partHeading,/PART \(1\)/g,()=>`PART (${pi+1})`);partHeading=replaceRunText(partHeading,/<Schedule A Part 1>/g,()=>value);
    const buyerLine=replaceRunText(groupHeading,/[\s\S]+/,()=>`Vendee/s: ${buyerNames}.`);
-   m.groupedSaleHeading=((pi===0?heading:'')+(g.parts.length>1?partHeading:'')+buyerLine).replace(/<w:pPr>/g,'<w:pPr><w:keepNext/>');
+   m.groupedSaleHeading=((pi===0?(singleSchedule?replaceRunText(groupHeading,/[\s\S]+/,()=> 'SCHEDULE OF PROPERTY'):heading):'')+(g.parts.length>1?partHeading:'')+(singleSchedule?'':buyerLine)).replace(/<w:pPr>/g,'<w:pPr><w:keepNext/>');
    const stop=words.findIndex((t,i)=>i>start && (/^IF </.test(t.trim())||t.trim()==='DECLARATION'));
    let block=p('SCHEDULE OF PROPERTY')+nodes.slice(start+1,stop).join('');
    block=block.replace(paragraphs,q=>{
@@ -62,6 +164,7 @@ export async function renderGroupedSale(state:AppState){
    });
    block=block.replace(paragraphs,paragraph=>{
     if(/^PART \(1\)/.test(text(paragraph).trim()))return '';
+    if(singleSchedule && /^Registered as Document No\./i.test(text(paragraph).trim()))return '';
     return replaceRunText(paragraph,/<([^<>]+)>/g,match=>{
       const key=norm(match[1]);
       if(key==='subregistrar')return xmlText((m.titleLinkRecords||[]).map(r=>r['Sub Registrar']).filter(Boolean).join(', ')||m.titleValues?.['Sub Registrar']||'');
@@ -95,7 +198,9 @@ export async function renderGroupedSale(state:AppState){
     }).join('');
    });
    m.groupedSaleBlock=block.replace(/<w:highlight\b[^>]*\/>/g,'').replace(/<w:shd\b[^>]*\/>/g,'');
-   m.groupedSaleReference=`SCHEDULE ${partitionScheduleLetter(gi)}${g.parts.length>1?` PART ${pi+1}`:''}`;
+   m.groupedSaleReference=`SCHEDULE '${partitionScheduleLetter(gi)}'${g.parts.length>1?` - PART ${pi+1}`:''}`;
+   const titleIds = linkDocumentRecordsForSchedule(state, record.id).filter(isSaleTitleRecord).map(r => r.id).sort();
+   titleIdentities.push({ key: titleIds.length ? JSON.stringify(titleIds) : `property:${record.id}`, reference: m.groupedSaleReference });
    m.vendorShares=m.vendorShares?.filter(share=>g.sellerIds.includes(sellers[share.partyNumber-1]?.id));
    m.vendeeShares=m.vendeeShares?.filter(share=>part.buyerIds.includes(buyers[share.partyNumber-1]?.id));
    const allocations=(shares:ScheduleMerge['vendorShares'])=>(shares||[]).map(p=>'('+p.partyNumber+') '+p.name+' — '+p.percentage+'%'+(p.extentSqYards?' ('+p.extentSqYards+' Sq. Yards)':'')).join('; ');
@@ -124,7 +229,7 @@ export async function renderGroupedSale(state:AppState){
  output.result.blob=await appendGroupedMinorForms(output.result.blob,state,source);
  const finalEntries=await readZip(new Uint8Array(await output.result.blob.arrayBuffer()));
  const finalDoc=finalEntries.find(e=>e.name==='word/document.xml')!;
- finalDoc.data=new TextEncoder().encode(new TextDecoder().decode(finalDoc.data).replace(/<w:highlight\b[^>]*\/>/g,'').replace(/<w:shd\b[^>]*\/>/g,''));
+ finalDoc.data=new TextEncoder().encode(formatGroupedSaleHeadings(deduplicateGroupedSaleClauses(commonGroupedSaleRecital(groupSharedSaleTitleBlocks(new TextDecoder().decode(finalDoc.data),titleIdentities),groups.length)), singleSchedule).replace(/<w:highlight\b[^>]*\/>/g,'').replace(/<w:shd\b[^>]*\/>/g,''));
  output.result.blob=new Blob([await writeZip(finalEntries) as any],{type:output.result.blob.type});
  return output;
 }

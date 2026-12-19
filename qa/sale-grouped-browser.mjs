@@ -80,6 +80,9 @@ try {
       variantId: 'outright-absolute-sale-deed',
     });
     Object.assign(draft.manual, {'executant|primary|executantName':'Seller Test','claimant|primary|claimantName':'Buyer Test','property|primary|category':'Vacant Plot','property|primary|consid':'999'});
+    draft.propertyIds = ['shared-target'];
+    Object.assign(draft.manual, {'property|shared-target|category':'Open Place','link|shared-title|linkOption':'linkDoc','link|shared-title|linkDocType':'Sale Deed','link|shared-title|linkDocNo':'1234/2020','link|shared-title|linkDocDate':'2020-01-02','link|shared-title|linkSro':'Sample'});
+    draft.linkPropertyRecords['shared-title'] = 'primary';
     await saveDeed({
       id: draft.id,
       name: 'Grouped Sale QA',
@@ -102,6 +105,8 @@ try {
   await page.getByRole('radio',{name:'New Sale (test)',exact:true}).check();
   const workspace=page.getByRole('region',{name:'Experimental Sale schedules'});
   await workspace.waitFor();
+  await workspace.getByLabel('Shared title document for Property 2',{exact:true}).selectOption('shared-title');
+  assert.equal(await workspace.getByLabel('Shared title document for Property 2',{exact:true}).inputValue(),'shared-title');
   await workspace.getByLabel('Schedule for Property 1',{exact:true}).selectOption('new');
   const group=workspace.getByRole('group',{name:'Vendor(s) for Schedule A',exact:true});
   await group.getByLabel(/^seller test$/i).check();
@@ -122,6 +127,7 @@ try {
     const heading=await page.locator('h1').innerText();
     await page.getByRole('radio',{name:'New Sale (test)',exact:true}).check();assert.equal(await page.locator('h1').innerText(),heading);
     assert.equal(await workspace.getByLabel('Part sale value (₹)',{exact:true}).inputValue(),'123456.78');
+    assert.equal(await workspace.getByLabel('Shared title document for Property 2',{exact:true}).inputValue(),'shared-title');
     await page.getByRole('radio',{name:'Sale v16',exact:true}).check();assert.equal(await page.locator('h1').innerText(),heading);
   }
   await page.getByRole('radio',{name:'New Sale (test)',exact:true}).check();
@@ -130,6 +136,7 @@ try {
   await page.reload({waitUntil:'domcontentloaded',timeout:60000});await page.getByRole('button',{name:'Continue / Edit'}).first().click();
   assert(await page.getByRole('radio',{name:'New Sale (test)',exact:true}).isChecked());
   assert.equal(await page.getByRole('region',{name:'Experimental Sale schedules'}).getByLabel('Part sale value (₹)',{exact:true}).inputValue(),'123456.78');
+  assert.equal(await page.getByLabel('Shared title document for Property 2',{exact:true}).inputValue(),'shared-title');
   await page.screenshot({path:'tmp/sale-grouped/assignment-desktop.png',fullPage:true});
   await page.setViewportSize({width:390,height:844});
   assert(await page.getByRole('radio',{name:'Sale v16',exact:true}).isVisible());

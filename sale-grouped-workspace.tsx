@@ -2,12 +2,13 @@ import type { Dispatch } from 'react';
 import type { Action, Draft } from './source-draft';
 import type { AppState } from './logic';
 import { scheduleRecords } from './logic';
-import { salePeople, saleGroupTotals, groupAmount, assignSaleProperty, type SaleGroup } from './sale-grouped';
+import { salePeople, saleGroupTotals, groupAmount, assignSaleProperty, saleTitleChoices, type SaleGroup } from './sale-grouped';
 import { partitionScheduleLetter } from './partition';
 
 export function SaleGroupedWorkspace({ draft, state, dispatch }: { draft: Draft; state: AppState; dispatch: Dispatch<Action> }) {
   const groups = draft.saleGroups || [];
   const properties = scheduleRecords(state);
+  const titleChoices = saleTitleChoices(state);
   const totals = saleGroupTotals(groups);
   const update = (value: SaleGroup[]) => dispatch({ type: 'sale-groups', value });
   const patchGroup = (id: string, patch: Partial<SaleGroup>) => update(groups.map(g => g.id === id ? { ...g, ...patch } : g));
@@ -22,7 +23,7 @@ export function SaleGroupedWorkspace({ draft, state, dispatch }: { draft: Draft;
           </label>
         ))}
       </div>
-    </fieldset>
+   </fieldset>
   );
   const names = (side: 'executant' | 'claimant', ids: string[]) => ids.map(id => {
     const person = salePeople(state, side).find(p => p.id === id);
@@ -52,6 +53,19 @@ export function SaleGroupedWorkspace({ draft, state, dispatch }: { draft: Draft;
           })}</tbody>
         </table>
       </div>
+      <fieldset style={{ margin: '16px 0', padding: 16 }}>
+        <legend><strong>Shared title documents</strong></legend>
+        <p>For properties acquired under the same document, select that document for each property. Its title-history section will print once. Each property's NALA and other supporting records stay separate.</p>
+        {properties.map((property, index) => <label className="field" key={property.id}>
+          <span>Shared title document for Property {index + 1}</span>
+          <select aria-label={`Shared title document for Property ${index + 1}`} value={draft.saleSharedTitleIds?.[property.id] || ''} onChange={event => dispatch({ type: 'sale-shared-title', propertyId: property.id, recordId: event.target.value })}>
+            <option value="">Use this property's own title documents</option>
+            {draft.saleSharedTitleIds?.[property.id] && !titleChoices.some(r => r.id === draft.saleSharedTitleIds?.[property.id]) && <option value={draft.saleSharedTitleIds[property.id]}>Document removed — select again</option>}
+            {titleChoices.map(record => <option key={record.id} value={record.id}>{record.values.linkDocType || 'Registered Deed'} · {record.values.linkDocNo} · {record.values.linkDocDate || 'Date not entered'} · {record.values.linkSro || 'Office not entered'}</option>)}
+          </select>
+        </label>)}
+      </fieldset>
+ 
       {groups.map((group, index) => <fieldset key={group.id} style={{ margin: '16px 0', padding: 16, border: '1px solid #d1d5db', borderRadius: 8 }}>
         <legend><strong>Schedule {partitionScheduleLetter(index)} · {groupAmount(totals.totals[index])}</strong></legend>
         {people('executant', group.sellerIds, ids => patchGroup(group.id, { sellerIds: ids }), `Vendor(s) for Schedule ${partitionScheduleLetter(index)}`)}

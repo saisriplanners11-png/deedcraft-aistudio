@@ -2176,7 +2176,7 @@ export default function WizardApp() {
           </div>
         </div>}
 
-        {draft.instrumentId === 'sale' && draft.saleFlow === 'grouped' && <SaleGroupedWorkspace draft={draft} state={state} dispatch={action=>{dispatch(action);if(action.type==='sale-groups')setGenerationManifest(null);}} />}
+        {draft.instrumentId === 'sale' && draft.saleFlow === 'grouped' && <SaleGroupedWorkspace draft={draft} state={state} dispatch={action=>{dispatch(action);if(action.type==='sale-groups'||action.type==='sale-shared-title')setGenerationManifest(null);}} />}
         {isPartition && step > 0 && <PartitionWorkspace draft={draft} state={state} dispatch={dispatch} step={step} onNavigate={goto} />}
         {step === 0 && <div className={isPartition ? 'setup-step partition-setup' : 'setup-step'}>
           <div className="paper-setup-columns">

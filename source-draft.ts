@@ -77,6 +77,7 @@ export type Draft = {
   partitionData?: PartitionData;
   saleFlow?: 'v16' | 'grouped';
   saleGroups?: import('./sale-grouped').SaleGroup[];
+  saleSharedTitleIds?: Record<string, string>;
   partyPeople?: Record<string, PartyPeopleIds>;
   /** Instrument identity is part of the draft snapshot and cannot be inferred from its fields. */
   instrumentId: InstrumentId;
@@ -90,6 +91,7 @@ export const newDraft = (): Draft => ({ workflowVersion: CURRENT_WORKFLOW_VERSIO
 export type Action =
   | { type: 'sale-flow'; value: 'v16' | 'grouped' }
   | { type: 'sale-groups'; value: import('./sale-grouped').SaleGroup[] }
+  | { type: 'sale-shared-title'; propertyId: string; recordId: string }
   | { type: 'partition-data'; value: PartitionData }
   | { type: 'partition-select-schedule'; id: string }
   | { type: 'partition-move-part'; direction: -1 | 1 }
@@ -138,6 +140,7 @@ export function draftReducer(draft: Draft, action: Action): Draft {
   let next = draft;
   if (action.type === 'sale-flow') next = { ...draft, saleFlow: action.value };
   if (action.type === 'sale-groups') next = { ...draft, saleGroups: action.value };
+  if (action.type === 'sale-shared-title') next = { ...draft, saleSharedTitleIds: { ...draft.saleSharedTitleIds, [action.propertyId]: action.recordId } };
   if (action.type === 'partition-copy-title' && draft.instrumentId === 'partition') {
     if (!draft.partitionData?.schedules.some(schedule => schedule.partIds.includes(action.targetPartId))) return draft;
     const prefix = `link|${action.sourceRecordId}|`;
@@ -618,7 +621,7 @@ function baseAppStateFor(draft: Draft): AppState {
     shareExtentOverrides: Object.fromEntries(Object.entries(draft.manual).filter(([key]) => key.includes('|shareExtentSqYards:'))),
     releaseData: draft.releaseData,
     partitionData: draft.partitionData,
-    saleFlow: draft.saleFlow, saleGroups: draft.saleGroups,
+    saleFlow: draft.saleFlow, saleGroups: draft.saleGroups, saleSharedTitleIds: draft.saleSharedTitleIds,
   };
 }
 

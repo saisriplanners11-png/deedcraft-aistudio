@@ -5,9 +5,35 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 vi.mock('./template',()=>({loadSaleDeedTemplate:async()=>new Uint8Array(await readFile('sale-deed-template-v12.docx')),loadTemplate:async(id:string)=>new Uint8Array(await readFile(id==='sale-grouped-experimental-v1'?'structured-templates/sale-deed-grouped-experimental-v1.docx':id==='sale-deed-v10'?'sale-deed-template-v10.docx':id==='sale-deed-v12'?'sale-deed-template-v12.docx':'structured-templates/sale-deed-v16.docx'))}));
 import {initialState,type AppState} from './logic';
 import {newDraft,draftReducer,appStateFor} from './source-draft';
-import {saleGroupErrors,saleGroupTotals,assignSaleProperty} from './sale-grouped';
-import {renderGroupedSale} from './sale-grouped-template';
+import {saleGroupErrors,saleGroupTotals,assignSaleProperty,withSaleSharedTitles} from './sale-grouped';
+import {renderGroupedSale,formatGroupedSaleHeadings,deduplicateGroupedSaleClauses} from './sale-grouped-template';
 import {readZip} from './docx';
+it('groups shared title record IDs across non-adjacent schedules while retaining property and NALA recitals',async()=>{
+ const values={...initialState.form,executantName:'Vendor Alpha',claimantName:'Vendee One',extentSqYards:'100',surveyNo:'101',village:'First Village',mandal:'Sample',sro:'Sample',executionDate:'2026-12-19'};
+ const link=(id:string,no:string)=>({id,docNames:[],values:{linkOption:'linkDoc',linkDocType:'Sale Deed',linkDocNo:no,linkDocDate:'2020-01-02',linkSro:'Sample',linkSroCode:'1001'}});
+ const nala=(id:string,no:string)=>({id,docNames:[],values:{linkOption:'nala',nalaOrderNo:no,nalaOrderDate:'2021-01-02',nalaExtent:'100'}});
+ const state:AppState={...initialState,deedType:'Sale',saleDocument:'ordinary',saleFlow:'grouped',category:'Open Place',unit:'Sq. Yards',primaryExecutantId:'primary',primaryClaimantId:'primary',form:values,
+  additionalSchedules:[{id:'second',docNames:[],category:'Open Place',unit:'Sq. Yards',values:{...values,surveyNo:'202',village:'Second Village'}},{id:'third',docNames:[],category:'Open Place',unit:'Sq. Yards',values:{...values,surveyNo:'303',village:'Third Village'}}],
+  saleGroups:['primary','second','third'].map((propertyId,i)=>({id:String(i),sellerIds:['primary'],parts:[{propertyId,buyerIds:['primary'],value:'100000'}]})),
+  linkRecordsBySchedule:{primary:[link('shared','1111/2020'),nala('nala-a','NALA-A')],second:[link('independent','2222/2020'),nala('nala-b','NALA-B')],third:[link('third-own','3333/2020'),nala('nala-c','NALA-C')]},saleSharedTitleIds:{third:'shared'}};
+ const plain=(xml:string)=>[...xml.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(m=>m[1]).join('').replace(/&amp;/g,'&');
+ const render=async(s:AppState)=>{const out=await renderGroupedSale(s);expect(out.result.unmapped).toEqual([]);await checkEveryWordPart(out.result.blob,'shared title');return new TextDecoder().decode((await readZip(new Uint8Array(await out.result.blob.arrayBuffer()))).find(e=>e.name==='word/document.xml')!.data);};
+ const before=JSON.stringify(state),mixed=plain(await render(state));expect(JSON.stringify(state)).toBe(before);
+ expect(mixed.match(/FLOW OF TITLE & LINK DEED DETAILS/g)).toHaveLength(2);
+ expect(mixed).toContain("SCHEDULE 'A'; SCHEDULE 'C'");expect(mixed).toContain("1B. FLOW OF TITLE & LINK DEED DETAILS - SCHEDULE 'B'");
+ for(const value of ['101','202','303','First Village','Second Village','Third Village','NALA-A','NALA-B','NALA-C','1111/2020','2222/2020'])expect(mixed).toContain(value);
+ expect(mixed.lastIndexOf('FLOW OF TITLE')).toBeLessThan(mixed.indexOf('on account of family necessities'));
+ const allShared={...state,saleSharedTitleIds:{second:'shared',third:'shared'}};
+ const shared=plain(await render(allShared));expect(shared.match(/FLOW OF TITLE & LINK DEED DETAILS/g)).toHaveLength(1);expect(shared).toContain('1. FLOW OF TITLE & LINK DEED DETAILS');
+ expect(shared).not.toContain('2222/2020');expect(shared).not.toContain('3333/2020');
+ for(const value of ['NALA-A','NALA-B','NALA-C',"SCHEDULE 'A'","SCHEDULE 'B'","SCHEDULE 'C'"])expect(shared).toContain(value);
+ const separate=plain(await render({...state,saleSharedTitleIds:{}}));expect(separate.match(/FLOW OF TITLE & LINK DEED DETAILS/g)).toHaveLength(3);
+ const sameNumber=structuredClone(state);sameNumber.saleSharedTitleIds={};sameNumber.linkRecordsBySchedule.second[0].values.linkDocNo='1111/2020';
+ expect(plain(await render(sameNumber)).match(/FLOW OF TITLE & LINK DEED DETAILS/g)).toHaveLength(3);
+ expect(()=>withSaleSharedTitles({...state,saleSharedTitleIds:{third:'deleted'}})).toThrow(/shared title document is missing/);
+ let draft=newDraft();draft=draftReducer(draft,{type:'sale-shared-title',propertyId:'second',recordId:'shared'});draft=draftReducer(draft,{type:'sale-flow',value:'v16'});
+ expect(appStateFor(JSON.parse(JSON.stringify(draft))).saleSharedTitleIds).toEqual({second:'shared'});
+},60000);
 async function checkEveryWordPart(blob:Blob,label:string){
  const entries=await readZip(new Uint8Array(await blob.arrayBuffer()));
  for(const entry of entries.filter(e=>/^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/.test(e.name))){
@@ -38,7 +64,10 @@ for(const category of ['Open Place','Vacant Plot','Part open place','Demolished'
   const generated=[...xml.matchAll(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)].map(m=>m[0]).find(q=>plain(q)===literal)!;
   expect(generated.match(/<w:rPr(?:\s[^>]*)?>[\s\S]*?<\/w:rPr>/g)).toEqual(original.match(/<w:rPr(?:\s[^>]*)?>[\s\S]*?<\/w:rPr>/g));
  }
- expect(text).toContain('Belongs to Seller Alpha');expect(text).toContain('Buyer One');expect(text).not.toContain('PART (1)');expect(text).not.toMatch(/&lt;|CURRENT TEMPLATE REVIEW|undefined|NaN/);
+ expect((text.match(/3\. OPERATIVE CLAUSES &amp; COVENANTS|3\. OPERATIVE CLAUSES & COVENANTS/g)||[]).length).toBe(1);
+ const propertyHeading=[...xml.matchAll(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)].map(m=>m[0]).find(q=>plain(q)==='SCHEDULE OF PROPERTY')!;
+ expect(propertyHeading).toContain('<w:jc w:val="center"/>');expect(propertyHeading).toContain('<w:b/>');
+ expect(text).toContain('SCHEDULE OF PROPERTY');expect(text).not.toMatch(/Belongs to|Vendee(?:s|\/s)?:|Registered as Document No\./);expect(text).toContain('Buyer One');expect(text).not.toContain('PART (1)');expect(text).not.toMatch(/&lt;|CURRENT TEMPLATE REVIEW|undefined|NaN/);
  if(category==='Open Place'){
   const compiled=await renderArtifact(compileDeed({instrumentId:'sale',variantId:'outright-absolute-sale-deed',snapshotHash:'grouped-test',state:s,values:mergeValues(s),schedules:scheduleMergesFor(s),rewrites:rewritesFor(s),unresolvedWarnings:[]}),'docx');
   expect(compiled.manifest.templateVersionId).toBe('sale-grouped-experimental-v1');expect(compiled.result.unmapped).toEqual([]);
@@ -60,7 +89,26 @@ for(const category of ['Open Place','Vacant Plot','Part open place','Demolished'
  expect(saleGroupErrors(s)).toEqual([]);
  const mixed=await renderGroupedSale(s);expect(mixed.result.unmapped).toEqual([]);
  const mixedBytes=new Uint8Array(await mixed.result.blob.arrayBuffer());const mixedXml=new TextDecoder().decode((await readZip(mixedBytes)).find(e=>e.name==='word/document.xml')!.data);
- expect(mixedXml).toContain('PART (2)');expect(mixedXml).toContain('Buyer Two');expect(mixedXml).toContain('6,00,000');
+ const common=plain(mixedXml).match(/AND WHEREAS[^]*?family necessities[^]*?Rupees Only\./g);
+ expect(common).toHaveLength(1);
+ expect(common![0]).toContain('Schedule Properties');expect(common![0]).toContain('6,00,000');
+ expect(plain(mixedXml).replace(/&amp;/g,'&')).toContain("1A. FLOW OF TITLE & LINK DEED DETAILS - SCHEDULE 'A' - PART 1");
+ expect(plain(mixedXml).replace(/&amp;/g,'&')).toContain("1B. FLOW OF TITLE & LINK DEED DETAILS - SCHEDULE 'A' - PART 2");
+ expect(plain(mixedXml).replace(/&amp;/g,'&')).toContain("1C. FLOW OF TITLE & LINK DEED DETAILS - SCHEDULE 'B'");
+ expect(plain(mixedXml).lastIndexOf('FLOW OF TITLE')).toBeLessThan(plain(mixedXml).indexOf('on account of family necessities'));
+ const operativeParagraphs=[...mixedXml.matchAll(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)].map(m=>plain(m[0]));
+ const operativeStart=operativeParagraphs.findIndex(t=>/^3\. OPERATIVE CLAUSES/.test(t));
+ const operativeEnd=operativeParagraphs.findIndex((t,i)=>i>operativeStart&&/^SCHEDULE/.test(t));
+ const commonPoints=operativeParagraphs.slice(operativeStart+1,operativeEnd).map(t=>t.trim()).filter(t=>/^\d+\./.test(t)&&!/following undivided shares:/.test(t)).map(t=>t.replace(/^\d+\.\s*/,'').replace(/\s+/g,' ').toLowerCase());
+ expect(new Set(commonPoints).size).toBe(commonPoints.length);
+ expect(operativeParagraphs.filter(t=>/^NOW THIS SALE DEED WITNESSETH/.test(t)).length).toBe(1);
+ expect(plain(mixedXml)).toContain('Belongs to Seller Alpha');expect(plain(mixedXml)).toMatch(/Vendee(?:s|\/s)?:/);expect(plain(mixedXml)).toContain('Registered as Document No.');expect(mixedXml).toContain('PART (2)');expect(mixedXml).toContain('Buyer Two');expect(mixedXml).toContain('6,00,000');
+ const oneSchedule=structuredClone(s);oneSchedule.saleGroups=[{...s.saleGroups[0],parts:s.saleGroups.flatMap(g=>g.parts)}];
+ const oneScheduleResult=await renderGroupedSale(oneSchedule);
+ const oneXml=new TextDecoder().decode((await readZip(new Uint8Array(await oneScheduleResult.result.blob.arrayBuffer()))).find(e=>e.name==='word/document.xml')!.data);
+ expect(plain(oneXml).match(/on account of family necessities/g)).toHaveLength(1);
+ expect(plain(oneXml)).toContain('purchase the Schedule Property for');
+ expect(oneXml).toContain('SCHEDULE OF PROPERTY');expect(oneXml).toContain('PART (3)');expect(plain(oneXml)).not.toMatch(/Belongs to|Vendee(?:s|\/s)?:|Registered as Document No\./);await checkEveryWordPart(oneScheduleResult.result.blob,category+' single schedule multiple parts');
  s.additionalExecutants=[{id:'seller-two',docNames:[],values:{...s.form,executantName:'Seller Beta'}}];s.saleGroups![0].sellerIds.push('seller-two');
  const identity={Relation:'S/O',RelativeName:'Parent',Dob:'1980-01-02',Occupation:'Business',HNo:'1-2',Village:'Sample',Mandal:'Sample',District:'Sample',State:'Telangana',PinCode:'500001',Aadhaar:'123456789012'};
  Object.assign(s.form,Object.fromEntries(Object.entries(identity).map(([k,v])=>['executant'+k,v])));
@@ -91,4 +139,37 @@ it('moves assigned property parts between schedules with stable values and Vende
  expect(moved[1].parts).toEqual([groups[0].parts[0]]);expect(moved[0].parts).toEqual([groups[0].parts[1]]);
  expect(JSON.stringify(groups)).toBe(before);expect(assignSaleProperty(groups,'one','missing')).toBe(groups);
  expect(assignSaleProperty(moved,'one','')[1].parts).toEqual([]);
+});
+
+it('changes only experimental heading paragraphs, leaving clauses and schedules byte-for-byte intact',()=>{
+ const p=(text:string,props='')=>'<w:p><w:pPr>'+props+'</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman"/><w:sz w:val="28"/><w:b w:val="0"/></w:rPr><w:t>'+text.replaceAll('&','&amp;')+'</w:t></w:r></w:p>';
+ const first=p('3. OPERATIVE CLAUSES & COVENANTS - SCHEDULE A:');
+ const second=p('3. OPERATIVE CLAUSES & COVENANTS - SCHEDULE B:');
+ const clauseA=p('1. Original Vendor clause A.'),clauseB=p('1. Distinct flat clause B.');
+ const scheduleA=p('SCHEDULE “A”:- Belongs to Vendor Alpha.'),scheduleB=p('SCHEDULE “B”:- Belongs to Vendor Beta.');
+ const before='<w:body>'+first+clauseA+second+clauseB+scheduleA+scheduleB+'</w:body>';
+ const after=formatGroupedSaleHeadings(before,false);
+ expect(after).toContain(clauseA);expect(after).toContain(clauseB);expect(after).toContain(scheduleA);expect(after).toContain(scheduleB);
+ expect((after.match(/OPERATIVE CLAUSES/g)||[]).length).toBe(1);expect(after).not.toContain('COVENANTS - SCHEDULE');
+ expect(after.replace(/<w:p[^>]*>[\s\S]*?OPERATIVE CLAUSES[\s\S]*?<\/w:p>/,'' )).toBe('<w:body>'+clauseA+clauseB+scheduleA+scheduleB+'</w:body>');
+ const single=formatGroupedSaleHeadings(p('SCHEDULE OF PROPERTY','<w:jc w:val="left"/><w:ind w:firstLine="720"/>')+clauseA,true);
+ expect(single).toContain('<w:jc w:val="center"/>');expect(single).toContain('<w:b/>');expect(single.slice(0,single.indexOf(clauseA))).not.toContain('w:b w:val="0"');expect(single).toContain('<w:sz w:val="28"/>');expect(single).toContain(clauseA);
+});
+
+it('prints common points once with consecutive numbers and preserves unique flat clauses, allocations and schedules',()=>{
+ const p=(t:string)=>'<w:p><w:pPr><w:spacing w:after="120"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman"/><w:sz w:val="28"/></w:rPr><w:t>'+t.replaceAll('&','&amp;')+'</w:t></w:r></w:p>';
+ const heading=p('3. OPERATIVE CLAUSES & COVENANTS - SCHEDULE A:');
+ const intro=p('NOW THIS SALE DEED WITNESSETH AS FOLLOWS:');
+ const property=p('SCHEDULE “A”:- Belongs to Alpha');
+ const details=p('1. THE VENDOR hereby conveys the property.');
+ const allocation=p('2. THE Vendors convey the property in the following undivided shares: Alpha 50%.');
+ const input=p('1. FLOW OF TITLE')+details+heading+intro+details+allocation+p('3. Possession is delivered.')+heading+intro+details+allocation+p('2. The Flat has a car parking space.')+property+details;
+ const result=deduplicateGroupedSaleClauses(input);
+ expect((result.match(/NOW THIS SALE/g)||[]).length).toBe(1);
+ expect(result).toContain('5. The Flat has a car parking space.');
+ expect((result.match(/following undivided shares/g)||[]).length).toBe(2);
+ expect((result.match(/THE VENDOR hereby conveys/g)||[]).length).toBe(3); // title, one operative point, schedule
+ expect(result.slice(0,result.indexOf(heading))).toBe(p('1. FLOW OF TITLE')+details);
+ expect(result.slice(result.indexOf(property))).toBe(property+details);
+ expect(result).toContain('<w:rFonts w:ascii="Times New Roman"/>');
 });

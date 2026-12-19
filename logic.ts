@@ -127,6 +127,7 @@ export type AppState = {
   partitionData?: PartitionData;
   saleFlow?: 'v16' | 'grouped';
   saleGroups?: import('./sale-grouped').SaleGroup[];
+  saleSharedTitleIds?: Record<string, string>;
   /** Uploaded evidence recited only in the property schedule it supports. */
   supportingRecords: SupportingRecord[];
   /** Repeatable Annexure I-A structure rows, keyed by property schedule id. */
