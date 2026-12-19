@@ -51,6 +51,7 @@ for(const category of ['Open Place','Vacant Plot','Part open place','Demolished'
   const minorState={...s,form:{...s.form,claimantPartyType:'Minor',claimantName:'Minor Child',claimantDob:'2014-01-02',claimantGuardianName:'Guardian Adult',claimantGuardianRelationship:'Father',claimantGuardianDob:'1980-01-02',claimantGuardianAadhaar:'123456789012'}};
   const minor=await renderGroupedSale(minorState);const mx=new TextDecoder().decode((await readZip(new Uint8Array(await minor.result.blob.arrayBuffer()))).find(e=>e.name==='word/document.xml')!.data);
   expect(mx).toContain('PHOTOGRAPHS AND FINGERPRINTS');expect(mx).toContain('Minor Child');expect(mx).toContain('Guardian Adult');expect(mx).not.toContain('&lt;');
+  await mkdir('tmp/sale-grouped',{recursive:true});
   await writeFile('tmp/sale-grouped/minor.docx',new Uint8Array(await minor.result.blob.arrayBuffer()));
  }
  s.additionalClaimants=[{id:'buyer-two',docNames:[],values:{...s.form,claimantName:'Buyer Two'}}];
