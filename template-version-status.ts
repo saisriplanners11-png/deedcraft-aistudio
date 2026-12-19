@@ -1,3 +1,4 @@
+import { GROUPED_SALE_VERSION, GROUPED_SALE_HASH } from './sale-grouped-version';
 import { appStateFor, type Draft } from './source-draft';
 import { isBankReconveyance, reconveyanceTemplateVersion } from './reconveyance';
 import { isGeneralPoa } from './poa-options';
@@ -40,6 +41,7 @@ function savedDefault(deed: SavedDeed, defaults: Record<string, TemplatePin>) {
 
 /** Refresh template metadata without changing any entered deed facts or edit dates. */
 export function updateSavedDeedTemplate(deed: SavedDeed, defaults: Record<string, TemplatePin>): SavedDeed {
+  if (deed.draft.instrumentId === 'sale' && deed.draft.saleFlow === 'grouped' && deed.generationManifest && (deed.generationManifest.templateVersionId !== GROUPED_SALE_VERSION || deed.generationManifest.templateHash !== GROUPED_SALE_HASH)) deed = { ...deed, generationManifest: null };
   if (deed.generationManifest && deed.generationManifest.preservationVersion !== DEED_PRESERVATION_VERSION) deed = { ...deed, generationManifest: null };
   if (deed.templateMode === 'custom') return deed;
   const pin = savedDefault(deed, defaults);

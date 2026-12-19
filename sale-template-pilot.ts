@@ -1,4 +1,5 @@
-import { GROUPED_SALE_HASH, groupedSaleBridge } from './sale-grouped-source';
+import { groupedSaleBridge } from './sale-grouped-source';
+import { GROUPED_SALE_HASHES } from './sale-grouped-version';
 import { SALE_FINAL_HASH, SALE_V15_HASH, SALE_V16_HASH, SALE_FINAL_OPTIONS, saleFinalRecordErrors } from './sale-final-fields';
 import { readZip, writeZip, replaceRunText, validateSaleDeedTemplate, fillSaleDeed, removeSourceTypingStamp, appendRegistrationPlans, type DeedTemplateSource } from './docx';
 import { compileStructuredTemplate, renderStructuredTemplate, separateStructuredReview, type StructuredContract } from './structured-template';
@@ -22,7 +23,7 @@ const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
  * implementation while the remaining deed families migrate. */
 export async function prepareSaleTemplatePilot(bytes: Uint8Array, groupedState?: AppState): Promise<{ source: DeedTemplateSource; audit: { sourceHash: string; adaptedHash: string; retainedBindings: string[]; removedRegions: string[] } }> {
   const sourceHash = await sha256(bytes);
-  const grouped=sourceHash===GROUPED_SALE_HASH;
+  const grouped=GROUPED_SALE_HASHES.includes(sourceHash);
   if(grouped && !groupedState)throw Error('Experimental Sale requires its grouped draft.');
   const v15 = grouped || [SALE_V15_HASH,SALE_V16_HASH].includes(sourceHash);
   const finalSource = sourceHash === SALE_FINAL_HASH || v15;
@@ -159,13 +160,13 @@ export async function renderSaleTemplatePilot(bytes: Uint8Array, state: AppState
   if (attachments.typingStamp && (!attachments.typingStamp.name.trim() || !isMobileNumber(attachments.typingStamp.mobile))) errors.push('Enter the name and a 10-digit mobile number for the Typed By stamp.');
   if (errors.length) throw Error(errors.join(' '));
   const { source, audit } = await prepareSaleTemplatePilot(bytes,state);
-  if ([SALE_FINAL_HASH,SALE_V15_HASH,SALE_V16_HASH,GROUPED_SALE_HASH].includes(audit.sourceHash)) {
+  if ([SALE_FINAL_HASH,SALE_V15_HASH,SALE_V16_HASH,...GROUPED_SALE_HASHES].includes(audit.sourceHash)) {
     const errors = scheduleRecords(state).flatMap((property, index) => linkDocumentRecordsForSchedule(state, property.id).flatMap(record => SALE_FINAL_OPTIONS.filter(option => record.values.linkOption === option.id || ((!record.values.linkOption || record.values.linkOption === 'linkDoc') && option.fields.some(field => !!record.values[field.id]))).flatMap(option => saleFinalRecordErrors({...record.values,linkOption:option.id}).map(error => 'Schedule '+(index+1)+': '+error))));
     if (errors.length) throw Error(errors.join(' '));
   }
   const values = mergeValues(state), schedules = scheduleMergesFor(state);
-  values['Sale Final v14'] = String([SALE_FINAL_HASH,SALE_V15_HASH,SALE_V16_HASH,GROUPED_SALE_HASH].includes(audit.sourceHash));
-  if([SALE_V15_HASH,SALE_V16_HASH,GROUPED_SALE_HASH].includes(audit.sourceHash)){
+  values['Sale Final v14'] = String([SALE_FINAL_HASH,SALE_V15_HASH,SALE_V16_HASH,...GROUPED_SALE_HASHES].includes(audit.sourceHash));
+  if([SALE_V15_HASH,SALE_V16_HASH,...GROUPED_SALE_HASHES].includes(audit.sourceHash)){
     values['Sale Source Exact']='true';
     for(const key of ['Sale Additional Parties','Sale Additional Party Roles'])values[key]=schedules[0]?.values[key]||'';
     values['Authority Holder Label']=(values['Authority Holder Label']||'').replace(/ OF$/,'');
@@ -189,7 +190,7 @@ export async function renderSaleTemplatePilot(bytes: Uint8Array, state: AppState
   if (!schedules.length) throw Error('Sale pilot requires a property.');
   if (values['Minor Representation Complete'] === 'false') throw Error(values['Minor Representation Errors'] || 'Complete minor representation details.');
   const rewrites = rewritesFor(state);
-  if([SALE_V15_HASH,SALE_V16_HASH,GROUPED_SALE_HASH].includes(audit.sourceHash))for(const rewrite of rewrites)for(const record of rewrite.records||[])record['Sale Source Exact']='true';
+  if([SALE_V15_HASH,SALE_V16_HASH,...GROUPED_SALE_HASHES].includes(audit.sourceHash))for(const rewrite of rewrites)for(const record of rewrite.records||[])record['Sale Source Exact']='true';
   for (const record of [values, ...rewrites.flatMap(rewrite => rewrite.records || [])]) {
     for (const key of Object.keys(record)) {
       const component = /^(?:Executant|Claimant|Principal|Attorney) (Village|Mandal)$/i.exec(key);

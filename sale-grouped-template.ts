@@ -1,3 +1,4 @@
+import { GROUPED_SALE_VERSION, GROUPED_SALE_HASH } from './sale-grouped-version';
 import { appendGroupedMinorForms } from './sale-grouped-source';
 import { loadTemplate } from './template';
 import { sha256 } from './template-library-client';
@@ -119,8 +120,8 @@ export async function renderGroupedSale(state:AppState){
  const errors=saleGroupErrors(state);if(errors.length)throw Error(errors.join(' '));
  state=withSaleSharedTitles(state);
  const groups=state.saleGroups!, singleSchedule=groups.length===1, totals=saleGroupTotals(groups), properties=scheduleRecords(state);
- const source=await loadTemplate('sale-grouped-experimental-v1');
- if(await sha256(source)!=='14774ec2281bfe0624bfa77fc80b743b5c5bfecd865902a3bbe76a47474cf9b0')throw Error('Experimental Sale source integrity check failed.');
+ const source=await loadTemplate(GROUPED_SALE_VERSION);
+ if(await sha256(source)!==GROUPED_SALE_HASH)throw Error('Experimental Sale source integrity check failed.');
  
  const entries=await readZip(source);const xml=new TextDecoder().decode(entries.find(e=>e.name==='word/document.xml')!.data);
  const body=xml.match(/<w:body\b[^>]*>([\s\S]*)<\/w:body>/)![1];
@@ -128,6 +129,7 @@ export async function renderGroupedSale(state:AppState){
  const sellers=salePeople(state,'executant'),buyers=salePeople(state,'claimant');
  const adjusted={...state, form:{...state.form,consid:paiseText(totals.total!)}};
  const titleIdentities: { key: string; reference: string }[] = [];
+ const boundScheduleHeadings:string[]=[];
  const output=await renderSaleTemplatePilot(source,adjusted,{},async (merges,preparedSource)=>{
   const original=[...merges];const ordered:ScheduleMerge[]=[];
   for(const [gi,g] of groups.entries())for(const [pi,part] of g.parts.entries()){
@@ -141,16 +143,17 @@ export async function renderGroupedSale(state:AppState){
    m.titleValues={...recitalValues,...m.titleValues};
    for(const r of m.titleLinkRecords||[])for(const [key,value] of Object.entries(recitalValues))if(!r[key])r[key]=value;
    for(const records of Object.values(m.enclosureRecords||{}))if(Array.isArray(records))for(const r of records)for(const [key,value] of Object.entries(recitalValues))if(!r[key])r[key]=value;
-   const buyerNames=part.buyerIds.map(id=>buyers.find(p=>p.id===id)!.values.claimantName).join(' & ');
    const groupHeading=nodes[words.findIndex(t=>t.startsWith('SCHEDULE “A”'))];
    const start=words.findIndex(t=>t.trim()===`IF <${branchNames[m.variant]}>`);if(start<0)throw Error('Experimental Sale does not support this property category.');
    let heading=replaceRunText(groupHeading,/SCHEDULE “A”/g,()=>`SCHEDULE “${partitionScheduleLetter(gi)}”`);
-   heading=replaceRunText(heading,/<Executant 1 Full Name>/g,()=>names);
-   heading=replaceRunText(heading,/<\s*Executant 1 Relation>/g,()=>g.sellerIds.map(id=>{const v=sellers.find(p=>p.id===id)!.values;return [v.executantRelation,v.executantRelativeName].filter(Boolean).join(' ');}).filter(Boolean).join(' & '));
-   heading=replaceRunText(heading,/<Schedule A Total Value>/g,()=>formatDeedAmount(paiseText(totals.totals[gi]!)));
+   heading=replaceRunText(heading,/<Executant Name\/s>/g,()=>names);
+   const scheduleVendeeIds=[...new Set(g.parts.flatMap(p=>p.buyerIds))];
+   const scheduleVendeeNames=scheduleVendeeIds.map(id=>buyers.find(p=>p.id===id)!.values.claimantName).join(' & ');
+   heading=replaceRunText(heading,/<Claimant Name\/s>/g,()=>scheduleVendeeNames);
+   heading=replaceRunText(heading,/<Amount>/g,()=>formatDeedAmount(paiseText(totals.totals[gi]!)));
+   if(pi===0 && !singleSchedule)boundScheduleHeadings.push(heading.replace(/<w:pPr>/g,'<w:pPr><w:keepNext/>'));
    let partHeading=nodes[start+1];partHeading=replaceRunText(partHeading,/PART \(1\)/g,()=>`PART (${pi+1})`);partHeading=replaceRunText(partHeading,/<Schedule A Part 1>/g,()=>value);
-   const buyerLine=replaceRunText(groupHeading,/[\s\S]+/,()=>`Vendee/s: ${buyerNames}.`);
-   m.groupedSaleHeading=((pi===0?(singleSchedule?replaceRunText(groupHeading,/[\s\S]+/,()=> 'SCHEDULE OF PROPERTY'):heading):'')+(g.parts.length>1?partHeading:'')+(singleSchedule?'':buyerLine)).replace(/<w:pPr>/g,'<w:pPr><w:keepNext/>');
+   m.groupedSaleHeading=((pi===0?(singleSchedule?replaceRunText(groupHeading,/[\s\S]+/,()=> 'SCHEDULE OF PROPERTY'):heading):'')+(g.parts.length>1?partHeading:'')).replace(/<w:pPr>/g,'<w:pPr><w:keepNext/>');
    const stop=words.findIndex((t,i)=>i>start && (/^IF </.test(t.trim())||t.trim()==='DECLARATION'));
    let block=p('SCHEDULE OF PROPERTY')+nodes.slice(start+1,stop).join('');
    block=block.replace(paragraphs,q=>{
@@ -229,7 +232,12 @@ export async function renderGroupedSale(state:AppState){
  output.result.blob=await appendGroupedMinorForms(output.result.blob,state,source);
  const finalEntries=await readZip(new Uint8Array(await output.result.blob.arrayBuffer()));
  const finalDoc=finalEntries.find(e=>e.name==='word/document.xml')!;
- finalDoc.data=new TextEncoder().encode(formatGroupedSaleHeadings(deduplicateGroupedSaleClauses(commonGroupedSaleRecital(groupSharedSaleTitleBlocks(new TextDecoder().decode(finalDoc.data),titleIdentities),groups.length)), singleSchedule).replace(/<w:highlight\b[^>]*\/>/g,'').replace(/<w:shd\b[^>]*\/>/g,''));
+ // Bind the new source heading verbatim after generic party grammar processing.
+ // Keep source capitalization, slash alternatives and every run's formatting.
+ let headingIndex=0;
+ const finalXml=new TextDecoder().decode(finalDoc.data).replace(paragraphs,q=>/^SCHEDULE [“][^”]+[”]:-/.test(text(q).trim()) ? boundScheduleHeadings[headingIndex++] ?? q : q);
+ if(headingIndex!==boundScheduleHeadings.length)throw Error('Experimental Sale schedule heading count changed unexpectedly.');
+ finalDoc.data=new TextEncoder().encode(formatGroupedSaleHeadings(deduplicateGroupedSaleClauses(commonGroupedSaleRecital(groupSharedSaleTitleBlocks(finalXml,titleIdentities),groups.length)), singleSchedule).replace(/<w:highlight\b[^>]*\/>/g,'').replace(/<w:shd\b[^>]*\/>/g,''));
  output.result.blob=new Blob([await writeZip(finalEntries) as any],{type:output.result.blob.type});
  return output;
 }

@@ -4,7 +4,7 @@ import { isMinorParty, minorClaimantValues, guardianIds, claimantRepresentationF
 import { personalAddress } from './party-address';
 import { salePeople } from './sale-grouped';
 import type { AppState } from './logic';
-export const GROUPED_SALE_HASH='14774ec2281bfe0624bfa77fc80b743b5c5bfecd865902a3bbe76a47474cf9b0';
+export { GROUPED_SALE_HASH } from './sale-grouped-version';
 export const wordText=(x:string)=>[...x.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(m=>m[1]).join('').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
 const nodes=(x:string)=>x.match(/<w:body\b[^>]*>([\s\S]*)<\/w:body>/)![1].match(/<w:(p|tbl|sectPr)\b[^>]*>[\s\S]*?<\/w:\1>/g)!;
 /** Keep the new source package, openings and closing. Retain the expressly approved

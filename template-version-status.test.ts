@@ -143,3 +143,13 @@ it('refreshes previous Gift defaults without changing saved party, property or r
 it('upgrades a server-published v15 Sale default to v16',()=>{
  const draft=newDraft();expect(defaultTemplateForDraft(draft,{sale:bundledTemplatePin('sale-deed-v15')})?.versionId).toBe('sale-deed-v16');
 });
+
+it('invalidates only obsolete experimental revision metadata while retaining saved facts and v16', () => {
+ const draft={...newDraft(),saleFlow:'grouped' as const};
+ const manifest={preservationVersion:DEED_PRESERVATION_VERSION,templateVersionId:'sale-grouped-experimental-v1',templateHash:'old'};
+ const deed=saved({draft,libraryTemplate:bundledTemplatePin('sale-deed-v16'),generationManifest:manifest});
+ const updated=updateSavedDeedTemplate(deed,{});
+ expect(updated.generationManifest).toBeNull();expect(updated.draft).toBe(draft);
+ const v16=saved({draft:{...draft,saleFlow:'v16'},libraryTemplate:bundledTemplatePin('sale-deed-v16'),generationManifest:{...manifest,templateVersionId:'sale-deed-v16'}});
+ expect(updateSavedDeedTemplate(v16,{})).toBe(v16);
+});

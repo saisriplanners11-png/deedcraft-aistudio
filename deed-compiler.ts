@@ -1,3 +1,4 @@
+import { GROUPED_SALE_VERSION } from './sale-grouped-version';
 import { reconveyanceBindingErrors, reconveyanceTemplateVersion } from './reconveyance';
 import { BUILT_IN_TEMPLATE_SOURCE, fillSaleDeed, fillGiftDeed, fillReleaseDeed, fillReconveyanceDeed, fillAgreementSaleGpaDeed, fillGeneralPoaDeed, type DeedTemplateSource, type MergeResult, type Rewrite, type ScheduleMerge } from './docx';
 import type { InstrumentId } from './instruments';
@@ -71,7 +72,7 @@ export async function renderArtifact(
   if (compiled.snapshot.instrumentId === 'sale' && compiled.snapshot.state?.saleFlow === 'grouped') {
     const { renderGroupedSale } = await import('./sale-grouped-template');
     const output = await renderGroupedSale(compiled.snapshot.state);
-    return { result: output.result, manifest: { preservationVersion: DEED_PRESERVATION_VERSION, instrumentId: 'sale', definitionVersion: definitionFor('sale').version, templateVersionId: 'sale-grouped-experimental-v1', templateHash: (await import('./sale-grouped-source')).GROUPED_SALE_HASH, inputSnapshotHash: compiled.snapshot.snapshotHash, unresolvedWarnings: compiled.snapshot.unresolvedWarnings } };
+    return { result: output.result, manifest: { preservationVersion: DEED_PRESERVATION_VERSION, instrumentId: 'sale', definitionVersion: definitionFor('sale').version, templateVersionId: GROUPED_SALE_VERSION, templateHash: (await import('./sale-grouped-source')).GROUPED_SALE_HASH, inputSnapshotHash: compiled.snapshot.snapshotHash, unresolvedWarnings: compiled.snapshot.unresolvedWarnings } };
   }
   if (compiled.snapshot.instrumentId === 'partition') {
     if (!compiled.snapshot.state) throw Error('Partition generation requires the complete saved draft.');

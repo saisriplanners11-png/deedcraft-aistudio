@@ -1,6 +1,6 @@
 import {it,expect,vi} from 'vitest';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
-vi.mock('./template',()=>({loadSaleDeedTemplate:async()=>new Uint8Array(await readFile('sale-deed-template-v12.docx')),loadTemplate:async(id:string)=>new Uint8Array(await readFile(id==='sale-grouped-experimental-v1'?'structured-templates/sale-deed-grouped-experimental-v1.docx':id==='sale-deed-v10'?'sale-deed-template-v10.docx':id==='sale-deed-v12'?'sale-deed-template-v12.docx':'structured-templates/sale-deed-v16.docx'))}));
+vi.mock('./template',()=>({loadSaleDeedTemplate:async()=>new Uint8Array(await readFile('sale-deed-template-v12.docx')),loadTemplate:async(id:string)=>new Uint8Array(await readFile(id.startsWith('sale-grouped-experimental-')?'structured-templates/'+id.replace('sale-grouped-','sale-deed-grouped-')+'.docx':id==='sale-deed-v10'?'sale-deed-template-v10.docx':id==='sale-deed-v12'?'sale-deed-template-v12.docx':'structured-templates/sale-deed-v16.docx'))}));
 import {initialState,type AppState} from './logic';
 import {renderGroupedSale} from './sale-grouped-template';
 import {readZip} from './docx';

@@ -1,3 +1,4 @@
+import saleGroupedV2Url from './structured-templates/sale-deed-grouped-experimental-v2.docx?url';
 import saleGroupedUrl from './structured-templates/sale-deed-grouped-experimental-v1.docx?url';
 import saleV16Url from "./structured-templates/sale-deed-v16.docx?url";
 import saleV15Url from './structured-templates/sale-deed-v15.docx?url';
@@ -68,6 +69,7 @@ export function loadSaleDeedTemplate(): Promise<Uint8Array> {
 
 /** Instrument-neutral loader. Unknown or unapproved assets fail closed. */
 export async function loadTemplate(templateVersionId: string): Promise<Uint8Array> {
+  if (templateVersionId === 'sale-grouped-experimental-v2') { const response = await fetch(saleGroupedV2Url); if (!response.ok) throw Error('Could not load experimental Sale revision 2.'); return new Uint8Array(await response.arrayBuffer()); }
   if (templateVersionId === 'sale-grouped-experimental-v1') { const response = await fetch(saleGroupedUrl); if (!response.ok) throw Error('Could not load experimental Sale source.'); return new Uint8Array(await response.arrayBuffer()); }
   if (templateVersionId === 'sale-deed-v16') { const response = await fetch(saleV16Url); if (!response.ok) throw Error("Could not load Sale v16 reference."); return new Uint8Array(await response.arrayBuffer()); }
   if (templateVersionId === 'sale-deed-v15') { const response = await fetch(saleV15Url); if (!response.ok) throw Error('Could not load Sale v15 reference.'); return new Uint8Array(await response.arrayBuffer()); }
