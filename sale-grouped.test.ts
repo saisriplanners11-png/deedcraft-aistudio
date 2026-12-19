@@ -26,6 +26,11 @@ it('groups shared title record IDs across non-adjacent schedules while retaining
  const allShared={...state,saleSharedTitleIds:{second:'shared',third:'shared'}};
  const shared=plain(await render(allShared));expect(shared.match(/FLOW OF TITLE & LINK DEED DETAILS/g)).toHaveLength(1);expect(shared).toContain('1. FLOW OF TITLE & LINK DEED DETAILS');
  expect(shared).not.toContain('2222/2020');expect(shared).not.toContain('3333/2020');
+ const sharedHistory=shared.slice(0,shared.indexOf('2. CONSIDERATION'));
+ expect(sharedHistory.match(/1111\/2020/g)).toHaveLength(1);
+ expect(sharedHistory.match(/02-01-2020/g)).toHaveLength(1);
+ expect(sharedHistory).not.toContain('same registered deed referred to above');
+ expect(sharedHistory.match(/Registered Deed:/g)).toHaveLength(1);
  for(const value of ['NALA-A','NALA-B','NALA-C',"SCHEDULE 'A'","SCHEDULE 'B'","SCHEDULE 'C'"])expect(shared).toContain(value);
  const separate=plain(await render({...state,saleSharedTitleIds:{}}));expect(separate.match(/FLOW OF TITLE & LINK DEED DETAILS/g)).toHaveLength(3);
  const sameNumber=structuredClone(state);sameNumber.saleSharedTitleIds={};sameNumber.linkRecordsBySchedule.second[0].values.linkDocNo='1111/2020';
@@ -59,6 +64,15 @@ for(const category of ['Open Place','Vacant Plot','Part open place','Demolished'
  const bytes=new Uint8Array(await out.result.blob.arrayBuffer());const zip=await readZip(bytes),xml=new TextDecoder().decode(zip.find(e=>e.name==='word/document.xml')!.data);const text=[...xml.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(m=>m[1]).join('');
  const sourceEntries=await readZip(new Uint8Array(await readFile('structured-templates/sale-deed-grouped-experimental-v2.docx'))),sourceXml=new TextDecoder().decode(sourceEntries.find(e=>e.name==='word/document.xml')!.data);
  const plain=(q:string)=>[...q.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(m=>m[1]).join('');
+ const amountState={...s,saleGroups:[{id:'amount',sellerIds:['primary'],parts:[{propertyId:'primary',buyerIds:['primary'],value:'701000'}]}]};
+ const amountOutput=await renderGroupedSale(amountState);
+ const amountXml=new TextDecoder().decode((await readZip(new Uint8Array(await amountOutput.result.blob.arrayBuffer()))).find(e=>e.name==='word/document.xml')!.data);
+ expect(plain(amountXml).match(/\(Seven Lakh One Thousand Rupees Only\)/g)).toHaveLength(2);
+ for(const pattern of [/on account of family necessities/i,/total agreed consideration amount/i]){
+  const find=(x:string)=>[...x.matchAll(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)].map(m=>m[0]).find(p=>pattern.test(plain(p)))!;
+  const properties=(x:string)=>x.match(/<w:rPr(?:\s[^>]*)?>[\s\S]*?<\/w:rPr>/g);
+  expect(properties(find(amountXml))).toEqual(properties(find(sourceXml)));
+ }
  for(const literal of ['SALE DEED','DECLARATION']){
   const original=[...sourceXml.matchAll(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)].map(m=>m[0]).find(q=>plain(q)===literal)!;
   const generated=[...xml.matchAll(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)].map(m=>m[0]).find(q=>plain(q)===literal)!;
@@ -89,7 +103,7 @@ for(const category of ['Open Place','Vacant Plot','Part open place','Demolished'
  expect(saleGroupErrors(s)).toEqual([]);
  const mixed=await renderGroupedSale(s);expect(mixed.result.unmapped).toEqual([]);
  const mixedBytes=new Uint8Array(await mixed.result.blob.arrayBuffer());const mixedXml=new TextDecoder().decode((await readZip(mixedBytes)).find(e=>e.name==='word/document.xml')!.data);
- const common=plain(mixedXml).match(/AND WHEREAS[^]*?family necessities[^]*?Rupees Only\./g);
+ const common=plain(mixedXml).match(/AND WHEREAS[^]*?family necessities[^]*?Rupees Only\)\./g);
  expect(common).toHaveLength(1);
  expect(common![0]).toContain('Schedule Properties');expect(common![0]).toContain('6,00,000');
  expect(plain(mixedXml).replace(/&amp;/g,'&')).toContain("1A. FLOW OF TITLE & LINK DEED DETAILS - SCHEDULE 'A' - PART 1");

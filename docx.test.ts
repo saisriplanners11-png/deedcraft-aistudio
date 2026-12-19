@@ -12,6 +12,27 @@ import { newPayment } from './payments';
 import { loadSaleDeedTemplate } from './template';
 import { maskDeedAadhaarXml } from './deed-aadhaar-export';
 
+describe('native ZIP codec interoperability', () => {
+  it('round trips binary and original-script content and remains readable by browser streams', async () => {
+    const entries = [
+      { name: 'word/document.xml', data: new TextEncoder().encode('<document>ఇంటి H.No.6-2-24</document>') },
+      { name: 'word/media/image.bin', data: Uint8Array.from({ length: 256 }, (_, i) => i) },
+    ];
+    const zip = await writeZip(entries);
+    expect(await readZip(zip)).toEqual(entries);
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+    const start = 30 + view.getUint16(26, true) + view.getUint16(28, true);
+    const compressed = zip.slice(start, start + view.getUint32(18, true));
+    const browserOutput = await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    expect(new Uint8Array(browserOutput)).toEqual(entries[0].data);
+  });
+
+  it('still rejects expanded package parts exceeding the configured size limit', async () => {
+    const zip = await writeZip([{ name: 'word/document.xml', data: new Uint8Array(4096) }]);
+    await expect(readZip(zip, { maxEntryBytes: 64 })).rejects.toThrow(/oversized/i);
+  });
+});
+
 describe('empty Word text runs', () => {
   it('omits blank identifiers across runs while retaining the entered identifier and formatting', () => {
     const p = '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>All that the house, in plot no.</w:t></w:r><w:r><w:t>&lt;Plot No.&gt; &amp; Survey No/s.&lt;Survey No.&gt;, situated at Test.</w:t></w:r></w:p>';

@@ -31,11 +31,21 @@ export function groupSharedSaleTitleBlocks(xml: string, identities: { key: strin
   if (group.blocks.length === 1) return group.heading + group.blocks[0].body;
   const heading = replaceRunText(group.heading, /[\s\S]+/, () => '1. FLOW OF TITLE & LINK DEED DETAILS' + (grouped.size > 1 ? ' - ' + group.blocks.map(b => b.reference).join('; ') : ''));
   const seen = new Set<string>();
+  const seenRegistrations = new Set<string>();
   return heading + group.blocks.map(block => {
    const subheading = replaceRunText(group.heading, /[\s\S]+/, () => block.reference);
    return subheading + block.body.replace(paragraphs, paragraph => {
     const wording = text(paragraph).trim();
-    // Only the shared introductory source paragraphs repeat verbatim; never discard scoped recitals.
+    // Omit the complete repeated recital only within explicit shared-title groups.
+    if (/^Registered Deed\s*:/i.test(wording)) {
+     const registration = /under and by virtue of the ([\s\S]+?), and has been/i.exec(wording);
+     if (registration) {
+      const key = registration[1].replace(/\s+/g, ' ').trim();
+      if (seenRegistrations.has(key)) return '';
+      seenRegistrations.add(key);
+     }
+    }
+    // Independently omit repeated shared introductions; keep supporting recitals.
     if (/^WHEREAS, (?:the Vendor|the title and possession particulars)/.test(wording)) {
      if (seen.has(wording)) return '';
      seen.add(wording);

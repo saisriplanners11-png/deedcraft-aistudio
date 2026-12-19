@@ -30,7 +30,16 @@ export async function groupedSaleBridge(source:Uint8Array,state:AppState){
   return keep?n:'';
  });
  const section=fresh.find(n=>n.startsWith('<w:sectPr'))||old.find(n=>n.startsWith('<w:sectPr'))!;
- doc.data=new TextEncoder().encode(original.replace(/(<w:body\b[^>]*>)[\s\S]*(<\/w:body>)/,(_,a,b)=>a+fresh.slice(0,flow(fresh)).join('')+old.slice(flow(old),declaration(old)).join('')+selectedClosing+section+b));
+ // The compatibility bridge still needs v16's property/title branches, but
+ // transaction wording and its run formatting belong to the selected source.
+ const transactionPatterns=[/on account of family necessities and financial requirements/i,/total agreed consideration amount/i];
+ let middle=old.slice(flow(old),declaration(old)).join('');
+ for(const pattern of transactionPatterns){
+  const sourceParagraph=fresh.find(n=>pattern.test(wordText(n)));
+  if(!sourceParagraph)throw Error('Experimental Sale source consideration paragraph is missing.');
+  middle=middle.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g,n=>pattern.test(wordText(n))?sourceParagraph:n);
+ }
+ doc.data=new TextEncoder().encode(original.replace(/(<w:body\b[^>]*>)[\s\S]*(<\/w:body>)/,(_,a,b)=>a+fresh.slice(0,flow(fresh)).join('')+middle+selectedClosing+section+b));
  return writeZip(entries);
 }
 /** Source form, scoped to one minor and guardian. Keep full table/signature groups together. */

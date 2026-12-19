@@ -174,7 +174,25 @@ type ZipReadLimits = { maxEntries?: number; maxEntryBytes?: number; maxTotalByte
 
 const dv = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 
+// Reuse Node's native codec during server validation and QA rather than
+// constructing Blob/Response streams for every Word package part.
+let nodeZipCodec: Promise<typeof import('node:zlib')> | undefined;
+function nodeZip() {
+  const moduleName = 'node:zlib';
+  return nodeZipCodec ??= import(/* @vite-ignore */ moduleName);
+}
+
 async function inflateRaw(bytes: Uint8Array, maxOutputBytes = Number.POSITIVE_INFINITY): Promise<Uint8Array> {
+  if (typeof process !== 'undefined' && process.versions?.node) {
+    const { inflateRawSync } = await nodeZip();
+    const options = Number.isFinite(maxOutputBytes) ? { maxOutputLength: maxOutputBytes } : undefined;
+    try {
+      return new Uint8Array(inflateRawSync(bytes, options));
+    } catch (error: any) {
+      if (/larger than|output length|buffer too large/i.test(error?.message || '')) throw new Error('Template contains an oversized file.');
+      throw error;
+    }
+  }
   try {
     const ds = new DecompressionStream('deflate-raw');
     const reader = new Blob([bytes as any]).stream().pipeThrough(ds).getReader();
@@ -214,6 +232,10 @@ async function inflateRaw(bytes: Uint8Array, maxOutputBytes = Number.POSITIVE_IN
 }
 
 async function deflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
+  if (typeof process !== 'undefined' && process.versions?.node) {
+    const { deflateRawSync } = await nodeZip();
+    return new Uint8Array(deflateRawSync(bytes));
+  }
   try {
     const cs = new CompressionStream('deflate-raw');
     const buf = await new Response(new Blob([bytes as any]).stream().pipeThrough(cs)).arrayBuffer();

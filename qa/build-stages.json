@@ -1,0 +1,190 @@
+[
+  {
+    "command": "vite build",
+    "parallel": false
+  },
+  {
+    "command": "node build-template-runtime.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/structured-template-inventory.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/sale-template-pilot.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/release-template-pilot.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/release-pilot-baseline.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/gift-template-pilot.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/gift-pilot-baseline.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/municipal-gift-template-pilot.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/municipal-gift-pilot-baseline.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/reconveyance-template-pilot.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/reconveyance-pilot-baseline.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/agreement-sale-gpa-template-pilot.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/agreement-sale-gpa-pilot-baseline.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/general-poa-template-pilot.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/general-poa-pilot-baseline.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/structured-release-flow.mjs",
+    "parallel": false
+  },
+  {
+    "command": "node qa/sale-v14-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/sale-undivided-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/sale-v15-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/party-share-count-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/share-clause-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/sale-v10.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/gift-deed-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/municipal-gift-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/gift-preservation-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/deed-preservation-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/authority-template-refresh-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/master-template-refresh-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/title-amendment-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/agreement-sale-gpa-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/general-poa-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/title-fidelity-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/assessment-identification-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/repeated-enclosures-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/output-format-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/name-casing-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/value-emphasis-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/template-dashboard-coverage.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/flat-agreement-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/authority-download-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/deed-improvements-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/minor-vendee-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/party-pronouns-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/reconveyance-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "node qa/release-flow.mjs",
+    "parallel": true
+  },
+  {
+    "command": "vitest run --maxWorkers=1 sale-grouped.test.ts party-share-count.test.ts partition.test.ts partition-draft.test.ts partition-template.test.ts partition-workflow.test.ts structured-template.test.ts sale-template-pilot.test.ts sale-v14.test.ts sale-v15.test.ts sale-undivided.test.ts release-template-pilot.test.ts gift-template-pilot.test.ts municipal-gift-template-pilot.test.ts reconveyance-template-pilot.test.ts agreement-sale-gpa-template-pilot.test.ts general-poa-template-pilot.test.ts structured-template-routing.test.ts party-address.test.ts deed-backup.test.ts release.test.ts reconveyance.test.ts sro-directory.test.ts section-extraction.test.ts guided-plan-export.test.ts guided-reference-integration.test.ts title-amendments.test.ts authority-extraction.test.ts deed-improvements.test.ts minor-parties.test.ts poa-options.test.ts docx.test.ts merge.test.ts gift-options.test.ts instruments.test.ts file-drop-zone.test.ts source-draft.test.ts template-version-status.test.ts draft-preservation.test.ts workflow-steps.test.ts enclosure-records.test.ts authority-import.test.ts payments.test.ts party-upload-record.test.ts ui-language.test.ts",
+    "parallel": false
+  }
+]
